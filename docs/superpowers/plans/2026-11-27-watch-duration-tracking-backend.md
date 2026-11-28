@@ -78,7 +78,7 @@ CREATE INDEX IF NOT EXISTS idx_analytics_hourly_hour_start ON content_analytics_
 
 There's no standalone test for a migration file in isolation — Task 2's repository test runs the full Flyway history (including this file) against a real Postgres container via Testcontainers, which is where a broken migration would surface. For now just confirm the SQL is valid:
 
-Run: `cd api-service && ./gradlew compileJava` (this doesn't run migrations, but confirms the project still builds before moving on)
+Run: `./gradlew :api-service:compileJava` (this doesn't run migrations, but confirms the project still builds before moving on)
 Expected: `BUILD SUCCESSFUL`
 
 - [ ] **Step 3: Commit**
@@ -199,7 +199,7 @@ class ContentAnalyticsHourlyRepositoryTest {
 
 - [ ] **Step 2: Run the test to verify it fails to compile**
 
-Run: `cd api-service && ./gradlew test --tests "*.ContentAnalyticsHourlyRepositoryTest"`
+Run: `./gradlew :api-service:test --tests "*.ContentAnalyticsHourlyRepositoryTest"`
 Expected: FAIL — compile error, `ContentAnalyticsHourlyRepository` does not exist
 
 - [ ] **Step 3: Write the id class**
@@ -305,7 +305,7 @@ public interface ContentAnalyticsHourlyRepository
 
 - [ ] **Step 6: Run the test to verify it passes**
 
-Run: `cd api-service && ./gradlew test --tests "*.ContentAnalyticsHourlyRepositoryTest"`
+Run: `./gradlew :api-service:test --tests "*.ContentAnalyticsHourlyRepositoryTest"`
 Expected: PASS (2 tests)
 
 - [ ] **Step 7: Commit**
@@ -424,7 +424,7 @@ class ContentWatchTimeRepositoryTest {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `cd api-service && ./gradlew test --tests "*.ContentWatchTimeRepositoryTest"`
+Run: `./gradlew :api-service:test --tests "*.ContentWatchTimeRepositoryTest"`
 Expected: FAIL — compile error, `Content.getWatchTimeSeconds()` / `incrementWatchTimeSeconds` / `sumWatchTimeSecondsByCreatedBy` don't exist
 
 - [ ] **Step 3: Add the field to `Content.java`**
@@ -470,7 +470,7 @@ Right after `incrementViewCount`:
 
 - [ ] **Step 5: Run the test to verify it passes**
 
-Run: `cd api-service && ./gradlew test --tests "*.ContentWatchTimeRepositoryTest"`
+Run: `./gradlew :api-service:test --tests "*.ContentWatchTimeRepositoryTest"`
 Expected: PASS (3 tests)
 
 - [ ] **Step 6: Commit**
@@ -577,7 +577,7 @@ class ContentAnalyticsDailyRepositoryTest {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `cd api-service && ./gradlew test --tests "*.ContentAnalyticsDailyRepositoryTest"`
+Run: `./gradlew :api-service:test --tests "*.ContentAnalyticsDailyRepositoryTest"`
 Expected: FAIL — compile error, `upsertWatchTimeEvent` does not exist
 
 - [ ] **Step 3: Add the query**
@@ -601,7 +601,7 @@ In `ContentAnalyticsDailyRepository.java`, after `upsertCompletionEvent`:
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `cd api-service && ./gradlew test --tests "*.ContentAnalyticsDailyRepositoryTest"`
+Run: `./gradlew :api-service:test --tests "*.ContentAnalyticsDailyRepositoryTest"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -668,7 +668,7 @@ class AnalyticsEventProcessorTest {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `cd api-service && ./gradlew test --tests "*.AnalyticsEventProcessorTest"`
+Run: `./gradlew :api-service:test --tests "*.AnalyticsEventProcessorTest"`
 Expected: FAIL — compile error, `processWatchTimeEvent` / `ContentAnalyticsHourlyRepository` field don't exist on `AnalyticsEventProcessor`
 
 - [ ] **Step 3: Implement**
@@ -750,7 +750,7 @@ public class AnalyticsEventProcessor {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `cd api-service && ./gradlew test --tests "*.AnalyticsEventProcessorTest"`
+Run: `./gradlew :api-service:test --tests "*.AnalyticsEventProcessorTest"`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -828,7 +828,7 @@ class WatchTimeBufferServiceTest {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `cd api-service && ./gradlew test --tests "*.WatchTimeBufferServiceTest"`
+Run: `./gradlew :api-service:test --tests "*.WatchTimeBufferServiceTest"`
 Expected: FAIL — compile error, `WatchTimeBufferService` does not exist
 
 - [ ] **Step 3: Implement**
@@ -884,7 +884,7 @@ public class WatchTimeBufferService {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `cd api-service && ./gradlew test --tests "*.WatchTimeBufferServiceTest"`
+Run: `./gradlew :api-service:test --tests "*.WatchTimeBufferServiceTest"`
 Expected: PASS (3 tests)
 
 - [ ] **Step 5: Commit**
@@ -977,7 +977,7 @@ class WatchTimeFlushJobTest {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `cd api-service && ./gradlew test --tests "*.WatchTimeFlushJobTest"`
+Run: `./gradlew :api-service:test --tests "*.WatchTimeFlushJobTest"`
 Expected: FAIL — compile error, `WatchTimeFlushJob` does not exist
 
 - [ ] **Step 3: Implement**
@@ -1070,7 +1070,7 @@ public class WatchTimeFlushJob {
 
 - [ ] **Step 4: Run the test to verify it passes**
 
-Run: `cd api-service && ./gradlew test --tests "*.WatchTimeFlushJobTest"`
+Run: `./gradlew :api-service:test --tests "*.WatchTimeFlushJobTest"`
 Expected: PASS (2 tests)
 
 - [ ] **Step 5: Commit**
@@ -1207,7 +1207,7 @@ class PlaybackServiceImplTest {
 
 - [ ] **Step 2: Run the test to verify it fails**
 
-Run: `cd api-service && ./gradlew test --tests "*.PlaybackServiceImplTest"`
+Run: `./gradlew :api-service:test --tests "*.PlaybackServiceImplTest"`
 Expected: FAIL — `watchedDeltaSeconds` key missing from the published message (NPE unboxing `null` to `long` in `capturedDelta()`, or the message map has no such key)
 
 - [ ] **Step 3: Implement — capture old progress and compute the clamp**
@@ -1274,7 +1274,7 @@ Replace the existing analytics-publish block near the end of the method:
 
 - [ ] **Step 5: Run the test to verify it passes**
 
-Run: `cd api-service && ./gradlew test --tests "*.PlaybackServiceImplTest"`
+Run: `./gradlew :api-service:test --tests "*.PlaybackServiceImplTest"`
 Expected: PASS (4 tests)
 
 - [ ] **Step 6: Commit**
@@ -1333,7 +1333,7 @@ Add `@Mock WatchTimeBufferService watchTimeBufferService;` next to the existing 
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `cd api-service && ./gradlew test --tests "*.AnalyticsConsumerTest"`
+Run: `./gradlew :api-service:test --tests "*.AnalyticsConsumerTest"`
 Expected: FAIL — compile error, `AnalyticsConsumer` has no `watchTimeBufferService` field to inject into, or `increment` never called
 
 - [ ] **Step 3: Implement**
@@ -1385,7 +1385,7 @@ Add the import: `import com.tinniestudio.api.modules.analytics.service.WatchTime
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `cd api-service && ./gradlew test --tests "*.AnalyticsConsumerTest"`
+Run: `./gradlew :api-service:test --tests "*.AnalyticsConsumerTest"`
 Expected: PASS (all tests, including the two new ones)
 
 - [ ] **Step 5: Commit**
@@ -1470,7 +1470,7 @@ Add `@Mock ContentAnalyticsHourlyRepository hourlyRepo;` to the existing mocks i
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `cd api-service && ./gradlew test --tests "*.AnalyticsServiceImplTest"`
+Run: `./gradlew :api-service:test --tests "*.AnalyticsServiceImplTest"`
 Expected: FAIL — compile errors (`totalWatchTimeSeconds()` doesn't exist on `AnalyticsSummaryResponse`, `getContentAnalyticsHourly` doesn't exist, `hourlyRepo` field doesn't exist on the impl)
 
 - [ ] **Step 3: Add the hourly DTOs**
@@ -1649,7 +1649,7 @@ Also update `toCsv` — no change needed there (CSV export stays daily-only, out
 
 - [ ] **Step 7: Run the tests to verify they pass**
 
-Run: `cd api-service && ./gradlew test --tests "*.AnalyticsServiceImplTest"`
+Run: `./gradlew :api-service:test --tests "*.AnalyticsServiceImplTest"`
 Expected: PASS (all tests, including the two new ones)
 
 - [ ] **Step 8: Commit**
@@ -1709,7 +1709,7 @@ Add imports: `import com.tinniestudio.api.modules.analytics.dto.HourlyAnalyticsS
 
 - [ ] **Step 2: Build and sanity-check**
 
-Run: `cd api-service && ./gradlew compileJava`
+Run: `./gradlew :api-service:compileJava`
 Expected: `BUILD SUCCESSFUL`
 
 - [ ] **Step 3: Commit**
@@ -1879,7 +1879,7 @@ Add, after `getContents` and before `getContent` (so the more specific literal p
 
 - [ ] **Step 6: Run the full backend test suite**
 
-Run: `cd api-service && ./gradlew test`
+Run: `./gradlew :api-service:test`
 Expected: `BUILD SUCCESSFUL`, no failures
 
 - [ ] **Step 7: Commit**
