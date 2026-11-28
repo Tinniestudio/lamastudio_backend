@@ -25,6 +25,9 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
     @Query("SELECT COALESCE(SUM(c.viewCount), 0) FROM Content c WHERE c.createdBy = :createdBy")
     Long sumViewCountByCreatedBy(@Param("createdBy") UUID createdBy);
 
+    @Query("SELECT COALESCE(SUM(c.watchTimeSeconds), 0) FROM Content c WHERE c.createdBy = :createdBy")
+    Long sumWatchTimeSecondsByCreatedBy(@Param("createdBy") UUID createdBy);
+
     List<Content> findByCreatedBy(UUID createdBy);
 
     Page<Content> findByCreatedByOrderByCreatedAtDesc(UUID createdBy, Pageable pageable);
@@ -37,6 +40,11 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
     @Transactional
     @Query("UPDATE Content c SET c.viewCount = c.viewCount + 1 WHERE c.id = :id")
     void incrementViewCount(@Param("id") UUID id);
+
+    @Modifying(clearAutomatically = true)
+    @Transactional
+    @Query("UPDATE Content c SET c.watchTimeSeconds = c.watchTimeSeconds + :delta WHERE c.id = :id")
+    void incrementWatchTimeSeconds(@Param("id") UUID id, @Param("delta") long delta);
 
     @Query(
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +

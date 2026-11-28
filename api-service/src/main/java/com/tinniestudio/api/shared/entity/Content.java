@@ -90,6 +90,9 @@ public class Content extends BaseEntity {
     private Long viewCount = 0L;
 
     @Column(nullable = false)
+    private Long watchTimeSeconds = 0L;
+
+    @Column(nullable = false)
     private Boolean comingSoon = false;
 
     @Enumerated(EnumType.STRING)
