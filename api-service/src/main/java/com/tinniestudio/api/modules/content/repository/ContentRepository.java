@@ -41,7 +41,7 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
     @Query("UPDATE Content c SET c.viewCount = c.viewCount + 1 WHERE c.id = :id")
     void incrementViewCount(@Param("id") UUID id);
 
-    @Modifying(clearAutomatically = true)
+    @Modifying
     @Transactional
     @Query("UPDATE Content c SET c.watchTimeSeconds = c.watchTimeSeconds + :delta WHERE c.id = :id")
     void incrementWatchTimeSeconds(@Param("id") UUID id, @Param("delta") long delta);

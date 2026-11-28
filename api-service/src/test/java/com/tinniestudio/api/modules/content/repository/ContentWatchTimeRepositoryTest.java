@@ -8,7 +8,9 @@ import com.tinniestudio.api.shared.entity.DomainEnums.MainCategory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.orm.jpa.AutoConfigureTestEntityManager;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -22,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@AutoConfigureTestEntityManager
 @Testcontainers
 @ActiveProfiles("test")
 class ContentWatchTimeRepositoryTest {
@@ -43,6 +46,7 @@ class ContentWatchTimeRepositoryTest {
 
     @Autowired private ContentRepository contentRepo;
     @Autowired private ContentTypeRepository contentTypeRepo;
+    @Autowired private TestEntityManager testEntityManager;
 
     private Content newContent(UUID createdBy) {
         ContentType movieType = contentTypeRepo.findBySlug("movie")
@@ -63,6 +67,11 @@ class ContentWatchTimeRepositoryTest {
 
         contentRepo.incrementWatchTimeSeconds(saved.getId(), 42L);
         contentRepo.incrementWatchTimeSeconds(saved.getId(), 8L);
+
+        // The bulk JPQL UPDATE above doesn't refresh the already-managed `saved` entity still
+        // cached in this test's persistence context, so a plain findById would return the stale
+        // pre-update value. Clear the first-level cache so the re-read below hits the database.
+        testEntityManager.clear();
 
         Content reloaded = contentRepo.findById(saved.getId()).orElseThrow();
         assertThat(reloaded.getWatchTimeSeconds()).isEqualTo(50L);
