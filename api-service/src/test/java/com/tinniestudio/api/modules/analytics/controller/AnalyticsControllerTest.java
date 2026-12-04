@@ -40,7 +40,7 @@ class AnalyticsControllerTest {
     @MockBean UserDetailsServiceImpl userDetailsService;
 
     AnalyticsSummaryResponse sampleSummary() {
-        return new AnalyticsSummaryResponse(100L, 50L, 80L, BigDecimal.valueOf(120.50), List.of());
+        return new AnalyticsSummaryResponse(100L, 50L, 80L, 500L, BigDecimal.valueOf(120.50), List.of());
     }
 
     @Test
@@ -129,7 +129,7 @@ class AnalyticsControllerTest {
     @WithMockUser(username = USER_ID, roles = "ADMIN")
     void getContentAnalyticsWeekly_admin_returns200() throws Exception {
         when(analyticsService.getContentAnalyticsWeekly(any(), any(), any(), any(), anyBoolean()))
-                .thenReturn(new WeeklyAnalyticsSummaryResponse(100L, 50L, 80L, BigDecimal.valueOf(120.50), List.of()));
+                .thenReturn(new WeeklyAnalyticsSummaryResponse(100L, 50L, 80L, 500L, BigDecimal.valueOf(120.50), List.of()));
 
         mockMvc.perform(get("/analytics/contents/{id}/weekly", UUID.randomUUID()))
                 .andExpect(status().isOk())
@@ -140,7 +140,7 @@ class AnalyticsControllerTest {
     @WithMockUser(username = USER_ID, roles = "PARTNER")
     void getPartnerAnalyticsWeekly_returns200() throws Exception {
         when(analyticsService.getPartnerAnalyticsWeekly(any(), any(), any()))
-                .thenReturn(new WeeklyAnalyticsSummaryResponse(10L, 5L, 8L, BigDecimal.ZERO, List.of()));
+                .thenReturn(new WeeklyAnalyticsSummaryResponse(10L, 5L, 8L, 50L, BigDecimal.ZERO, List.of()));
 
         mockMvc.perform(get("/analytics/partners/me/weekly"))
                 .andExpect(status().isOk())
