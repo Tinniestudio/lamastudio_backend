@@ -30,6 +30,7 @@ public class AppProperties {
     private int freeTierContentLimit = 2;
     private Cdn cdn = new Cdn();
     private Metrics metrics = new Metrics();
+    private Subscription subscription = new Subscription();
 
     /**
      * Static Basic-auth credentials for the Prometheus scraper hitting /actuator/prometheus.
@@ -142,5 +143,17 @@ public class AppProperties {
         // to ".tinniestudio.com" so the cookie set by the API's own domain is also sent on requests
         // to cdn.tinniestudio.com.
         private String cookieDomain = "";
+    }
+
+    /**
+     * Configurable via app.subscription.renewal-period-days (env: SUBSCRIPTION_RENEWAL_PERIOD_DAYS)
+     * so the period can be shortened for manual payment-flow testing without editing source —
+     * a previous manual test hardcoded 3 days directly in SubscriptionServiceImpl and was never
+     * reverted, silently shipping a 3-day renewal period to staging for over a month.
+     */
+    @Getter
+    @Setter
+    public static class Subscription {
+        private int renewalPeriodDays = 30;
     }
 }

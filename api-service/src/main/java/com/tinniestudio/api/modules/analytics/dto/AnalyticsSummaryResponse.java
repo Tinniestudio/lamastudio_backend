@@ -7,6 +7,7 @@ public record AnalyticsSummaryResponse(
         long totalViews,
         long totalCompletions,
         long totalUniqueViewers,
+        long totalWatchTimeSeconds,
         BigDecimal avgWatchTimeSeconds,
         List<ContentAnalyticsDailyDto> daily
 ) {}

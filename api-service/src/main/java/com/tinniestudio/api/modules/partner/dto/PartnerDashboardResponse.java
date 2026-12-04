@@ -8,5 +8,6 @@ public record PartnerDashboardResponse(
     long publishedContentCount,
     long contentInReview,
     long activeUploads,
-    long totalViewCount
+    long totalViewCount,
+    long totalWatchDurationSeconds
 ) {}

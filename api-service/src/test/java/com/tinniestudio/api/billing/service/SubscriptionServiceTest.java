@@ -43,6 +43,7 @@ class SubscriptionServiceTest {
     @Mock private com.tinniestudio.api.modules.user.repository.UserProfileRepository userProfileRepository;
     @Mock private CouponService couponService;
     @Mock private StripeService stripeService;
+    @Mock private com.tinniestudio.api.shared.config.AppProperties appProperties;
 
     @InjectMocks private SubscriptionServiceImpl service;
 
@@ -265,6 +266,7 @@ class SubscriptionServiceTest {
             when(subscriptionRepository.findByIdForUpdate(sub.getId())).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(any(), any(), anyLong(), any(), any()))
                 .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             service.confirmPaymentSetup(userId, request);
 
@@ -324,6 +326,7 @@ class SubscriptionServiceTest {
             when(subscriptionRepository.findByIdForUpdate(sub.getId())).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(any(), any(), anyLong(), any(), any()))
                 .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             service.completeSetupFromWebhook("cus_123", "pm_new");
 
@@ -639,6 +642,7 @@ class SubscriptionServiceTest {
             when(subscriptionRepository.findByIdForUpdate(subscriptionId)).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(eq("cus_123"), eq("pm_123"), eq(999L), eq("CAD"), any()))
                 .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             service.processRenewal(subscriptionId);
 
@@ -669,6 +673,7 @@ class SubscriptionServiceTest {
             when(subscriptionRepository.findByIdForUpdate(subscriptionId)).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(eq("cus_123"), eq("pm_123"), eq(999L), eq("CAD"), any()))
                 .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             Instant before = Instant.now();
             service.processRenewal(subscriptionId);

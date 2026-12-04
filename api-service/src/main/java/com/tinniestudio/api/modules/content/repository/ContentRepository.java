@@ -25,6 +25,9 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
     @Query("SELECT COALESCE(SUM(c.viewCount), 0) FROM Content c WHERE c.createdBy = :createdBy")
     Long sumViewCountByCreatedBy(@Param("createdBy") UUID createdBy);
 
+    @Query("SELECT COALESCE(SUM(c.watchTimeSeconds), 0) FROM Content c WHERE c.createdBy = :createdBy")
+    Long sumWatchTimeSecondsByCreatedBy(@Param("createdBy") UUID createdBy);
+
     List<Content> findByCreatedBy(UUID createdBy);
 
     Page<Content> findByCreatedByOrderByCreatedAtDesc(UUID createdBy, Pageable pageable);
@@ -38,11 +41,16 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
     @Query("UPDATE Content c SET c.viewCount = c.viewCount + 1 WHERE c.id = :id")
     void incrementViewCount(@Param("id") UUID id);
 
+    @Modifying
+    @Transactional
+    @Query("UPDATE Content c SET c.watchTimeSeconds = c.watchTimeSeconds + :delta WHERE c.id = :id")
+    void incrementWatchTimeSeconds(@Param("id") UUID id, @Param("delta") long delta);
+
     @Query(
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +
                 " c.content_type_id, c.main_category, c.status, c.maturity_rating, c.release_date, c.language, c.country," +
                 " c.featured, c.poster_url, c.thumbnail_url, c.created_by, c.published_at," +
-                " c.view_count, c.coming_soon, c.duration_seconds, c.created_at, c.updated_at," +
+                " c.view_count, c.watch_time_seconds, c.coming_soon, c.duration_seconds, c.created_at, c.updated_at," +
                 " c.average_rating, c.review_count, c.deleted_at, c.rejection_reason" +
                 " FROM contents c" +
                 " JOIN content_types ct ON ct.id = c.content_type_id" +
@@ -88,7 +96,7 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +
                 " c.content_type_id, c.main_category, c.status, c.maturity_rating, c.release_date, c.language, c.country," +
                 " c.featured, c.poster_url, c.thumbnail_url, c.created_by, c.published_at," +
-                " c.view_count, c.coming_soon, c.duration_seconds, c.created_at, c.updated_at," +
+                " c.view_count, c.watch_time_seconds, c.coming_soon, c.duration_seconds, c.created_at, c.updated_at," +
                 " c.average_rating, c.review_count, c.deleted_at, c.rejection_reason" +
                 " FROM contents c" +
                 " JOIN content_types ct ON ct.id = c.content_type_id" +
@@ -134,7 +142,7 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +
                 " c.content_type_id, c.main_category, c.status, c.maturity_rating, c.release_date, c.language, c.country," +
                 " c.featured, c.poster_url, c.thumbnail_url, c.created_by, c.published_at," +
-                " c.view_count, c.coming_soon, c.duration_seconds, c.created_at, c.updated_at," +
+                " c.view_count, c.watch_time_seconds, c.coming_soon, c.duration_seconds, c.created_at, c.updated_at," +
                 " c.average_rating, c.review_count, c.deleted_at, c.rejection_reason" +
                 " FROM contents c" +
                 " JOIN content_types ct ON ct.id = c.content_type_id" +

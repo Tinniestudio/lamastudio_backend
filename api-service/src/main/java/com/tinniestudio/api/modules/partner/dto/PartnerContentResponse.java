@@ -21,7 +21,7 @@ public record PartnerContentResponse(
     String mainCategory,
     String status, String maturityRating,
     LocalDate releaseDate, String language, String country,
-    Boolean featured, Boolean comingSoon, Long viewCount,
+    Boolean featured, Boolean comingSoon, Long viewCount, Long watchTimeSeconds,
     Integer durationSeconds, String posterUrl, String thumbnailUrl,
     BigDecimal averageRating, Integer reviewCount,
     List<String> categoryNames, Instant publishedAt, String rejectionReason
@@ -34,7 +34,7 @@ public record PartnerContentResponse(
             c.getMainCategory().getSlug(),
             c.getStatus().name(), c.getMaturityRating().name(),
             c.getReleaseDate(), c.getLanguage(), c.getCountry(),
-            c.getFeatured(), c.getComingSoon(), c.getViewCount(),
+            c.getFeatured(), c.getComingSoon(), c.getViewCount(), c.getWatchTimeSeconds(),
             c.getDurationSeconds(), c.getPosterUrl(), c.getThumbnailUrl(),
             c.getAverageRating(), c.getReviewCount(),
             c.getCategories().stream().map(cat -> cat.getName()).toList(),
@@ -48,7 +48,7 @@ public record PartnerContentResponse(
             c.id(), c.title(), c.slug(), c.description(), c.shortDescription(),
             c.contentType(), c.mainCategory(), c.status(), c.maturityRating(),
             c.releaseDate(), c.language(), c.country(),
-            c.featured(), c.comingSoon(), c.viewCount(),
+            c.featured(), c.comingSoon(), c.viewCount(), c.watchTimeSeconds(),
             c.durationSeconds(), c.posterUrl(), c.thumbnailUrl(),
             c.averageRating(), c.reviewCount(),
             c.categoryNames(), c.publishedAt(), c.rejectionReason()

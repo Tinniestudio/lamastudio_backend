@@ -1,6 +1,7 @@
 package com.tinniestudio.api.modules.analytics.consumer;
 
 import com.tinniestudio.api.modules.analytics.service.AnalyticsEventProcessor;
+import com.tinniestudio.api.modules.analytics.service.WatchTimeBufferService;
 import com.tinniestudio.api.shared.queue.RabbitConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,20 +16,25 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AnalyticsConsumer {
 
-    // The actual transactional writes live in AnalyticsEventProcessor, a separate Spring
-    // bean. Calling out to it (rather than to @Transactional methods on `this`) ensures the
-    // call goes through a real Spring-managed transactional proxy — see the Javadoc on
-    // AnalyticsEventProcessor for why plain self-invocation would silently defeat @Transactional.
+    // The actual transactional writes live in AnalyticsEventProcessor, a separate
+    // Spring
+    // bean. Calling out to it (rather than to @Transactional methods on `this`)
+    // ensures the
+    // call goes through a real Spring-managed transactional proxy — see the Javadoc
+    // on
+    // AnalyticsEventProcessor for why plain self-invocation would silently defeat
+    // @Transactional.
     private final AnalyticsEventProcessor eventProcessor;
+    private final WatchTimeBufferService watchTimeBufferService;
 
     @RabbitListener(queues = RabbitConfig.QUEUE_ANALYTICS_INGEST)
     public void handleAnalyticsEvent(Map<String, Object> message) {
         String type = (String) message.get("type");
         try {
             switch (type != null ? type : "") {
-                case "VIEW_EVENT"       -> handleViewEvent(message);
+                case "VIEW_EVENT" -> handleViewEvent(message);
                 case "PROGRESS_TRACKED" -> handleProgressTracked(message);
-                default                 -> log.debug("Ignoring analytics event type: {}", type);
+                default -> log.debug("Ignoring analytics event type: {}", type);
             }
         } catch (Exception e) {
             log.error("Error processing analytics event {}: {}", type, e.getMessage(), e);
@@ -50,6 +56,9 @@ public class AnalyticsConsumer {
         log.debug("VIEW_EVENT processed for content {}", contentId);
     }
 
+    // -----------------------------------------------------------------------
+    // Handle progress Tracked
+    // -----------------------------------------------------------------------
     private void handleProgressTracked(Map<String, Object> message) {
         String contentIdStr = (String) message.get("contentId");
         if (contentIdStr == null || contentIdStr.isBlank()) {
@@ -57,8 +66,8 @@ public class AnalyticsConsumer {
             return;
         }
 
-        Object progressObj  = message.get("progressSeconds");
-        Object durationObj  = message.get("durationSeconds");
+        Object progressObj = message.get("progressSeconds");
+        Object durationObj = message.get("durationSeconds");
         if (progressObj == null || durationObj == null) {
             log.warn("PROGRESS_TRACKED missing progress/duration values — skipping");
             return;
@@ -66,12 +75,22 @@ public class AnalyticsConsumer {
 
         double progress = toDouble(progressObj);
         double duration = toDouble(durationObj);
-        if (duration <= 0) return;
+        if (duration <= 0)
+            return;
+
+        UUID contentId = UUID.fromString(contentIdStr);
 
         if (progress / duration >= 0.90) {
-            UUID contentId = UUID.fromString(contentIdStr);
             eventProcessor.processCompletionEvent(contentId);
             log.debug("PROGRESS_TRACKED completion upserted for content {}", contentId);
+        }
+
+        Object deltaObj = message.get("watchedDeltaSeconds");
+        if (deltaObj != null) {
+            long delta = (long) toDouble(deltaObj);
+            if (delta > 0) {
+                watchTimeBufferService.increment(contentId, delta);
+            }
         }
     }
 
@@ -81,10 +100,12 @@ public class AnalyticsConsumer {
 
     /**
      * Converts a message field value to a double. Handles both {@link Number}
-     * (as received from RabbitMQ serialisation) and {@link String} (used in unit tests).
+     * (as received from RabbitMQ serialisation) and {@link String} (used in unit
+     * tests).
      */
     private double toDouble(Object value) {
-        if (value instanceof Number n) return n.doubleValue();
+        if (value instanceof Number n)
+            return n.doubleValue();
         return Double.parseDouble(value.toString());
     }
 }

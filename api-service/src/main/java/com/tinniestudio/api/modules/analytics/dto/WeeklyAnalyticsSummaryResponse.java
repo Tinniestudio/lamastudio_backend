@@ -7,6 +7,7 @@ public record WeeklyAnalyticsSummaryResponse(
         long totalViews,
         long totalCompletions,
         long totalUniqueViewers,
+        long totalWatchTimeSeconds,
         BigDecimal avgWatchTimeSeconds,
         List<ContentAnalyticsWeeklyDto> weekly
 ) {}

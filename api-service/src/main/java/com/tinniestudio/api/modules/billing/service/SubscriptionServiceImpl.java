@@ -36,6 +36,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final com.tinniestudio.api.modules.user.repository.UserProfileRepository userProfileRepository;
     private final CouponService couponService;
     private final StripeService stripeService;
+    private final com.tinniestudio.api.shared.config.AppProperties appProperties;
 
     @Override
     @Transactional(readOnly = true)
@@ -431,10 +432,14 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             sub.setTrialEndsAt(null);
             sub.setPendingCouponId(null);
             sub.setPendingDiscountAmount(null);
-            // The new paid-through period is always 3 days from the moment the charge actually succeeded, not from the (possibly long-stale) nextRenewalAt. See the comment above for why this is important.
-            // Dont forget to change tp 30days after testing the payment flow. This is just for testing purposes.
-            sub.setEndDate(renewedAt.plus(3, ChronoUnit.DAYS));
-            sub.setNextRenewalAt(renewedAt.plus(3, ChronoUnit.DAYS));
+            // The new paid-through period is always N days from the moment the charge actually
+            // succeeded, not from the (possibly long-stale) nextRenewalAt — see the comment above
+            // for why this is important. N is configurable (app.subscription.renewal-period-days,
+            // default 30) so it can be shortened for manual payment-flow testing without editing
+            // source, instead of hardcoding a test value directly here as a prior change did.
+            int renewalPeriodDays = appProperties.getSubscription().getRenewalPeriodDays();
+            sub.setEndDate(renewedAt.plus(renewalPeriodDays, ChronoUnit.DAYS));
+            sub.setNextRenewalAt(renewedAt.plus(renewalPeriodDays, ChronoUnit.DAYS));
             subscriptionRepository.save(sub);
             log.info("Renewal succeeded: subscriptionId={}, nextRenewalAt={}", subscriptionId, sub.getNextRenewalAt());
         } else {

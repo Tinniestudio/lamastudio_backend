@@ -2,6 +2,7 @@ package com.tinniestudio.api.modules.analytics.consumer;
 
 import com.tinniestudio.api.modules.analytics.repository.ContentAnalyticsDailyRepository;
 import com.tinniestudio.api.modules.analytics.service.AnalyticsEventProcessor;
+import com.tinniestudio.api.modules.analytics.service.WatchTimeBufferService;
 import com.tinniestudio.api.modules.content.repository.ContentRepository;
 import com.tinniestudio.api.modules.contenttype.repository.ContentTypeRepository;
 import com.tinniestudio.api.shared.entity.Content;
@@ -81,6 +82,12 @@ class AnalyticsAtomicityIntegrationTest {
 
     @MockBean
     private ContentAnalyticsDailyRepository dailyRepo;
+
+    // AnalyticsConsumer's constructor now needs this too (watch-time buffering), but it depends
+    // on RedisTemplate — not available in this narrow @DataJpaTest slice (no Redis
+    // auto-configuration) — and isn't exercised by this VIEW_EVENT-only atomicity test anyway.
+    @MockBean
+    private WatchTimeBufferService watchTimeBufferService;
 
     private UUID contentId;
 

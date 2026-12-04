@@ -61,7 +61,7 @@ public class PartnerServiceImpl implements PartnerService {
         return PartnerProfileResponse.from(profileRepo.save(profile));
     }
 
-    @Override
+     @Override
     @Transactional(readOnly = true)
     public PartnerDashboardResponse getDashboard(UUID userId) {
         requireProfile(userId);
@@ -70,8 +70,10 @@ public class PartnerServiceImpl implements PartnerService {
         long processing = videoAssetRepo.countByContent_CreatedByAndProcessingStatus(userId, ProcessingStatus.PROCESSING);
         Long viewsLong  = contentRepo.sumViewCountByCreatedBy(userId);
         long totalViews = viewsLong != null ? viewsLong : 0L;
+        Long watchLong  = contentRepo.sumWatchTimeSecondsByCreatedBy(userId);
+        long totalWatch = watchLong != null ? watchLong : 0L;
 
-        return new PartnerDashboardResponse(published, inReview, processing, totalViews);
+        return new PartnerDashboardResponse(published, inReview, processing, totalViews, totalWatch);
     }
 
     @Override

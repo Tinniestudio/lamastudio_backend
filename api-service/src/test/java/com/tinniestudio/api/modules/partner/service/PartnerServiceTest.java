@@ -243,7 +243,7 @@ class PartnerServiceTest {
             new ContentTypeResponse(UUID.randomUUID(), "Series", "series", "MULTI_EPISODE", 0, true),
             "movies",
             "DRAFT", "NOT_RATED", null, null, null,
-            false, false, 0L, null, null, null,
+            false, false, 0L, 0L, null, null, null,
             BigDecimal.ZERO, 0, java.util.List.of(), null, null);
         when(contentService.create(req, partnerId)).thenReturn(created);
 
@@ -266,7 +266,7 @@ class PartnerServiceTest {
             new ContentTypeResponse(UUID.randomUUID(), "Movie", "movie", "SINGLE_VIDEO", 0, true),
             "movies",
             "DRAFT", "NOT_RATED", null, null, null,
-            false, false, 0L, null, null, null,
+            false, false, 0L, 0L, null, null, null,
             BigDecimal.ZERO, 0, java.util.List.of(), null, null);
         when(contentService.update(contentId, req)).thenReturn(updated);
 
