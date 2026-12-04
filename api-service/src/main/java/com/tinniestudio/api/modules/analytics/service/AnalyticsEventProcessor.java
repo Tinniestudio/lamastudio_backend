@@ -1,17 +1,21 @@
 package com.tinniestudio.api.modules.analytics.service;
 
 import com.tinniestudio.api.modules.analytics.repository.ContentAnalyticsDailyRepository;
+import com.tinniestudio.api.modules.analytics.repository.ContentAnalyticsHourlyRepository;
 import com.tinniestudio.api.modules.content.repository.ContentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /**
  * Dedicated Spring bean that owns the transactional write-side of analytics event
- * processing (called by {@link com.tinniestudio.api.modules.analytics.consumer.AnalyticsConsumer}).
+ * processing (called by {@link com.tinniestudio.api.modules.analytics.consumer.AnalyticsConsumer}
+ * and, for watch-time, by {@code WatchTimeFlushJob}).
  *
  * <p>This logic used to live as {@code protected @Transactional} methods directly on the
  * {@code @RabbitListener} class, invoked via plain {@code this.method(...)} self-invocation.
@@ -31,6 +35,7 @@ public class AnalyticsEventProcessor {
 
     private final ContentRepository contentRepo;
     private final ContentAnalyticsDailyRepository dailyRepo;
+    private final ContentAnalyticsHourlyRepository hourlyRepo;
 
     /**
      * Atomically increments {@code contents.view_count} and upserts the corresponding
@@ -48,5 +53,18 @@ public class AnalyticsEventProcessor {
     @Transactional
     public void processCompletionEvent(UUID contentId) {
         dailyRepo.upsertCompletionEvent(contentId, LocalDate.now());
+    }
+
+    /**
+     * Applies an already-clamped watch-time delta (see PlaybackServiceImpl.recordProgress)
+     * atomically to every place watch duration is surfaced: the content's lifetime running
+     * total, today's daily rollup, and the current hour's rollup. Called either directly
+     * (Redis-unavailable fallback) or from WatchTimeFlushJob once per drained buffer key.
+     */
+    @Transactional
+    public void processWatchTimeEvent(UUID contentId, long deltaSeconds) {
+        contentRepo.incrementWatchTimeSeconds(contentId, deltaSeconds);
+        dailyRepo.upsertWatchTimeEvent(contentId, LocalDate.now(), deltaSeconds);
+        hourlyRepo.upsertWatchTimeEvent(contentId, Instant.now().truncatedTo(ChronoUnit.HOURS), deltaSeconds);
     }
 }
