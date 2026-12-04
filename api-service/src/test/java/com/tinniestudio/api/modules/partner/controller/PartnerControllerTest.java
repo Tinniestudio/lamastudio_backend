@@ -192,7 +192,7 @@ class PartnerControllerTest {
     @Test
     @WithMockUser(username = PARTNER_ID, roles = "PARTNER")
     void getDashboard_returns200() throws Exception {
-        PartnerDashboardResponse dashboard = new PartnerDashboardResponse(5L, 2L, 1L, 1000L);
+        PartnerDashboardResponse dashboard = new PartnerDashboardResponse(5L, 2L, 1L, 1000L, 5000L);
         when(partnerService.getDashboard(any())).thenReturn(dashboard);
 
         mockMvc.perform(get("/partners/dashboard"))
@@ -263,7 +263,7 @@ class PartnerControllerTest {
             "movies",
             "DRAFT", "NOT_RATED",
             null, null, null,
-            false, false, 0L,
+            false, false, 0L, 0L,
             null, null, null,
             BigDecimal.ZERO, 0,
             List.of(), null, null

@@ -13,7 +13,7 @@ public record ContentResponse(
     String mainCategory,
     String status, String maturityRating,
     LocalDate releaseDate, String language, String country,
-    Boolean featured, Boolean comingSoon, Long viewCount,
+    Boolean featured, Boolean comingSoon, Long viewCount, Long watchTimeSeconds,
     Integer durationSeconds, String posterUrl, String thumbnailUrl,
     BigDecimal averageRating, Integer reviewCount,
     List<String> categoryNames, Instant publishedAt, String rejectionReason
@@ -26,7 +26,7 @@ public record ContentResponse(
             c.getMainCategory().getSlug(),
             c.getStatus().name(), c.getMaturityRating().name(),
             c.getReleaseDate(), c.getLanguage(), c.getCountry(),
-            c.getFeatured(), c.getComingSoon(), c.getViewCount(),
+            c.getFeatured(), c.getComingSoon(), c.getViewCount(), c.getWatchTimeSeconds(),
             c.getDurationSeconds(), c.getPosterUrl(), c.getThumbnailUrl(),
             c.getAverageRating(), c.getReviewCount(),
             c.getCategories().stream().map(cat -> cat.getName()).toList(),

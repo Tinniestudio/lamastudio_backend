@@ -38,8 +38,7 @@ public class PartnerController {
 
     @Operation(summary = "Apply to become a partner")
     @PreAuthorize("permitAll()")
-    @RateLimit(maxRequests = 3, windowMinutes = 60, keyStrategy = "USER_OR_IP",
-               errorMessage = "Too many applications. Please try again later.")
+    @RateLimit(maxRequests = 3, windowMinutes = 60, keyStrategy = "USER_OR_IP", errorMessage = "Too many applications. Please try again later.")
     @PostMapping("/applications")
     public ResponseEntity<PartnerApplicationResponse> apply(
             @AuthenticationPrincipal UserDetails principal,
@@ -74,9 +73,12 @@ public class PartnerController {
         return ResponseEntity.ok(partnerService.updateProfile(userId, req));
     }
 
-    // Logo upload: no dedicated multipart endpoint — use the standard presigned-upload flow
-    // (POST /uploads/sessions with uploadType=PARTNER_LOGO, then .../complete), then PATCH
-    // /partners/profile with the resulting logoUrl, exactly like Content.posterUrl/thumbnailUrl.
+    // Logo upload: no dedicated multipart endpoint — use the standard
+    // presigned-upload flow
+    // (POST /uploads/sessions with uploadType=PARTNER_LOGO, then .../complete),
+    // then PATCH
+    // /partners/profile with the resulting logoUrl, exactly like
+    // Content.posterUrl/thumbnailUrl.
 
     @Operation(summary = "Get partner dashboard statistics")
     @GetMapping("/dashboard")
@@ -104,6 +106,18 @@ public class PartnerController {
             @PageableDefault(size = 20) Pageable pageable) {
         UUID userId = CurrentUser.id(principal);
         return ResponseEntity.ok(partnerService.listContents(userId, status, q, pageable));
+    }
+
+    @Operation(summary = "Get partner's top content by all-time view count")
+    @GetMapping("/contents/top")
+    public ResponseEntity<java.util.List<PartnerContentResponse>> getTopContent(
+            @AuthenticationPrincipal UserDetails principal,
+            @RequestParam(defaultValue = "5") int limit) {
+        UUID userId = CurrentUser.id(principal);
+        Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                0, limit, org.springframework.data.domain.Sort.by("viewCount").descending());
+        return ResponseEntity.ok(
+                partnerService.listContents(userId, ContentStatus.PUBLISHED, null, pageable).getContent());
     }
 
     @Operation(summary = "Get one piece of own content (404 if not found or not owned)")
