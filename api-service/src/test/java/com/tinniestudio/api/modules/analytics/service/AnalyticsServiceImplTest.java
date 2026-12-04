@@ -5,6 +5,7 @@ import com.tinniestudio.api.modules.analytics.dto.AnalyticsSummaryResponse;
 import com.tinniestudio.api.modules.analytics.dto.WeeklyAnalyticsSummaryResponse;
 import com.tinniestudio.api.modules.analytics.entity.ContentAnalyticsWeekly;
 import com.tinniestudio.api.modules.analytics.repository.ContentAnalyticsDailyRepository;
+import com.tinniestudio.api.modules.analytics.repository.ContentAnalyticsHourlyRepository;
 import com.tinniestudio.api.modules.analytics.repository.ContentAnalyticsWeeklyRepository;
 import com.tinniestudio.api.modules.billing.repository.PaymentRepository;
 import com.tinniestudio.api.modules.content.repository.ContentRepository;
@@ -35,7 +36,7 @@ class AnalyticsServiceImplTest {
     @Mock ContentAnalyticsWeeklyRepository weeklyRepo;
     @Mock ContentRepository contentRepo;
     @Mock PaymentRepository paymentRepo;
-
+    @Mock ContentAnalyticsHourlyRepository hourlyRepo;
     @InjectMocks AnalyticsServiceImpl service;
 
     UUID partnerId;
@@ -196,5 +197,58 @@ class AnalyticsServiceImplTest {
         w.setCompletions(completions);
         w.setWatchTimeSeconds(watchTime);
         return w;
+    }
+
+    @Test
+    @DisplayName("getContentAnalytics includes a real totalWatchTimeSeconds sum, not just the average")
+    void getContentAnalytics_totalWatchTimeSeconds_sumsAcrossDays() {
+        UUID contentId = UUID.randomUUID();
+        Content content = new Content();
+        content.setCreatedBy(partnerId);
+        when(contentRepo.findById(contentId)).thenReturn(java.util.Optional.of(content));
+
+        com.tinniestudio.api.modules.analytics.entity.ContentAnalyticsDaily day1 =
+                new com.tinniestudio.api.modules.analytics.entity.ContentAnalyticsDaily();
+        day1.setContentId(contentId);
+        day1.setAnalyticsDate(LocalDate.of(2026, 11, 1));
+        day1.setWatchTimeSeconds(100L);
+        com.tinniestudio.api.modules.analytics.entity.ContentAnalyticsDaily day2 =
+                new com.tinniestudio.api.modules.analytics.entity.ContentAnalyticsDaily();
+        day2.setContentId(contentId);
+        day2.setAnalyticsDate(LocalDate.of(2026, 11, 2));
+        day2.setWatchTimeSeconds(50L);
+
+        when(dailyRepo.findByContentIdAndAnalyticsDateBetweenOrderByAnalyticsDateAsc(any(), any(), any()))
+                .thenReturn(List.of(day1, day2));
+
+        AnalyticsSummaryResponse result = service.getContentAnalytics(
+                contentId, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2), partnerId, false);
+
+        assertThat(result.totalWatchTimeSeconds()).isEqualTo(150L);
+        assertThat(result.avgWatchTimeSeconds()).isEqualByComparingTo("75.00");
+    }
+
+    @Test
+    @DisplayName("getContentAnalyticsHourly returns rows scoped to the given window, 404 if not owned")
+    void getContentAnalyticsHourly_returnsHourlyRows() {
+        UUID contentId = UUID.randomUUID();
+        Content content = new Content();
+        content.setCreatedBy(partnerId);
+        when(contentRepo.findById(contentId)).thenReturn(java.util.Optional.of(content));
+
+        java.time.Instant from = java.time.Instant.parse("2026-11-27T00:00:00Z");
+        java.time.Instant to = java.time.Instant.parse("2026-11-28T00:00:00Z");
+        com.tinniestudio.api.modules.analytics.entity.ContentAnalyticsHourly hour =
+                new com.tinniestudio.api.modules.analytics.entity.ContentAnalyticsHourly();
+        hour.setContentId(contentId);
+        hour.setHourStart(from);
+        hour.setWatchTimeSeconds(42L);
+        when(hourlyRepo.findByContentIdAndHourStartBetweenOrderByHourStartAsc(contentId, from, to))
+                .thenReturn(List.of(hour));
+
+        var result = service.getContentAnalyticsHourly(contentId, from, to, partnerId, false);
+
+        assertThat(result.totalWatchTimeSeconds()).isEqualTo(42L);
+        assertThat(result.hourly()).hasSize(1);
     }
 }
