@@ -61,45 +61,47 @@ public class EmailService {
     @Async
     public void sendPasswordChangedEmail(String to, String name) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
-            + "<p>Your password was successfully changed. If you did not make this change, please contact support immediately.</p>";
+                + "<p>Your password was successfully changed. If you did not make this change, please contact support immediately.</p>";
         resendEmailService.sendEmail(new EmailRequest(to, "Your password has been changed", html));
     }
 
     @Async
     public void sendSubscriptionActivatedEmail(String to, String name, String planName) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
-            + "<p>Your <strong>" + planName + "</strong> subscription is now active. Enjoy!</p>";
+                + "<p>Your <strong>" + planName + "</strong> subscription is now active. Enjoy!</p>";
         resendEmailService.sendEmail(new EmailRequest(to, "Subscription activated — " + planName, html));
     }
 
     @Async
     public void sendPaymentFailedEmail(String to, String name, String planName, String reason) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
-            + "<p>Your payment for the <strong>" + planName + "</strong> plan could not be processed.</p>"
-            + (reason != null ? "<p>Reason: " + reason + "</p>" : "")
-            + "<p>Please update your payment method and try again.</p>";
+                + "<p>Your payment for the <strong>" + planName + "</strong> plan could not be processed.</p>"
+                + (reason != null ? "<p>Reason: " + reason + "</p>" : "")
+                + "<p>Please update your payment method and try again.</p>";
         resendEmailService.sendEmail(new EmailRequest(to, "Payment failed — " + planName, html));
     }
 
     @Async
     public void sendSubscriptionCancelledEmail(String to, String name, String endDate) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
-            + "<p>Your subscription has been cancelled. You retain full access until <strong>" + endDate + "</strong>.</p>";
+                + "<p>Your subscription has been cancelled. You retain full access until <strong>" + endDate
+                + "</strong>.</p>";
         resendEmailService.sendEmail(new EmailRequest(to, "Subscription cancelled", html));
     }
 
     @Async
     public void sendSubscriptionExpiredEmail(String to, String name) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
-            + "<p>Your subscription has expired. Upgrade to continue enjoying premium content.</p>";
+                + "<p>Your subscription has expired. Upgrade to continue enjoying premium content.</p>";
         resendEmailService.sendEmail(new EmailRequest(to, "Your subscription has expired", html));
     }
 
     @Async
     public void sendSubscriptionExpiringEmail(String to, String name, String endDate, String planName) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
-            + "<p>Your <strong>" + planName + "</strong> subscription expires on <strong>" + endDate + "</strong>.</p>"
-            + "<p>Renew now to keep uninterrupted access.</p>";
+                + "<p>Your <strong>" + planName + "</strong> subscription expires on <strong>" + endDate
+                + "</strong>.</p>"
+                + "<p>Renew now to keep uninterrupted access.</p>";
         resendEmailService.sendEmail(new EmailRequest(to, "Your subscription expires soon", html));
     }
 
@@ -111,15 +113,84 @@ public class EmailService {
                     "skipping new ticket alert for {}", ticketNumber);
             return;
         }
-        // subject is free-text typed by any user, and this email lands in an internal support
-        // inbox — unlike every other interpolated value in this file (which is either the
-        // recipient's own data or server-controlled), this is genuine cross-user input reaching
+        // subject is free-text typed by any user, and this email lands in an internal
+        // support
+        // inbox — unlike every other interpolated value in this file (which is either
+        // the
+        // recipient's own data or server-controlled), this is genuine cross-user input
+        // reaching
         // a trusted recipient, so it must be HTML-escaped before interpolation.
         String html = "<p>A new support ticket was submitted.</p>"
                 + "<p><strong>Ticket:</strong> " + HtmlUtils.htmlEscape(ticketNumber) + "</p>"
                 + "<p><strong>Subject:</strong> " + HtmlUtils.htmlEscape(subject) + "</p>"
                 + "<p><strong>From:</strong> " + HtmlUtils.htmlEscape(submitterEmail) + "</p>";
         resendEmailService.sendEmail(new EmailRequest(recipient, "New support ticket: " + ticketNumber, html));
+    }
+
+    @Async
+    public void sendLoginNotificationEmail(String to, String name) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>We noticed a new sign-in to your TinnieStudio account. If this was you, no action is needed.</p>"
+                + "<p>If you don't recognize this activity, please reset your password immediately.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "New sign-in to your TinnieStudio account", html));
+    }
+
+    @Async
+    public void sendPasswordResetCompletedEmail(String to, String name) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your password was successfully reset. If you did not request this change, please contact support immediately.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Your password has been reset", html));
+    }
+
+    @Async
+    public void sendProfileUpdatedEmail(String to, String name) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your TinnieStudio profile was just updated. If this wasn't you, please review your account security.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Your profile was updated", html));
+    }
+
+    @Async
+    public void sendAvatarUpdatedEmail(String to, String name) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your TinnieStudio avatar was just updated.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Your avatar was updated", html));
+    }
+
+    @Async
+    public void sendPlanSwitchScheduledEmail(String to, String name, String newPlanName) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your plan switch to <strong>" + newPlanName
+                + "</strong> is scheduled and will take effect at your next renewal.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Plan switch scheduled — " + newPlanName, html));
+    }
+
+    @Async
+    public void sendAutoRenewEnabledEmail(String to, String name) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Auto-renewal has been turned back on for your TinnieStudio subscription.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Auto-renewal turned on", html));
+    }
+
+    @Async
+    public void sendAutoRenewDisabledEmail(String to, String name, String endDate) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Auto-renewal has been turned off for your TinnieStudio subscription. You'll keep full access until <strong>"
+                + endDate + "</strong>.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Auto-renewal turned off", html));
+    }
+
+    @Async
+    public void sendPaymentMethodSavedEmail(String to, String name) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your payment method was saved successfully.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Payment method saved", html));
+    }
+
+    @Async
+    public void sendPaymentSucceededEmail(String to, String name) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your payment was processed successfully. Thanks for staying with TinnieStudio!</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Payment successful", html));
     }
 
     private String resolveName(String name) {

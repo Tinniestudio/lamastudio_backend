@@ -1,0 +1,222 @@
+package com.tinniestudio.api.modules.billing.service;
+
+import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.billing.dto.PaymentSetupConfirmRequest;
+import com.tinniestudio.api.modules.billing.repository.PaymentRepository;
+import com.tinniestudio.api.modules.billing.repository.SubscriptionPlanRepository;
+import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
+import com.tinniestudio.api.modules.user.repository.UserProfileRepository;
+import com.tinniestudio.api.modules.user.repository.UserRepository;
+import com.tinniestudio.api.shared.config.AppProperties;
+import com.tinniestudio.api.shared.entity.DomainEnums.SubscriptionStatus;
+import com.tinniestudio.api.shared.entity.SubscriptionPlan;
+import com.tinniestudio.api.shared.entity.User;
+import com.tinniestudio.api.shared.entity.UserSubscription;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(MockitoExtension.class)
+class SubscriptionServiceImplTest {
+
+    @Mock private SubscriptionPlanRepository planRepository;
+    @Mock private UserSubscriptionRepository subscriptionRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private UserProfileRepository userProfileRepository;
+    @Mock private CouponService couponService;
+    @Mock private StripeService stripeService;
+    @Mock private EmailService emailService;
+
+    private AppProperties appProperties;
+    private SubscriptionServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        appProperties = new AppProperties();
+        AppProperties.Subscription sub = new AppProperties.Subscription();
+        sub.setRenewalPeriodDays(30);
+        appProperties.setSubscription(sub);
+        service = new SubscriptionServiceImpl(
+                planRepository,
+                subscriptionRepository,
+                paymentRepository,
+                userRepository,
+                userProfileRepository,
+                couponService,
+                stripeService,
+                appProperties,
+                emailService
+        );
+    }
+
+    private User buildUser(UUID userId) {
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("jane@example.com");
+        user.setFirstName("Jane");
+        return user;
+    }
+
+    @Test
+    @DisplayName("confirmPaymentSetup: new subscriber sends sendSubscriptionActivatedEmail with the plan name")
+    void confirmPaymentSetup_newSubscriber_sendsActivatedEmail() {
+        UUID userId = UUID.randomUUID();
+        User user = buildUser(userId);
+        SubscriptionPlan plan = new SubscriptionPlan();
+        plan.setId(UUID.randomUUID());
+        plan.setName("GOLD");
+        plan.setPrice(java.math.BigDecimal.TEN);
+        plan.setMaxDevices(2);
+
+        PaymentSetupConfirmRequest request = new PaymentSetupConfirmRequest();
+        request.setSetupIntentId("seti_123");
+        request.setPlanId(plan.getId());
+
+        when(stripeService.retrieveSetupIntent("seti_123"))
+                .thenReturn(new StripeService.VerifySetupIntentResult("seti_123", "cus_123", "pm_123", true));
+        when(stripeService.resolveCustomerOwnerUserId("cus_123")).thenReturn(Optional.of(userId.toString()));
+        when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.empty());
+        when(planRepository.findById(plan.getId())).thenReturn(Optional.of(plan));
+        when(userProfileRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.confirmPaymentSetup(userId, request);
+
+        verify(emailService).sendSubscriptionActivatedEmail(eq("jane@example.com"), any(), eq("GOLD"));
+    }
+
+    @Test
+    @DisplayName("confirmPaymentSetup: existing subscriber sends sendPaymentMethodSavedEmail")
+    void confirmPaymentSetup_existingSubscriber_sendsPaymentMethodSavedEmail() {
+        UUID userId = UUID.randomUUID();
+        User user = buildUser(userId);
+        UserSubscription existing = new UserSubscription();
+        existing.setId(UUID.randomUUID());
+        existing.setUserId(userId);
+        existing.setStatus(SubscriptionStatus.ACTIVE);
+        existing.setEndDate(Instant.now().plus(10, java.time.temporal.ChronoUnit.DAYS));
+        existing.setAutoRenew(true);
+
+        PaymentSetupConfirmRequest request = new PaymentSetupConfirmRequest();
+        request.setSetupIntentId("seti_456");
+
+        when(stripeService.retrieveSetupIntent("seti_456"))
+                .thenReturn(new StripeService.VerifySetupIntentResult("seti_456", "cus_456", "pm_456", true));
+        when(stripeService.resolveCustomerOwnerUserId("cus_456")).thenReturn(Optional.of(userId.toString()));
+        when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(existing));
+        when(userProfileRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.confirmPaymentSetup(userId, request);
+
+        verify(emailService).sendPaymentMethodSavedEmail(eq("jane@example.com"), any());
+    }
+
+    @Test
+    @DisplayName("switchPlan: sends sendPlanSwitchScheduledEmail with the new plan's name")
+    void switchPlan_sendsScheduledEmail() {
+        UUID userId = UUID.randomUUID();
+        User user = buildUser(userId);
+        UserSubscription sub = new UserSubscription();
+        sub.setId(UUID.randomUUID());
+        sub.setUserId(userId);
+
+        SubscriptionPlan newPlan = new SubscriptionPlan();
+        newPlan.setId(UUID.randomUUID());
+        newPlan.setName("GOLD");
+
+        when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(sub));
+        when(planRepository.findById(newPlan.getId())).thenReturn(Optional.of(newPlan));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.switchPlan(userId, newPlan.getId());
+
+        assertThat(sub.getPendingPlanId()).isEqualTo(newPlan.getId());
+        verify(emailService).sendPlanSwitchScheduledEmail(eq("jane@example.com"), any(), eq("GOLD"));
+    }
+
+    @Test
+    @DisplayName("enableCard: sends sendAutoRenewEnabledEmail")
+    void enableCard_sendsEmail() {
+        UUID userId = UUID.randomUUID();
+        User user = buildUser(userId);
+        UserSubscription sub = new UserSubscription();
+        sub.setId(UUID.randomUUID());
+        sub.setUserId(userId);
+        sub.setStripeCustomerId("cus_789");
+        sub.setStripePaymentMethodId("pm_789");
+        sub.setEndDate(Instant.now().plus(10, java.time.temporal.ChronoUnit.DAYS));
+
+        when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(sub));
+        when(userProfileRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.enableCard(userId);
+
+        verify(emailService).sendAutoRenewEnabledEmail(eq("jane@example.com"), any());
+    }
+
+    @Test
+    @DisplayName("disableCard: sends sendAutoRenewDisabledEmail with a formatted end date")
+    void disableCard_sendsEmail() {
+        UUID userId = UUID.randomUUID();
+        User user = buildUser(userId);
+        UserSubscription sub = new UserSubscription();
+        sub.setId(UUID.randomUUID());
+        sub.setUserId(userId);
+        sub.setEndDate(Instant.parse("2027-01-15T00:00:00Z"));
+
+        when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(sub));
+        when(userProfileRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.disableCard(userId);
+
+        verify(emailService).sendAutoRenewDisabledEmail(eq("jane@example.com"), any(), eq("Jan 15, 2027"));
+    }
+
+    @Test
+    @DisplayName("retryPayment: sends sendPaymentSucceededEmail")
+    void retryPayment_sendsEmail() {
+        UUID userId = UUID.randomUUID();
+        User user = buildUser(userId);
+        SubscriptionPlan plan = new SubscriptionPlan();
+        plan.setId(UUID.randomUUID());
+        plan.setPrice(java.math.BigDecimal.TEN);
+        plan.setCurrency("usd");
+
+        UserSubscription sub = new UserSubscription();
+        sub.setId(UUID.randomUUID());
+        sub.setUserId(userId);
+        sub.setStatus(SubscriptionStatus.PAST_DUE);
+        sub.setAutoRenew(true);
+        sub.setPlan(plan);
+        sub.setStripeCustomerId("cus_999");
+        sub.setStripePaymentMethodId("pm_999");
+
+        when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(sub));
+        when(subscriptionRepository.findByIdForUpdate(sub.getId())).thenReturn(Optional.of(sub));
+        when(stripeService.chargeOffSession(eq("cus_999"), eq("pm_999"), any(Long.class), eq("usd"), any()))
+                .thenReturn(new StripeService.ChargeResult("pi_999", true, null));
+        when(paymentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.retryPayment(userId);
+
+        verify(emailService).sendPaymentSucceededEmail(eq("jane@example.com"), any());
+    }
+}
