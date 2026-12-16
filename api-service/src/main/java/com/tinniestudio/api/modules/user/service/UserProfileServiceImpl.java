@@ -42,8 +42,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     private static final long MAX_AVATAR_BYTES = 10_485_760L; // 10 MB
     private static final Set<String> ALLOWED_IMAGE_MIME_TYPES = Set.of(
-        "image/jpeg", "image/png", "image/webp"
-    );
+            "image/jpeg", "image/png", "image/webp");
 
     private final com.tinniestudio.api.modules.user.repository.UserRepository userRepository;
     // Note: using FQN to avoid conflict with auth module's UserRepository
@@ -66,7 +65,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         List<SessionDto> sessions = sessionService.getActiveSessions(userId);
         boolean canWatch = capabilityService.canWatch(userId);
         UserProfile profile = userProfileRepository.findByUserId(userId)
-            .orElseGet(() -> createEmptyProfile(user));
+                .orElseGet(() -> createEmptyProfile(user));
         return UserProfileResponse.from(user, profile, sub, sessions, currentSessionId, canWatch);
     }
 
@@ -75,17 +74,25 @@ public class UserProfileServiceImpl implements UserProfileService {
     public UserProfileResponse updateProfile(UUID userId, UpdateProfileRequest request) {
         User user = loadUser(userId);
         UserProfile profile = userProfileRepository.findByUserId(userId)
-            .orElseGet(() -> createEmptyProfile(user));
+                .orElseGet(() -> createEmptyProfile(user));
 
-        if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
-        if (request.getLastName() != null)  user.setLastName(request.getLastName());
-        if (request.getDisplayName() != null) user.setDisplayName(request.getDisplayName());
-        if (request.getPhoneNumber() != null) user.setPhoneNumber(request.getPhoneNumber());
-        if (request.getDateOfBirth() != null) user.setDateOfBirth(request.getDateOfBirth());
+        if (request.getFirstName() != null)
+            user.setFirstName(request.getFirstName());
+        if (request.getLastName() != null)
+            user.setLastName(request.getLastName());
+        if (request.getDisplayName() != null)
+            user.setDisplayName(request.getDisplayName());
+        if (request.getPhoneNumber() != null)
+            user.setPhoneNumber(request.getPhoneNumber());
+        if (request.getDateOfBirth() != null)
+            user.setDateOfBirth(request.getDateOfBirth());
 
-        if (request.getBio() != null)          profile.setBio(request.getBio());
-        if (request.getLanguageCode() != null) profile.setLanguageCode(request.getLanguageCode());
-        if (request.getCountryCode() != null)  profile.setCountryCode(request.getCountryCode());
+        if (request.getBio() != null)
+            profile.setBio(request.getBio());
+        if (request.getLanguageCode() != null)
+            profile.setLanguageCode(request.getLanguageCode());
+        if (request.getCountryCode() != null)
+            profile.setCountryCode(request.getCountryCode());
         if (request.getTimezone() != null) {
             validateTimezone(request.getTimezone());
             profile.setTimezone(request.getTimezone());
@@ -93,6 +100,8 @@ public class UserProfileServiceImpl implements UserProfileService {
 
         userRepository.save(user);
         userProfileRepository.save(profile);
+        emailService.sendProfileUpdatedEmail(user.getEmail(),
+                user.getFirstName() != null ? user.getFirstName() : user.getEmail());
 
         UserSubscription sub = userSubscriptionRepository
                 .findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE)
@@ -106,7 +115,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     public void updateNotifications(UUID userId, UpdateNotificationRequest request) {
         User user = loadUser(userId);
         UserProfile profile = userProfileRepository.findByUserId(userId)
-            .orElseGet(() -> createEmptyProfile(user));
+                .orElseGet(() -> createEmptyProfile(user));
         profile.setNotificationEmail(request.getNotificationEmail());
         userProfileRepository.save(profile);
     }
@@ -125,8 +134,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         String storageKey = "avatars/" + userId + "/" + UUID.randomUUID() + "." + ext;
 
         PresignedUploadResult result = storageService.generateUploadUrl(
-            storageKey, request.getMimeType(), request.getFileSizeBytes(), Duration.ofMinutes(15)
-        );
+                storageKey, request.getMimeType(), request.getFileSizeBytes(), Duration.ofMinutes(15));
         return new AvatarUploadResponse(result.uploadUrl(), result.storageKey(), result.expiresAt());
     }
 
@@ -137,6 +145,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         User user = loadUser(userId);
         user.setAvatarUrl(avatarUrl);
         userRepository.save(user);
+        emailService.sendAvatarUpdatedEmail(user.getEmail(),
+                user.getFirstName() != null ? user.getFirstName() : user.getEmail());
         return avatarUrl;
     }
 
@@ -150,6 +160,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         User user = loadUser(userId);
         user.setAvatarUrl(cdnUrl);
         userRepository.save(user);
+        emailService.sendAvatarUpdatedEmail(user.getEmail(),
+                user.getFirstName() != null ? user.getFirstName() : user.getEmail());
         return cdnUrl;
     }
 
@@ -159,7 +171,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         User user = loadUser(userId);
 
         if (user.getProvider() != AuthProvider.LOCAL) {
-            throw new BadRequestException("This account uses " + user.getProvider().name() + " login. Password change is not available.");
+            throw new BadRequestException(
+                    "This account uses " + user.getProvider().name() + " login. Password change is not available.");
         }
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Current password is incorrect");
@@ -172,7 +185,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
         try {
             emailService.sendPasswordChangedEmail(user.getEmail(),
-                user.getFirstName() != null ? user.getFirstName() : user.getEmail());
+                    user.getFirstName() != null ? user.getFirstName() : user.getEmail());
         } catch (Exception ex) {
             log.warn("Failed to send password-changed email to {}: {}", user.getEmail(), ex.getMessage());
         }
@@ -182,7 +195,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     private User loadUser(UUID userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     private UserProfile createEmptyProfile(User user) {
@@ -219,9 +232,9 @@ public class UserProfileServiceImpl implements UserProfileService {
     private String mimeToExtension(String mimeType) {
         return switch (mimeType) {
             case "image/jpeg" -> "jpg";
-            case "image/png"  -> "png";
+            case "image/png" -> "png";
             case "image/webp" -> "webp";
-            default           -> "jpg";
+            default -> "jpg";
         };
     }
 }

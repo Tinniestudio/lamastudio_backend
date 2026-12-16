@@ -179,6 +179,7 @@ public class AuthService {
         issueTokenCookies(user, sessionId, response);
 
         log.info("User logged in: {}", user.getEmail());
+        emailService.sendLoginNotificationEmail(user.getEmail(), resolveDisplayName(user));
         return authProfileService.getProfile(user.getId(), sessionId, "Login successful");
     }
 
@@ -249,6 +250,7 @@ public class AuthService {
         // it must not fire before a later statement in this transaction could still
         // roll back.
         publishDeviceLoggedOutNotification(userId, evictedDeviceName);
+        emailService.sendLoginNotificationEmail(user.getEmail(), resolveDisplayName(user));
 
         log.info("User {} resolved device limit by signing out session {}", user.getEmail(), sessionIdToRevoke);
         return authProfileService.getProfile(userId, newSessionId, "Login successful");
@@ -471,6 +473,7 @@ public class AuthService {
         user.setPasswordResetToken(null);
         user.setPasswordResetTokenExpiry(null);
         userRepository.save(user);
+        emailService.sendPasswordResetCompletedEmail(user.getEmail(), resolveDisplayName(user));
         log.info("Password reset for user: {}", user.getEmail());
     }
 
