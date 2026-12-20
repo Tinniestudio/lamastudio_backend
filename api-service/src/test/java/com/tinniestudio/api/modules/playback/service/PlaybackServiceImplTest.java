@@ -24,8 +24,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -107,5 +110,45 @@ class PlaybackServiceImplTest {
         service.recordProgress(userId, request(500, 7200));
 
         assertThat(capturedDelta()).isEqualTo(30L);
+    }
+
+    // ── Teardown-artifact guard ──────────────────────────────────────────────
+    // Regression coverage for the HLSPlayer bug where hls.js's media-detach cleanup reset
+    // video.currentTime to 0 right before the final "on unmount" progress report read it,
+    // silently overwriting a real resume position with 0 on every clean in-app navigation
+    // away from the watch page. The frontend ordering is now fixed (HLSPlayer.tsx), but this
+    // guard is a backend safety net against the same class of bug recurring from any other
+    // client-side path.
+
+    @Test
+    void suspiciousZeroAfterSignificantProgress_isDroppedNotSaved() {
+        when(watchProgressRepo.findMovieProgress(userId, contentId)).thenReturn(Optional.of(existingProgressAt(500)));
+
+        service.recordProgress(userId, request(0, 7200));
+
+        verify(watchProgressRepo, never()).save(any());
+        verifyNoInteractions(watchHistoryRepo, rabbitTemplate);
+    }
+
+    @Test
+    void zeroFromLowExistingProgress_isSavedNormally() {
+        when(watchProgressRepo.findMovieProgress(userId, contentId)).thenReturn(Optional.of(existingProgressAt(5)));
+        when(watchHistoryRepo.findByUserIdAndContentIdAndEpisodeIdIsNull(userId, contentId)).thenReturn(Optional.empty());
+
+        service.recordProgress(userId, request(0, 7200));
+
+        verify(watchProgressRepo).save(any());
+        assertThat(capturedDelta()).isEqualTo(0L);
+    }
+
+    @Test
+    void zeroOnBrandNewProgress_isSavedNormally() {
+        when(watchProgressRepo.findMovieProgress(userId, contentId)).thenReturn(Optional.empty());
+        when(watchHistoryRepo.findByUserIdAndContentIdAndEpisodeIdIsNull(userId, contentId)).thenReturn(Optional.empty());
+
+        service.recordProgress(userId, request(0, 7200));
+
+        verify(watchProgressRepo).save(any());
+        assertThat(capturedDelta()).isEqualTo(0L);
     }
 }
