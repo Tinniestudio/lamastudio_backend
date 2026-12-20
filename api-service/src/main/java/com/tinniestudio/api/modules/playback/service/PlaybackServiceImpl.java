@@ -298,6 +298,24 @@ public class PlaybackServiceImpl implements PlaybackService {
         // forward seek"
         // tradeoff.
         int oldProgressSeconds = progress.getProgressSeconds() != null ? progress.getProgressSeconds() : 0;
+
+        // Defense in depth against a client-side bug reporting a stale/zeroed-out position at
+        // the exact moment of teardown (e.g. a media element detaching and resetting
+        // currentTime to 0 right as the player unmounts) overwriting real, meaningfully
+        // advanced progress. A report of exactly 0 is only trusted as a genuine "user scrubbed
+        // back to the very start" below this threshold — past it, it's far more likely to be
+        // exactly this class of teardown artifact than a real interaction, so it's dropped
+        // (not persisted) rather than silently destroying a legitimate resume point. A real
+        // restart still recovers on the very next heartbeat once playback has advanced past
+        // this guard. See HLSPlayer.tsx's usePlaybackProgress ordering comment for the frontend
+        // bug this backstops.
+        if (req.getProgressSeconds() == 0 && oldProgressSeconds > 10) {
+            log.warn("Dropping suspicious progress reset to 0 for userId={}, contentId={}, episodeId={} " +
+                            "(existing progressSeconds={}) — likely a client teardown artifact, not a real rewind",
+                    userId, req.getContentId(), req.getEpisodeId(), oldProgressSeconds);
+            return;
+        }
+
         long rawDelta = (long) req.getProgressSeconds() - oldProgressSeconds;
         long watchedDeltaSeconds = Math.max(0, Math.min(rawDelta, 30));
 
