@@ -31,10 +31,14 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class SessionServiceImplTest {
 
-    @Mock private UserSessionRepository userSessionRepository;
-    @Mock private UserSubscriptionRepository userSubscriptionRepository;
-    @Mock private PasswordEncoder passwordEncoder;
-    @Mock private CacheService cacheService;
+    @Mock
+    private UserSessionRepository userSessionRepository;
+    @Mock
+    private UserSubscriptionRepository userSubscriptionRepository;
+    @Mock
+    private PasswordEncoder passwordEncoder;
+    @Mock
+    private CacheService cacheService;
 
     private SessionServiceImpl sessionService;
 
@@ -45,7 +49,7 @@ class SessionServiceImplTest {
     }
 
     @Test
-    @DisplayName("createSession never evicts — the old eviction path is gone entirely")
+    @DisplayName("createSession never evicts  the old eviction path is gone entirely")
     void createSession_doesNotEvictAnyoneRegardlessOfCount() {
         UUID userId = UUID.randomUUID();
         when(passwordEncoder.encode(any())).thenReturn("hashed");

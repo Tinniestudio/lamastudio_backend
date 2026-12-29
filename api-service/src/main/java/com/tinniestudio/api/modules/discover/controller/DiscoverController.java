@@ -24,7 +24,7 @@ public class DiscoverController {
 
     private final DiscoverService discoverService;
 
-    @Operation(summary = "Homepage — all active sections with their content")
+    @Operation(summary = "Homepage  all active sections with their content")
     @GetMapping("/home")
     public ResponseEntity<HomeResponse> home() {
         return ResponseEntity.ok(new HomeResponse(discoverService.home()));

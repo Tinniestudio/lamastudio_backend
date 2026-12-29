@@ -22,7 +22,7 @@ import com.tinniestudio.api.shared.entity.DomainEnums.MaturityRating;
 @Entity
 @Table(name = "contents", indexes = {
         @Index(name = "idx_content_content_type_id", columnList = "content_type_id"),
-        @Index(name = "idx_content_status",     columnList = "status"),
+        @Index(name = "idx_content_status", columnList = "status"),
         @Index(name = "idx_content_view_count", columnList = "view_count")
 })
 @Getter
@@ -34,8 +34,10 @@ public class Content extends BaseEntity {
     private String title;
 
     /**
-     * Trigger-generated (V18, trg_content_slug) — slugify(title), globally unique. Never set from
-     * Java: insertable/updatable are false so Hibernate never writes it, and {@code @Generated}
+     * Trigger-generated (V18, trg_content_slug) slugify(title), globally unique.
+     * Never set from
+     * Java: insertable/updatable are false so Hibernate never writes it, and
+     * {@code @Generated}
      * makes Hibernate re-select the trigger-computed value after insert/update.
      */
     @Generated(event = { EventType.INSERT, EventType.UPDATE })
@@ -60,8 +62,10 @@ public class Content extends BaseEntity {
     private ContentStatus status;
 
     /**
-     * Set when an admin rejects content (REVIEW -> REJECTED, see ContentService.transitionStatus);
-     * cleared on any transition out of REJECTED (e.g. re-editing back to DRAFT) so a stale reason
+     * Set when an admin rejects content (REVIEW -> REJECTED, see
+     * ContentService.transitionStatus);
+     * cleared on any transition out of REJECTED (e.g. re-editing back to DRAFT) so
+     * a stale reason
      * never lingers past the round of feedback it was written for. Mirrors
      * PartnerApplication.rejectionReason's role for applications.
      */
@@ -118,9 +122,12 @@ public class Content extends BaseEntity {
     private List<VideoAsset> videoAssets = new ArrayList<>();
 
     /**
-     * Soft-delete timestamp. Null means not deleted. Mirrors User.deletedAt — moderation delete
-     * must be recoverable, so this is set (and status moved to ContentStatus.DELETED) instead of
-     * removing the row, which would otherwise cascade-destroy the entire seasons/episodes/
+     * Soft-delete timestamp. Null means not deleted. Mirrors User.deletedAt
+     * moderation delete
+     * must be recoverable, so this is set (and status moved to
+     * ContentStatus.DELETED) instead of
+     * removing the row, which would otherwise cascade-destroy the entire
+     * seasons/episodes/
      * video_assets/variants/subtitles tree via orphanRemoval + ON DELETE CASCADE.
      */
     private Instant deletedAt;

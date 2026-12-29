@@ -1,4 +1,4 @@
-# Batch 15+16+17 — Notifications, Analytics, Background Jobs Implementation Plan
+# Batch 15+16+17 Notifications, Analytics, Background Jobs Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,38 +10,41 @@
 
 ---
 
-## Critical Context — Read Before Starting
+## Critical Context Read Before Starting
 
-- **Branch:** `staging` — never merge to `main`
+- **Branch:** `staging` never merge to `main`
 - **Queues** (already declared in `RabbitConfig.java`):
-  - `QUEUE_NOTIFICATIONS = "notifications.send"` — media-worker publishes `CONTENT_PROCESSED` events here
-  - `QUEUE_ANALYTICS_INGEST = "analytics.ingest"` — PlaybackServiceImpl publishes `PROGRESS_TRACKED` here
+  - `QUEUE_NOTIFICATIONS = "notifications.send"` media-worker publishes `CONTENT_PROCESSED` events here
+  - `QUEUE_ANALYTICS_INGEST = "analytics.ingest"` PlaybackServiceImpl publishes `PROGRESS_TRACKED` here
 - **`Content.viewCount`** field and `contents.view_count` DB column both exist (V18 migration). Use `@Modifying @Query` for atomic increment.
-- **`user_sessions.expires_at`** already exists — no migration needed for token expiry job.
-- **`DomainEnums.java`** is at `shared/entity/DomainEnums.java` — add new enums there.
+- **`user_sessions.expires_at`** already exists no migration needed for token expiry job.
+- **`DomainEnums.java`** is at `shared/entity/DomainEnums.java` add new enums there.
 - **`RoleName`** is a standalone class at `shared/entity/RoleName.java`, NOT in DomainEnums.
 - **Response envelope:** `SuccessResponseWrapper` wraps all 2xx. Tests assert `$.data.*`.
-- **Test `@MockBean` pattern:** `JwtTokenProvider`, `JwtAuthenticationFilter`, `UserDetailsServiceImpl` — always mock all three in `@WebMvcTest`.
+- **Test `@MockBean` pattern:** `JwtTokenProvider`, `JwtAuthenticationFilter`, `UserDetailsServiceImpl` always mock all three in `@WebMvcTest`.
 - **`@WithMockUser`** pattern: `username = UUID_STRING, roles = "ADMIN"` or `"PARTNER"`.
 - **No `AppException`:** use `ResourceNotFoundException(String)` and `BadRequestException(String)`.
 - **`userId()` from principal:** `UUID.fromString(principal.getUsername())`
-- **ShedLock** is not yet in `build.gradle` — add it in Task 10.
-- **`PlaybackServiceImpl`** already publishes to `analytics.ingest` — we add VIEW event in Task 7.
+- **ShedLock** is not yet in `build.gradle` add it in Task 10.
+- **`PlaybackServiceImpl`** already publishes to `analytics.ingest` we add VIEW event in Task 7.
 
 ---
 
 ## File Map
 
 **New migrations:**
+
 - `V39__add_notifications.sql`
 - `V40__add_content_analytics_daily.sql`
 - `V41__add_job_execution_log_and_shedlock.sql`
 
 **New enums in `shared/entity/DomainEnums.java`:**
+
 - `NotificationEventType { CONTENT_PROCESSED, CONTENT_APPROVED, CONTENT_REJECTED, APPLICATION_APPROVED, APPLICATION_REJECTED, ACCOUNT_SUSPENDED, ACCOUNT_BANNED }`
 - `NotificationChannel { IN_APP, EMAIL }`
 
 **New entities in `shared/entity/`:**
+
 - `NotificationTemplate.java`
 - `Notification.java`
 - `NotificationPreference.java`
@@ -49,6 +52,7 @@
 - `JobExecutionLog.java`
 
 **New repositories:**
+
 - `modules/notification/repository/NotificationTemplateRepository.java`
 - `modules/notification/repository/NotificationRepository.java`
 - `modules/notification/repository/NotificationPreferenceRepository.java`
@@ -56,6 +60,7 @@
 - `modules/jobs/repository/JobExecutionLogRepository.java`
 
 **New DTOs:**
+
 - `modules/notification/dto/NotificationTemplateResponse.java`
 - `modules/notification/dto/CreateNotificationTemplateRequest.java`
 - `modules/notification/dto/UpdateNotificationTemplateRequest.java`
@@ -66,20 +71,24 @@
 - `modules/analytics/dto/PartnerAnalyticsSummaryResponse.java`
 
 **New services:**
+
 - `modules/notification/service/NotificationTemplateService.java` + `NotificationTemplateServiceImpl.java`
 - `modules/notification/service/NotificationService.java` + `NotificationServiceImpl.java`
 - `modules/analytics/service/AnalyticsService.java` + `AnalyticsServiceImpl.java`
 
 **New consumers:**
+
 - `modules/notification/consumer/NotificationConsumer.java`
 - `modules/analytics/consumer/AnalyticsConsumer.java`
 
 **New controllers:**
+
 - `modules/notification/controller/AdminNotificationTemplateController.java`
 - `modules/notification/controller/NotificationController.java`
 - `modules/analytics/controller/AnalyticsController.java`
 
 **New jobs:**
+
 - `modules/jobs/ExpiredUploadSessionJob.java`
 - `modules/jobs/StaleVideoAssetJob.java`
 - `modules/jobs/FailedVideoAssetJob.java`
@@ -88,22 +97,24 @@
 - `modules/jobs/JobLogger.java` (helper to write job_execution_log)
 
 **Modified:**
-- `shared/entity/DomainEnums.java` — add notification enums
-- `modules/playback/service/PlaybackServiceImpl.java` — add VIEW_EVENT publish in manifest methods
-- `api-service/build.gradle` — add ShedLock dependencies
-- `modules/upload/repository/UploadSessionRepository.java` — add bulk-delete expired sessions query
-- `modules/content/repository/ContentRepository.java` — add `incrementViewCount` method
+
+- `shared/entity/DomainEnums.java` add notification enums
+- `modules/playback/service/PlaybackServiceImpl.java` add VIEW_EVENT publish in manifest methods
+- `api-service/build.gradle` add ShedLock dependencies
+- `modules/upload/repository/UploadSessionRepository.java` add bulk-delete expired sessions query
+- `modules/content/repository/ContentRepository.java` add `incrementViewCount` method
 
 ---
 
 ## Task 1: DB Migrations V39–V41
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V39__add_notifications.sql`
 - Create: `api-service/src/main/resources/db/migration/V40__add_content_analytics_daily.sql`
 - Create: `api-service/src/main/resources/db/migration/V41__add_job_execution_log_and_shedlock.sql`
 
-- [ ] **Step 1: Write V39 — Notifications**
+- [ ] **Step 1: Write V39 Notifications**
 
 ```sql
 -- V39__add_notifications.sql
@@ -156,7 +167,7 @@ CREATE TABLE notification_preferences (
 CREATE INDEX idx_notif_pref_user ON notification_preferences(user_id);
 ```
 
-- [ ] **Step 2: Write V40 — Content Analytics Daily**
+- [ ] **Step 2: Write V40 Content Analytics Daily**
 
 ```sql
 -- V40__add_content_analytics_daily.sql
@@ -177,7 +188,7 @@ CREATE INDEX idx_analytics_content ON content_analytics_daily(content_id);
 CREATE INDEX idx_analytics_date    ON content_analytics_daily(analytics_date DESC);
 ```
 
-- [ ] **Step 3: Write V41 — Job Log + ShedLock**
+- [ ] **Step 3: Write V41 Job Log + ShedLock**
 
 ```sql
 -- V41__add_job_execution_log_and_shedlock.sql
@@ -211,7 +222,8 @@ grep -c "CREATE" api-service/src/main/resources/db/migration/V39__add_notificati
 grep -c "CREATE" api-service/src/main/resources/db/migration/V40__add_content_analytics_daily.sql
 grep -c "CREATE" api-service/src/main/resources/db/migration/V41__add_job_execution_log_and_shedlock.sql
 ```
-(Migrations will apply at Spring Boot startup — no flywayMigrate task available.)
+
+(Migrations will apply at Spring Boot startup no flywayMigrate task available.)
 
 - [ ] **Step 5: Commit**
 
@@ -227,6 +239,7 @@ git commit -m "feat(b15-17): add DB migrations V39-V41 (notifications, analytics
 ## Task 2: Notification Enums + Entities + Repositories
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/NotificationTemplate.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/Notification.java`
@@ -452,6 +465,7 @@ public interface NotificationPreferenceRepository extends JpaRepository<Notifica
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 9: Commit**
@@ -467,6 +481,7 @@ git commit -m "feat(b15): add notification enums, entities, and repositories"
 ## Task 3: NotificationTemplate Admin Service (TDD)
 
 **Files:**
+
 - Create: `modules/notification/dto/NotificationTemplateResponse.java`
 - Create: `modules/notification/dto/CreateNotificationTemplateRequest.java`
 - Create: `modules/notification/dto/UpdateNotificationTemplateRequest.java`
@@ -641,7 +656,7 @@ class NotificationTemplateServiceTest {
 }
 ```
 
-- [ ] **Step 4: Run tests — expect FAIL**
+- [ ] **Step 4: Run tests expect FAIL**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.service.NotificationTemplateServiceTest" 2>&1 | tail -10
@@ -713,7 +728,7 @@ public class NotificationTemplateServiceImpl implements NotificationTemplateServ
 }
 ```
 
-- [ ] **Step 6: Run tests — expect PASS**
+- [ ] **Step 6: Run tests expect PASS**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.service.NotificationTemplateServiceTest" 2>&1 | tail -10
@@ -732,6 +747,7 @@ git commit -m "feat(b15): implement NotificationTemplateService (TDD)"
 ## Task 4: NotificationService + Preferences (TDD)
 
 **Files:**
+
 - Create: `modules/notification/dto/NotificationResponse.java`
 - Create: `modules/notification/dto/NotificationPreferenceResponse.java`
 - Create: `modules/notification/dto/UpdatePreferenceRequest.java`
@@ -936,7 +952,7 @@ class NotificationServiceTest {
 }
 ```
 
-- [ ] **Step 4: Run tests — expect FAIL**
+- [ ] **Step 4: Run tests expect FAIL**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.service.NotificationServiceTest" 2>&1 | tail -10
@@ -1052,7 +1068,7 @@ public class NotificationServiceImpl implements NotificationService {
 }
 ```
 
-- [ ] **Step 6: Run tests — expect PASS**
+- [ ] **Step 6: Run tests expect PASS**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.service.NotificationServiceTest" 2>&1 | tail -10
@@ -1071,17 +1087,25 @@ git commit -m "feat(b15): implement NotificationService with preferences (TDD)"
 ## Task 5: Notification Consumer (CONTENT_PROCESSED → update VideoAsset + notify)
 
 **Files:**
+
 - Create: `modules/notification/consumer/NotificationConsumer.java`
 - Test: `src/test/java/com/tinniestudio/api/modules/notification/consumer/NotificationConsumerTest.java`
 
 The consumer listens to `notifications.send`. When the media-worker publishes `CONTENT_PROCESSED`:
+
 - Finds the VideoAsset and updates its `processingStatus` to READY (or FAILED)
 - Looks up the content's creator
 - Calls `notificationService.sendNotification(creatorId, CONTENT_PROCESSED, "VIDEO_ASSET", assetId)`
 
 The message payload is a `Map<String, Object>`:
+
 ```json
-{"type": "CONTENT_PROCESSED", "videoAssetId": "uuid", "contentId": "uuid", "status": "READY"}
+{
+  "type": "CONTENT_PROCESSED",
+  "videoAssetId": "uuid",
+  "contentId": "uuid",
+  "status": "READY"
+}
 ```
 
 - [ ] **Step 1: Write failing test**
@@ -1155,9 +1179,9 @@ class NotificationConsumerTest {
 }
 ```
 
-Note: The test uses `assertThat` — add `import static org.assertj.core.api.Assertions.*;` to the test.
+Note: The test uses `assertThat` add `import static org.assertj.core.api.Assertions.*;` to the test.
 
-- [ ] **Step 2: Run test — expect FAIL**
+- [ ] **Step 2: Run test expect FAIL**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.consumer.NotificationConsumerTest" 2>&1 | tail -10
@@ -1230,7 +1254,7 @@ public class NotificationConsumer {
 }
 ```
 
-- [ ] **Step 4: Run test — expect PASS**
+- [ ] **Step 4: Run test expect PASS**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.consumer.NotificationConsumerTest" 2>&1 | tail -10
@@ -1249,6 +1273,7 @@ git commit -m "feat(b15): implement NotificationConsumer for CONTENT_PROCESSED e
 ## Task 6: Notification Controllers (TDD)
 
 **Files:**
+
 - Create: `modules/notification/controller/AdminNotificationTemplateController.java`
 - Create: `modules/notification/controller/NotificationController.java`
 - Test: `src/test/java/com/tinniestudio/api/modules/notification/controller/AdminNotificationTemplateControllerTest.java`
@@ -1260,6 +1285,7 @@ Base mapping: `/admin/notification-templates`
 Class-level: `@PreAuthorize("hasRole('ADMIN')")`
 
 Endpoints:
+
 - `GET /admin/notification-templates` → `List<NotificationTemplateResponse>` 200
 - `POST /admin/notification-templates` → `NotificationTemplateResponse` 201
 - `PATCH /admin/notification-templates/{id}` → `NotificationTemplateResponse` 200
@@ -1271,6 +1297,7 @@ Base mapping: `/notifications`
 Class-level: `@PreAuthorize("isAuthenticated()")`
 
 Endpoints:
+
 - `GET /notifications` → `Page<NotificationResponse>` 200
 - `POST /notifications/{id}/read` → 204
 - `POST /notifications/read-all` → 204
@@ -1359,7 +1386,7 @@ class AdminNotificationTemplateControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run AdminNotificationTemplateControllerTest — expect FAIL**
+- [ ] **Step 2: Run AdminNotificationTemplateControllerTest expect FAIL**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.controller.AdminNotificationTemplateControllerTest" 2>&1 | tail -10
@@ -1608,7 +1635,7 @@ public class NotificationController {
 }
 ```
 
-- [ ] **Step 6: Run all notification controller tests — expect PASS**
+- [ ] **Step 6: Run all notification controller tests expect PASS**
 
 ```bash
 ./gradlew :api-service:test \
@@ -1629,11 +1656,12 @@ git commit -m "feat(b15): implement notification controllers (admin templates + 
 ## Task 7: Analytics Entities + Repository + View Event Publishing
 
 **Files:**
+
 - Create: `shared/entity/ContentAnalyticsDaily.java`
 - Create: `shared/entity/ContentAnalyticsDailyId.java`
 - Create: `modules/analytics/repository/ContentAnalyticsDailyRepository.java`
-- Modify: `modules/content/repository/ContentRepository.java` — add `incrementViewCount`
-- Modify: `modules/playback/service/PlaybackServiceImpl.java` — add VIEW_EVENT publish in manifest methods
+- Modify: `modules/content/repository/ContentRepository.java` add `incrementViewCount`
+- Modify: `modules/playback/service/PlaybackServiceImpl.java` add VIEW_EVENT publish in manifest methods
 
 - [ ] **Step 1: Create ContentAnalyticsDailyId (composite PK)**
 
@@ -1837,6 +1865,7 @@ Note: `contentId` in `getEpisodeManifest` is the variable set from `episode.getS
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 7: Commit**
@@ -1854,10 +1883,12 @@ git commit -m "feat(b16): add analytics entities, repository, and view event pub
 ## Task 8: Analytics Consumer (TDD)
 
 **Files:**
+
 - Create: `modules/analytics/consumer/AnalyticsConsumer.java`
 - Test: `src/test/java/com/tinniestudio/api/modules/analytics/consumer/AnalyticsConsumerTest.java`
 
 Consumes from `analytics.ingest`. Handles:
+
 - `VIEW_EVENT` → increment `content.views_count` + upsert into `content_analytics_daily`
 - `PROGRESS_TRACKED` → if completionPercentage >= 90%, upsert completion into `content_analytics_daily`
 
@@ -1942,7 +1973,7 @@ class AnalyticsConsumerTest {
 }
 ```
 
-- [ ] **Step 2: Run test — expect FAIL**
+- [ ] **Step 2: Run test expect FAIL**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.analytics.consumer.AnalyticsConsumerTest" 2>&1 | tail -10
@@ -2018,7 +2049,7 @@ public class AnalyticsConsumer {
 }
 ```
 
-- [ ] **Step 4: Run test — expect PASS**
+- [ ] **Step 4: Run test expect PASS**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.analytics.consumer.AnalyticsConsumerTest" 2>&1 | tail -10
@@ -2037,6 +2068,7 @@ git commit -m "feat(b16): implement AnalyticsConsumer for VIEW_EVENT and PROGRES
 ## Task 9: Analytics Service + Controller (TDD)
 
 **Files:**
+
 - Create: `modules/analytics/dto/ContentAnalyticsDailyResponse.java`
 - Create: `modules/analytics/dto/PartnerAnalyticsSummaryResponse.java`
 - Create: `modules/analytics/service/AnalyticsService.java`
@@ -2046,9 +2078,10 @@ git commit -m "feat(b16): implement AnalyticsConsumer for VIEW_EVENT and PROGRES
 - Test: `src/test/java/com/tinniestudio/api/modules/analytics/controller/AnalyticsControllerTest.java`
 
 Analytics endpoints:
-- `GET /analytics/contents/{contentId}?from=&to=&format=json|csv` — content analytics (creator or admin)
-- `GET /analytics/partners/me?from=&to=&format=json|csv` — partner's own analytics (aggregated)
-- `GET /admin/analytics/contents/{contentId}?from=&to=` — admin view
+
+- `GET /analytics/contents/{contentId}?from=&to=&format=json|csv` content analytics (creator or admin)
+- `GET /analytics/partners/me?from=&to=&format=json|csv` partner's own analytics (aggregated)
+- `GET /admin/analytics/contents/{contentId}?from=&to=` admin view
 
 For CSV: return `ResponseEntity<byte[]>` with `Content-Type: text/csv`.
 
@@ -2199,7 +2232,7 @@ class AnalyticsServiceTest {
 }
 ```
 
-- [ ] **Step 4: Run test — expect FAIL**
+- [ ] **Step 4: Run test expect FAIL**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.analytics.service.AnalyticsServiceTest" 2>&1 | tail -10
@@ -2289,7 +2322,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 }
 ```
 
-- [ ] **Step 6: Run service tests — expect PASS**
+- [ ] **Step 6: Run service tests expect PASS**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.analytics.service.AnalyticsServiceTest" 2>&1 | tail -10
@@ -2439,7 +2472,7 @@ public class AnalyticsController {
 }
 ```
 
-- [ ] **Step 9: Run all analytics tests — expect PASS**
+- [ ] **Step 9: Run all analytics tests expect PASS**
 
 ```bash
 ./gradlew :api-service:test \
@@ -2460,7 +2493,8 @@ git commit -m "feat(b16): implement AnalyticsService and AnalyticsController wit
 ## Task 10: Background Jobs with ShedLock (TDD)
 
 **Files:**
-- Modify: `api-service/build.gradle` — add ShedLock dependencies
+
+- Modify: `api-service/build.gradle` add ShedLock dependencies
 - Create: `shared/entity/JobExecutionLog.java`
 - Create: `modules/jobs/repository/JobExecutionLogRepository.java`
 - Create: `modules/jobs/JobLogger.java` (helper)
@@ -2654,6 +2688,7 @@ int deleteExpiredSessions(@Param("now") Instant now);
 ```
 
 First check which repository class handles user sessions:
+
 ```bash
 find api-service/src/main/java -name "*Session*Repository*" -o -name "*UserSession*" 2>/dev/null
 ```
@@ -2661,6 +2696,7 @@ find api-service/src/main/java -name "*Session*Repository*" -o -name "*UserSessi
 - [ ] **Step 8: Add bulk-delete query to NotificationRepository**
 
 Already added `deleteOlderThan` in Task 2 Step 6. Verify it's there:
+
 ```java
 @Modifying
 @Query("DELETE FROM Notification n WHERE n.createdAt < :cutoff")
@@ -2755,7 +2791,7 @@ class StaleVideoAssetJobTest {
 }
 ```
 
-- [ ] **Step 10: Run tests — expect FAIL**
+- [ ] **Step 10: Run tests expect FAIL**
 
 ```bash
 ./gradlew :api-service:test \
@@ -2948,7 +2984,7 @@ For `ExpiredSessionCleanupJob`, first find the session repository (check what cl
 find api-service/src/main/java -name "*Session*Repository*" 2>/dev/null
 ```
 
-Then implement similarly to the others — delete sessions where `expires_at < now()` (hard delete, since expired sessions are truly useless; the `revoked` flag is set by the session service when revoking).
+Then implement similarly to the others delete sessions where `expires_at < now()` (hard delete, since expired sessions are truly useless; the `revoked` flag is set by the session service when revoking).
 
 ```java
 // ExpiredSessionCleanupJob.java
@@ -2970,7 +3006,7 @@ import java.time.Instant;
 public class ExpiredSessionCleanupJob {
 
     private final JobLogger jobLogger;
-    // Inject the session repository — find its type by reading the actual class
+    // Inject the session repository  find its type by reading the actual class
 
     @Scheduled(cron = "0 0 1 * * *") // 1am daily
     @SchedulerLock(name = "expiredSessionCleanupJob", lockAtMostFor = "10m", lockAtLeastFor = "1m")
@@ -2991,7 +3027,7 @@ public class ExpiredSessionCleanupJob {
 
 Fill in the session repository injection after reading the actual session repository class.
 
-- [ ] **Step 12: Run tests — expect PASS**
+- [ ] **Step 12: Run tests expect PASS**
 
 ```bash
 ./gradlew :api-service:test \
@@ -3004,6 +3040,7 @@ Fill in the session repository injection after reading the actual session reposi
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 14: Commit**
@@ -3027,20 +3064,24 @@ git commit -m "feat(b17): implement background jobs with ShedLock (session/asset
 ```bash
 ./gradlew :api-service:test 2>&1 | tail -50
 ```
+
 Expected: all tests pass, no regressions.
 
 - [ ] **Step 2: If any tests fail, investigate and fix**
 
 Common failure patterns:
+
 - `@MockBean` missing for newly-added beans in `@WebMvcTest` tests (e.g., if `SchedulingConfig` imports something that needs mocking)
-- `@RabbitListener` annotation on consumers can conflict in `@WebMvcTest` if the consumer is loaded into the test context — use `@MockBean` on the consumer or exclude it from test slices if needed
+- `@RabbitListener` annotation on consumers can conflict in `@WebMvcTest` if the consumer is loaded into the test context use `@MockBean` on the consumer or exclude it from test slices if needed
 - If `@EnableScheduling` causes issues in tests, ensure Spring test slices don't pick up `SchedulingConfig` unless needed
-- ShedLock configuration issues: `JdbcTemplateLockProvider` needs a `DataSource` — if tests fail because of this, add `@ConditionalOnProperty` guard to `SchedulingConfig` or exclude from test context
+- ShedLock configuration issues: `JdbcTemplateLockProvider` needs a `DataSource` if tests fail because of this, add `@ConditionalOnProperty` guard to `SchedulingConfig` or exclude from test context
 
 To exclude scheduling in tests that don't need it, add to `application-test.properties` (if one exists):
+
 ```properties
 spring.task.scheduling.enabled=false
 ```
+
 Or better: use `@MockBean(LockProvider.class)` in integration tests.
 
 - [ ] **Step 3: Commit any fixes**
@@ -3055,34 +3096,36 @@ git commit -m "fix(b15-17): resolve test suite regressions after batch B impleme
 ## Self-Review Checklist
 
 **Spec coverage:**
-- [x] Notification templates with admin CRUD — B15 item 3
-- [x] Per-channel notification preferences — B15 item 4
-- [x] Separate unread count endpoint `/notifications/unread-count` — B15 item 5
-- [x] Preference in notification module — B15 item 6
-- [x] Lives on api-service — B15 item 7
-- [x] Abstract notification sending (no real email) — B15 item 8
-- [x] 90-day cleanup job — B15 item 9
-- [x] Consumer updates VideoAsset + sends notification — B15 item 10
-- [x] Full migrations V39-V41 — B15 item 1
-- [x] Semantic event types (enum) — B15 item 2
-- [x] `views_count` incremented async via RabbitMQ consumer — B16 item 1
-- [x] `PROGRESS_TRACKED` published from playback (already done) — B16 item 2
-- [x] Partner analytics at `/analytics/partners/me` (flexible endpoint) — B16 item 3+8
-- [x] Payment table not needed for views analytics — B16 item 4
-- [x] Daily granularity (one point per calendar day) — B16 item 6
-- [x] Anonymous tracking via user_id (null-safe) — B16 item 7
-- [x] Read from `content_analytics_daily` (stale up to 1 hour via consumer lag) — B16 item 9
-- [x] CSV export via `?format=csv` — B16 item 10
-- [x] ShedLock distributed locking — B17 item 1
-- [x] Expired upload sessions: DB-only delete — B17 item 2
-- [x] `sent_at` and `retry_count` on notifications table — B17 item 3
-- [x] Stale PROCESSING VideoAssets after 60 min → FAILED — B17 item 4
-- [x] FAILED VideoAssets deleted after 7 days — B17 item 5
-- [x] Stale recovery writes to audit_log — B17 item 6
-- [x] Expired token cleanup job for user_sessions — B17 item 7
-- [x] `job_execution_log` table + JobLogger — B17 item 8
+
+- [x] Notification templates with admin CRUD B15 item 3
+- [x] Per-channel notification preferences B15 item 4
+- [x] Separate unread count endpoint `/notifications/unread-count` B15 item 5
+- [x] Preference in notification module B15 item 6
+- [x] Lives on api-service B15 item 7
+- [x] Abstract notification sending (no real email) B15 item 8
+- [x] 90-day cleanup job B15 item 9
+- [x] Consumer updates VideoAsset + sends notification B15 item 10
+- [x] Full migrations V39-V41 B15 item 1
+- [x] Semantic event types (enum) B15 item 2
+- [x] `views_count` incremented async via RabbitMQ consumer B16 item 1
+- [x] `PROGRESS_TRACKED` published from playback (already done) B16 item 2
+- [x] Partner analytics at `/analytics/partners/me` (flexible endpoint) B16 item 3+8
+- [x] Payment table not needed for views analytics B16 item 4
+- [x] Daily granularity (one point per calendar day) B16 item 6
+- [x] Anonymous tracking via user_id (null-safe) B16 item 7
+- [x] Read from `content_analytics_daily` (stale up to 1 hour via consumer lag) B16 item 9
+- [x] CSV export via `?format=csv` B16 item 10
+- [x] ShedLock distributed locking B17 item 1
+- [x] Expired upload sessions: DB-only delete B17 item 2
+- [x] `sent_at` and `retry_count` on notifications table B17 item 3
+- [x] Stale PROCESSING VideoAssets after 60 min → FAILED B17 item 4
+- [x] FAILED VideoAssets deleted after 7 days B17 item 5
+- [x] Stale recovery writes to audit_log B17 item 6
+- [x] Expired token cleanup job for user_sessions B17 item 7
+- [x] `job_execution_log` table + JobLogger B17 item 8
 
 **Not in scope:**
-- Real email delivery (abstract/stub) — will be wired in infrastructure phase
+
+- Real email delivery (abstract/stub) will be wired in infrastructure phase
 - Push notification channel (future)
 - Unique viewer counting (requires identity resolution, deferred)

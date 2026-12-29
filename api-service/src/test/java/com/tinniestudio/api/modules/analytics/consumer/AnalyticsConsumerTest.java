@@ -87,7 +87,7 @@ class AnalyticsConsumerTest {
         UUID contentId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
 
-        // String values (as sent from test) — consumer handles both String and Number
+        // String values (as sent from test) consumer handles both String and Number
         consumer.handleAnalyticsEvent(Map.of(
                 "type", "PROGRESS_TRACKED",
                 "contentId", contentId.toString(),

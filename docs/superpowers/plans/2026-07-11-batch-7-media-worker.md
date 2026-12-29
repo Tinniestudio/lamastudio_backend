@@ -1,8 +1,8 @@
-# Batch 7 — Media Processing Worker Implementation Plan
+# Batch 7 Media Processing Worker Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implement the async FFmpeg HLS transcoding pipeline in the `media-worker` service — consuming jobs from RabbitMQ, probing metadata via FFprobe, generating adaptive HLS output via FFmpeg, uploading results to MinIO, and updating VideoAsset status to READY.
+**Goal:** Implement the async FFmpeg HLS transcoding pipeline in the `media-worker` service consuming jobs from RabbitMQ, probing metadata via FFprobe, generating adaptive HLS output via FFmpeg, uploading results to MinIO, and updating VideoAsset status to READY.
 
 **Architecture:** The media-worker is an independent Spring Boot app in the same Gradle multi-project build. It shares the PostgreSQL database with the api-service (Flyway migrations live in api-service only) but has its own JPA entity definitions. Processing is driven by RabbitMQ messages published by the api-service's `UploadService.completeSession()`. The worker implements a 10-stage pipeline with per-message TTL retry via `media.video.retry` → DLX → `media.video.process`. All FFmpeg/FFprobe interaction is behind a `ProcessRunner` interface for testability without requiring FFmpeg to be installed in the test environment.
 
@@ -13,51 +13,61 @@
 ## File Structure
 
 **New (api-service):**
-- `api-service/src/main/resources/db/migration/V29__add_processing_jobs.sql` — `processing_attempts` column + `processing_jobs` table
+
+- `api-service/src/main/resources/db/migration/V29__add_processing_jobs.sql` `processing_attempts` column + `processing_jobs` table
 
 **New / Replace (media-worker):**
 
 Config:
-- `media-worker/src/main/java/com/tinniestudio/worker/config/WorkerProperties.java` — `@ConfigurationProperties("worker")`
-- `media-worker/src/main/java/com/tinniestudio/worker/config/StorageProperties.java` — `@ConfigurationProperties("app.storage")`
-- `media-worker/src/main/java/com/tinniestudio/worker/config/StorageConfig.java` — `@Bean S3Client`
-- `media-worker/src/main/java/com/tinniestudio/worker/config/RabbitConfig.java` — **replace** stub with full config (retry queue, notifications queue, Jackson converter)
-- `media-worker/src/main/resources/application.yml` — add `app.storage.*` entries
+
+- `media-worker/src/main/java/com/tinniestudio/worker/config/WorkerProperties.java` `@ConfigurationProperties("worker")`
+- `media-worker/src/main/java/com/tinniestudio/worker/config/StorageProperties.java` `@ConfigurationProperties("app.storage")`
+- `media-worker/src/main/java/com/tinniestudio/worker/config/StorageConfig.java` `@Bean S3Client`
+- `media-worker/src/main/java/com/tinniestudio/worker/config/RabbitConfig.java` **replace** stub with full config (retry queue, notifications queue, Jackson converter)
+- `media-worker/src/main/resources/application.yml` add `app.storage.*` entries
 
 Entities:
-- `media-worker/src/main/java/com/tinniestudio/worker/entity/VideoAsset.java` — maps `video_assets`, worker-relevant fields only
-- `media-worker/src/main/java/com/tinniestudio/worker/entity/VideoVariant.java` — maps `video_variants`
-- `media-worker/src/main/java/com/tinniestudio/worker/entity/ProcessingJob.java` — maps `processing_jobs`
+
+- `media-worker/src/main/java/com/tinniestudio/worker/entity/VideoAsset.java` maps `video_assets`, worker-relevant fields only
+- `media-worker/src/main/java/com/tinniestudio/worker/entity/VideoVariant.java` maps `video_variants`
+- `media-worker/src/main/java/com/tinniestudio/worker/entity/ProcessingJob.java` maps `processing_jobs`
 
 Repositories:
+
 - `media-worker/src/main/java/com/tinniestudio/worker/repository/VideoAssetRepository.java`
 - `media-worker/src/main/java/com/tinniestudio/worker/repository/VideoVariantRepository.java`
 - `media-worker/src/main/java/com/tinniestudio/worker/repository/ProcessingJobRepository.java`
 
 DTOs:
-- `media-worker/src/main/java/com/tinniestudio/worker/dto/MediaProcessingJobPayload.java` — inner payload matching api-service's record
-- `media-worker/src/main/java/com/tinniestudio/worker/dto/ProcessingJobEnvelope.java` — outer QueueMessage wrapper (`messageId`, `type`, `attempt`, `payload`)
+
+- `media-worker/src/main/java/com/tinniestudio/worker/dto/MediaProcessingJobPayload.java` inner payload matching api-service's record
+- `media-worker/src/main/java/com/tinniestudio/worker/dto/ProcessingJobEnvelope.java` outer QueueMessage wrapper (`messageId`, `type`, `attempt`, `payload`)
 
 Storage:
-- `media-worker/src/main/java/com/tinniestudio/worker/storage/WorkerStorageService.java` — interface: `download`, `upload`, `uploadDirectory`
-- `media-worker/src/main/java/com/tinniestudio/worker/storage/MinioWorkerStorageService.java` — AWS SDK v2 S3 implementation
+
+- `media-worker/src/main/java/com/tinniestudio/worker/storage/WorkerStorageService.java` interface: `download`, `upload`, `uploadDirectory`
+- `media-worker/src/main/java/com/tinniestudio/worker/storage/MinioWorkerStorageService.java` AWS SDK v2 S3 implementation
 
 FFmpeg layer:
-- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/ProcessRunner.java` — interface: `String run(List<String> command) throws IOException, InterruptedException`
-- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/SystemProcessRunner.java` — real `ProcessBuilder` impl
-- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFprobeRunner.java` — **replace** stub: run FFprobe, parse JSON output
-- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFmpegRunner.java` — **replace** stub: HLS transcode + thumbnail
-- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/ResolutionLadder.java` — determine resolutions from source height
-- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/MasterPlaylistGenerator.java` — generate HLS master.m3u8 content
+
+- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/ProcessRunner.java` interface: `String run(List<String> command) throws IOException, InterruptedException`
+- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/SystemProcessRunner.java` real `ProcessBuilder` impl
+- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFprobeRunner.java` **replace** stub: run FFprobe, parse JSON output
+- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFmpegRunner.java` **replace** stub: HLS transcode + thumbnail
+- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/ResolutionLadder.java` determine resolutions from source height
+- `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/MasterPlaylistGenerator.java` generate HLS master.m3u8 content
 
 Processor:
-- `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java` — **replace** stub: full 10-stage pipeline
+
+- `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java` **replace** stub: full 10-stage pipeline
 
 Consumer:
-- `media-worker/src/main/java/com/tinniestudio/worker/consumer/VideoProcessingConsumer.java` — **replace** stub: deserialize envelope, idempotency, delegate
-- `media-worker/src/main/java/com/tinniestudio/worker/consumer/RetryPublisher.java` — publish to retry queue with message TTL delay
+
+- `media-worker/src/main/java/com/tinniestudio/worker/consumer/VideoProcessingConsumer.java` **replace** stub: deserialize envelope, idempotency, delegate
+- `media-worker/src/main/java/com/tinniestudio/worker/consumer/RetryPublisher.java` publish to retry queue with message TTL delay
 
 Tests:
+
 - `media-worker/src/test/java/com/tinniestudio/worker/ffmpeg/FFprobeRunnerTest.java`
 - `media-worker/src/test/java/com/tinniestudio/worker/ffmpeg/FFmpegRunnerTest.java`
 - `media-worker/src/test/java/com/tinniestudio/worker/ffmpeg/ResolutionLadderTest.java`
@@ -66,9 +76,10 @@ Tests:
 
 ---
 
-## Task 1: V29 Migration — processing_jobs table
+## Task 1: V29 Migration processing_jobs table
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V29__add_processing_jobs.sql`
 
 - [ ] **Step 1: Write migration**
@@ -102,6 +113,7 @@ CREATE INDEX idx_processing_jobs_status ON processing_jobs(status);
 ```bash
 ./gradlew :api-service:compileJava
 ```
+
 Expected: BUILD SUCCESSFUL (no compile errors; Flyway runs at runtime, not build time)
 
 - [ ] **Step 3: Commit**
@@ -116,6 +128,7 @@ git commit -m "feat(worker): V29 add processing_jobs table and processing_attemp
 ## Task 2: Worker Config (WorkerProperties + StorageProperties + StorageConfig)
 
 **Files:**
+
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/config/WorkerProperties.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/config/StorageProperties.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/config/StorageConfig.java`
@@ -210,7 +223,7 @@ public class StorageConfig {
 }
 ```
 
-- [ ] **Step 4: Update application.yml — add app.storage.* entries**
+- [ ] **Step 4: Update application.yml add app.storage.\* entries**
 
 Add after the existing `worker:` block:
 
@@ -229,6 +242,7 @@ app:
 ```bash
 ./gradlew :media-worker:compileJava
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 6: Commit**
@@ -244,6 +258,7 @@ git commit -m "feat(worker): add WorkerProperties, StorageProperties, StorageCon
 ## Task 3: Worker Entities + Repositories
 
 **Files:**
+
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/entity/VideoAsset.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/entity/VideoVariant.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/entity/ProcessingJob.java`
@@ -432,6 +447,7 @@ public interface ProcessingJobRepository extends JpaRepository<ProcessingJob, UU
 ```bash
 ./gradlew :media-worker:compileJava
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 8: Commit**
@@ -444,13 +460,15 @@ git commit -m "feat(worker): add VideoAsset, VideoVariant, ProcessingJob entitie
 
 ---
 
-## Task 4: DTOs — MediaProcessingJobPayload + ProcessingJobEnvelope
+## Task 4: DTOs MediaProcessingJobPayload + ProcessingJobEnvelope
 
 **Files:**
+
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/dto/MediaProcessingJobPayload.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/dto/ProcessingJobEnvelope.java`
 
 The api-service publishes `QueueMessage<MediaProcessingJobPayload>` serialized as:
+
 ```json
 {
   "messageId": "...",
@@ -458,7 +476,12 @@ The api-service publishes `QueueMessage<MediaProcessingJobPayload>` serialized a
   "publishedAt": "...",
   "attempt": 1,
   "version": 1,
-  "payload": { "jobId": "...", "videoAssetId": "...", "storageKey": "...", "uploadSessionId": "..." }
+  "payload": {
+    "jobId": "...",
+    "videoAssetId": "...",
+    "storageKey": "...",
+    "uploadSessionId": "..."
+  }
 }
 ```
 
@@ -508,6 +531,7 @@ public class ProcessingJobEnvelope {
 ```bash
 ./gradlew :media-worker:compileJava
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 4: Commit**
@@ -522,6 +546,7 @@ git commit -m "feat(worker): add ProcessingJobEnvelope and MediaProcessingJobPay
 ## Task 5: WorkerStorageService + MinioWorkerStorageService
 
 **Files:**
+
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/storage/WorkerStorageService.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/storage/MinioWorkerStorageService.java`
 
@@ -619,6 +644,7 @@ public class MinioWorkerStorageService implements WorkerStorageService {
 ```bash
 ./gradlew :media-worker:compileJava
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 4: Commit**
@@ -633,6 +659,7 @@ git commit -m "feat(worker): add WorkerStorageService interface and MinioWorkerS
 ## Task 6: ProcessRunner + FFprobeRunner with TDD
 
 **Files:**
+
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/ProcessRunner.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/SystemProcessRunner.java`
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFprobeRunner.java`
@@ -783,11 +810,12 @@ class FFprobeRunnerTest {
 }
 ```
 
-- [ ] **Step 4: Run tests — expect FAIL (UnsupportedOperationException from stub)**
+- [ ] **Step 4: Run tests expect FAIL (UnsupportedOperationException from stub)**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.FFprobeRunnerTest" 2>&1 | tail -20
 ```
+
 Expected: FAILED with `UnsupportedOperationException` (stub throws it)
 
 - [ ] **Step 5: Replace FFprobeRunner with real implementation**
@@ -879,11 +907,12 @@ public class FFprobeRunner {
 }
 ```
 
-- [ ] **Step 6: Run tests — expect PASS**
+- [ ] **Step 6: Run tests expect PASS**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.FFprobeRunnerTest" 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL, 3 tests passing
 
 - [ ] **Step 7: Commit**
@@ -899,6 +928,7 @@ git commit -m "feat(worker): implement FFprobeRunner with ProcessRunner abstract
 ## Task 7: ResolutionLadder + MasterPlaylistGenerator with TDD
 
 **Files:**
+
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/ResolutionLadder.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/MasterPlaylistGenerator.java`
 - Create: `media-worker/src/test/java/com/tinniestudio/worker/ffmpeg/ResolutionLadderTest.java`
@@ -954,11 +984,12 @@ class ResolutionLadderTest {
 }
 ```
 
-- [ ] **Step 2: Run test — expect FAIL (class not found)**
+- [ ] **Step 2: Run test expect FAIL (class not found)**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.ResolutionLadderTest" 2>&1 | tail -10
 ```
+
 Expected: compilation error / test failure
 
 - [ ] **Step 3: Create ResolutionLadder**
@@ -1004,11 +1035,12 @@ public final class ResolutionLadder {
 }
 ```
 
-- [ ] **Step 4: Run ResolutionLadder tests — expect PASS**
+- [ ] **Step 4: Run ResolutionLadder tests expect PASS**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.ResolutionLadderTest" 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL, 5 tests passing
 
 - [ ] **Step 5: Write failing test for MasterPlaylistGenerator**
@@ -1047,11 +1079,12 @@ class MasterPlaylistGeneratorTest {
 }
 ```
 
-- [ ] **Step 6: Run test — expect FAIL (class not found)**
+- [ ] **Step 6: Run test expect FAIL (class not found)**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.MasterPlaylistGeneratorTest" 2>&1 | tail -10
 ```
+
 Expected: compilation error
 
 - [ ] **Step 7: Create MasterPlaylistGenerator**
@@ -1080,11 +1113,12 @@ public final class MasterPlaylistGenerator {
 }
 ```
 
-- [ ] **Step 8: Run all FFmpeg utility tests — expect PASS**
+- [ ] **Step 8: Run all FFmpeg utility tests expect PASS**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.ResolutionLadderTest" --tests "*.MasterPlaylistGeneratorTest" 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 9: Commit**
@@ -1102,6 +1136,7 @@ git commit -m "feat(worker): add ResolutionLadder and MasterPlaylistGenerator wi
 ## Task 8: FFmpegRunner with TDD
 
 **Files:**
+
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFmpegRunner.java`
 - Create: `media-worker/src/test/java/com/tinniestudio/worker/ffmpeg/FFmpegRunnerTest.java`
 
@@ -1196,11 +1231,12 @@ class FFmpegRunnerTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — expect FAIL (stub throws UnsupportedOperationException)**
+- [ ] **Step 2: Run tests expect FAIL (stub throws UnsupportedOperationException)**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.FFmpegRunnerTest" 2>&1 | tail -10
 ```
+
 Expected: FAILED
 
 - [ ] **Step 3: Replace FFmpegRunner with real implementation**
@@ -1275,11 +1311,12 @@ public class FFmpegRunner {
 }
 ```
 
-- [ ] **Step 4: Run FFmpegRunner tests — expect PASS**
+- [ ] **Step 4: Run FFmpegRunner tests expect PASS**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.FFmpegRunnerTest" 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL, 3 tests passing
 
 - [ ] **Step 5: Commit**
@@ -1294,13 +1331,15 @@ git commit -m "feat(worker): implement FFmpegRunner with HLS transcoding and thu
 
 ---
 
-## Task 9: VideoProcessingService — Full Pipeline with TDD
+## Task 9: VideoProcessingService Full Pipeline with TDD
 
 **Files:**
+
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java`
 - Create: `media-worker/src/test/java/com/tinniestudio/worker/processor/VideoProcessingServiceTest.java`
 
 The `VideoProcessingService` orchestrates the 10-stage pipeline:
+
 ```
 VALIDATING → DOWNLOADING → PROBING → TRANSCODING → THUMBNAIL → UPLOADING → FINALIZING → CLEANUP
 ```
@@ -1468,11 +1507,12 @@ class VideoProcessingServiceTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — expect FAIL (stub throws UnsupportedOperationException)**
+- [ ] **Step 2: Run tests expect FAIL (stub throws UnsupportedOperationException)**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.VideoProcessingServiceTest" 2>&1 | tail -20
 ```
+
 Expected: FAILED
 
 - [ ] **Step 3: Replace VideoProcessingService with full pipeline implementation**
@@ -1619,7 +1659,7 @@ public class VideoProcessingService {
             log.error("Non-retryable validation failure for asset {}: {}", videoAssetId, e.getMessage());
             markFailed(asset, job, e.getMessage());
         } catch (Exception e) {
-            // Retryable error — caller (consumer) decides whether to retry or DLQ
+            // Retryable error  caller (consumer) decides whether to retry or DLQ
             log.error("Retryable error processing asset {}: {}", videoAssetId, e.getMessage());
             markFailed(asset, job, e.getMessage());
             throw new RetryableProcessingException(e.getMessage(), e);
@@ -1698,11 +1738,12 @@ public class VideoProcessingService {
 }
 ```
 
-- [ ] **Step 4: Run VideoProcessingService tests — expect PASS**
+- [ ] **Step 4: Run VideoProcessingService tests expect PASS**
 
 ```bash
 ./gradlew :media-worker:test --tests "*.VideoProcessingServiceTest" 2>&1 | tail -20
 ```
+
 Expected: BUILD SUCCESSFUL, 4 tests passing
 
 - [ ] **Step 5: Commit**
@@ -1718,11 +1759,13 @@ git commit -m "feat(worker): implement full HLS pipeline in VideoProcessingServi
 ## Task 10: RabbitConfig Update + RetryPublisher + VideoProcessingConsumer
 
 **Files:**
+
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/config/RabbitConfig.java`
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/consumer/RetryPublisher.java`
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/consumer/VideoProcessingConsumer.java`
 
 The existing `RabbitConfig` stub is missing:
+
 - `media.video.retry` queue (DLX → process, for delayed retry via message TTL)
 - Jackson message converter (so `@RabbitListener` auto-deserializes JSON to `ProcessingJobEnvelope`)
 
@@ -1817,6 +1860,7 @@ public class RabbitConfig {
 - [ ] **Step 2: Create RetryPublisher**
 
 The retry delay strategy:
+
 - Attempt 1 failed → retry in 1 minute (attempt 2)
 - Attempt 2 failed → retry in 5 minutes (attempt 3)
 - Attempt 3 failed → throw to let the DLQ take it (routes to `media.video.failed`)
@@ -1924,6 +1968,7 @@ public class VideoProcessingConsumer {
 ```bash
 ./gradlew :media-worker:compileJava
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 5: Commit**
@@ -1940,6 +1985,7 @@ git commit -m "feat(worker): implement RabbitConfig, RetryPublisher, VideoProces
 ## Task 11: Startup Validation + Full Build Verification
 
 **Files:**
+
 - Create: `media-worker/src/main/java/com/tinniestudio/worker/config/StartupValidator.java`
 
 - [ ] **Step 1: Create StartupValidator**
@@ -1980,7 +2026,7 @@ public class StartupValidator {
             processRunner.run(cmd);
         } catch (Exception e) {
             throw new IllegalStateException(
-                "Required tool not found: " + binaryPath + " — " + e.getMessage(), e);
+                "Required tool not found: " + binaryPath + "  " + e.getMessage(), e);
         }
     }
 }
@@ -1991,6 +2037,7 @@ public class StartupValidator {
 ```bash
 ./gradlew :media-worker:test 2>&1 | tail -20
 ```
+
 Expected: BUILD SUCCESSFUL (all unit tests pass; no integration tests requiring FFmpeg at runtime)
 
 Note: `StartupValidator.@PostConstruct` only runs when the Spring context starts. Unit tests that mock `ProcessRunner` won't trigger it. Integration tests (not in this batch) would test the full startup with real FFmpeg.
@@ -2000,6 +2047,7 @@ Note: `StartupValidator.@PostConstruct` only runs when the Spring context starts
 ```bash
 ./gradlew :media-worker:build -x test 2>&1 | tail -20
 ```
+
 Expected: BUILD SUCCESSFUL with JAR in `media-worker/build/libs/`
 
 - [ ] **Step 4: Confirm api-service still compiles clean**
@@ -2007,6 +2055,7 @@ Expected: BUILD SUCCESSFUL with JAR in `media-worker/build/libs/`
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 5: Run Batch 6 unit tests one final time to confirm no regressions**
@@ -2014,6 +2063,7 @@ Expected: BUILD SUCCESSFUL
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.upload.*" 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 6: Commit StartupValidator**
@@ -2029,17 +2079,17 @@ git commit -m "feat(worker): add StartupValidator to verify FFmpeg tools on star
 
 All gates from BATCH-PLAN.md §7 (adapted for unit-test context):
 
-| Gate | Verified by |
-|------|------------|
-| FFprobeRunner parses metadata from JSON output | `FFprobeRunnerTest` (3 tests) |
-| FFprobeRunner throws ValidationException for missing streams | `FFprobeRunnerTest` |
-| FFmpegRunner builds correct HLS transcode command | `FFmpegRunnerTest` (2 tests) |
-| FFmpegRunner builds correct thumbnail command | `FFmpegRunnerTest` (1 test) |
-| ResolutionLadder selects correct tiers for source height | `ResolutionLadderTest` (5 tests) |
-| MasterPlaylistGenerator produces valid m3u8 | `MasterPlaylistGeneratorTest` (2 tests) |
-| VideoProcessingService sets status=READY on success | `VideoProcessingServiceTest` |
-| VideoProcessingService is idempotent (DONE job skipped) | `VideoProcessingServiceTest` |
-| VideoProcessingService creates correct VideoVariant count | `VideoProcessingServiceTest` |
-| VideoProcessingService sets FAILED on ValidationException | `VideoProcessingServiceTest` |
-| media-worker JAR builds clean | `./gradlew :media-worker:build -x test` |
-| api-service Batch 6 tests unaffected | `./gradlew :api-service:test --tests "*.upload.*"` |
+| Gate                                                         | Verified by                                        |
+| ------------------------------------------------------------ | -------------------------------------------------- |
+| FFprobeRunner parses metadata from JSON output               | `FFprobeRunnerTest` (3 tests)                      |
+| FFprobeRunner throws ValidationException for missing streams | `FFprobeRunnerTest`                                |
+| FFmpegRunner builds correct HLS transcode command            | `FFmpegRunnerTest` (2 tests)                       |
+| FFmpegRunner builds correct thumbnail command                | `FFmpegRunnerTest` (1 test)                        |
+| ResolutionLadder selects correct tiers for source height     | `ResolutionLadderTest` (5 tests)                   |
+| MasterPlaylistGenerator produces valid m3u8                  | `MasterPlaylistGeneratorTest` (2 tests)            |
+| VideoProcessingService sets status=READY on success          | `VideoProcessingServiceTest`                       |
+| VideoProcessingService is idempotent (DONE job skipped)      | `VideoProcessingServiceTest`                       |
+| VideoProcessingService creates correct VideoVariant count    | `VideoProcessingServiceTest`                       |
+| VideoProcessingService sets FAILED on ValidationException    | `VideoProcessingServiceTest`                       |
+| media-worker JAR builds clean                                | `./gradlew :media-worker:build -x test`            |
+| api-service Batch 6 tests unaffected                         | `./gradlew :api-service:test --tests "*.upload.*"` |

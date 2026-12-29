@@ -4,26 +4,28 @@
 
 **Goal:** Produce production-ready Docker images for `server` (api-service + media-worker), `tinniestudio-partner-web`, and `tinniestudio-client-web`, each built and pushed to GHCR by GitHub Actions, plus a production RabbitMQ `docker-compose.prod.yml` on the server.
 
-**Architecture:** One multi-stage `Dockerfile` per repo (two named final stages — `api-service` and `worker` — in the server repo, selected via `docker build --target`). Each repo gets its own `.github/workflows/docker-build.yml` that builds on push to `main` and pushes `:<sha>` / `:latest` tags to `ghcr.io`. A new `docker-compose.prod.yml` in `server/` runs RabbitMQ standalone for production. Full design rationale: `server/docs/superpowers/specs/2026-10-04-production-docker-deployment-design.md`.
+**Architecture:** One multi-stage `Dockerfile` per repo (two named final stages `api-service` and `worker` in the server repo, selected via `docker build --target`). Each repo gets its own `.github/workflows/docker-build.yml` that builds on push to `main` and pushes `:<sha>` / `:latest` tags to `ghcr.io`. A new `docker-compose.prod.yml` in `server/` runs RabbitMQ standalone for production. Full design rationale: `server/docs/superpowers/specs/2026-10-04-production-docker-deployment-design.md`.
 
 **Tech Stack:** Docker multi-stage builds, GitHub Actions (`docker/build-push-action@v6`), GHCR, Gradle (api-service/media-worker), pnpm (partner-web), npm (client-web, unchanged).
 
 **Repos (3 separate git repos, not one monorepo):**
+
 - `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server`
 - `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/tinniestudio-partner-web`
 - `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/tinniestudio-client-web`
 
-**Out of scope / do not do:** admin-web, Postgres/Redis production provisioning, pushing any commit to a GitHub remote (`git push`) or triggering any Actions run — those require separate explicit permission per the global GitHub-remote-safety rule, and are called out again in Task 10.
+**Out of scope / do not do:** admin-web, Postgres/Redis production provisioning, pushing any commit to a GitHub remote (`git push`) or triggering any Actions run those require separate explicit permission per the global GitHub-remote-safety rule, and are called out again in Task 10.
 
 ---
 
-### Task 1: Server — root multi-stage `Dockerfile`
+### Task 1: Server root multi-stage `Dockerfile`
 
 **Files:**
+
 - Create: `server/Dockerfile`
 - Delete: `server/api-service/Dockerfile`
 - Delete: `server/media-worker/Dockerfile`
-- Modify: `server/.dockerignore` (does not exist yet — create it)
+- Modify: `server/.dockerignore` (does not exist yet create it)
 
 - [ ] **Step 1: Create `server/.dockerignore`**
 
@@ -94,7 +96,8 @@ cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 docker build --target api-service -t tinniestudio-api-service:test .
 docker build --target worker -t tinniestudio-worker:test .
 ```
-Expected: both builds complete with `Successfully tagged` (or buildkit's equivalent final `naming to ...` line), no errors. If `./gradlew help` fails with a network error, the Docker daemon itself has no internet access on this machine — expected on the Dokploy host, not expected here; if it fails here too, stop and report rather than treating it as "normal" (this build is meant to run where Gradle *can* reach the network).
+
+Expected: both builds complete with `Successfully tagged` (or buildkit's equivalent final `naming to ...` line), no errors. If `./gradlew help` fails with a network error, the Docker daemon itself has no internet access on this machine expected on the Dokploy host, not expected here; if it fails here too, stop and report rather than treating it as "normal" (this build is meant to run where Gradle _can_ reach the network).
 
 - [ ] **Step 5: Sanity-check each image actually contains the right jar**
 
@@ -102,6 +105,7 @@ Expected: both builds complete with `Successfully tagged` (or buildkit's equival
 docker run --rm --entrypoint sh tinniestudio-api-service:test -c "ls /app"
 docker run --rm --entrypoint sh tinniestudio-worker:test -c "ls /app && ffmpeg -version | head -1"
 ```
+
 Expected: first command lists `app.jar`; second lists `app.jar` and prints an ffmpeg version line.
 
 - [ ] **Step 6: Commit**
@@ -119,9 +123,10 @@ JAR built locally on a host that can't reach Gradle's mirrors."
 
 ---
 
-### Task 2: Server — production RabbitMQ compose file
+### Task 2: Server production RabbitMQ compose file
 
 **Files:**
+
 - Create: `server/docker-compose.prod.yml`
 
 - [ ] **Step 1: Create `server/docker-compose.prod.yml`**
@@ -164,7 +169,8 @@ RABBITMQ_USER=testuser RABBITMQ_PASSWORD=testpass docker compose -f docker-compo
 sleep 5
 docker inspect --format '{{.State.Health.Status}}' tinniestudio-rabbitmq
 ```
-Expected: prints `healthy` (may print `starting` immediately after `sleep 5` on a slow machine — re-run the `docker inspect` line after a few more seconds if so, don't just assume success).
+
+Expected: prints `healthy` (may print `starting` immediately after `sleep 5` on a slow machine re-run the `docker inspect` line after a few more seconds if so, don't just assume success).
 
 - [ ] **Step 3: Tear down the test run**
 
@@ -182,9 +188,10 @@ git commit -m "feat: add production docker-compose for standalone RabbitMQ"
 
 ---
 
-### Task 3: Server — update `docs/deployment.md`
+### Task 3: Server update `docs/deployment.md`
 
 **Files:**
+
 - Modify: `server/docs/deployment.md`
 
 - [ ] **Step 1: Replace §2 (lines 52–81, "Host constraint: build the JAR locally") with the CI-built-image description**
@@ -197,12 +204,12 @@ Replace the full section (from `## 2. Host constraint: build the JAR locally, no
 `api-service` and `worker` are both built from the single root `Dockerfile` (`docker build
 --target api-service` / `--target worker`), by each repo's `.github/workflows/docker-build.yml`
 on push to `main`. GitHub Actions has full internet access, so Gradle runs inside the image build
-there — this is no longer done on the Dokploy host, which still cannot reach GitHub/Gradle's
+there this is no longer done on the Dokploy host, which still cannot reach GitHub/Gradle's
 mirrors.
 
 Images are pushed to `ghcr.io/tinniestudio/lamastudio_backend-api-service` and
 `ghcr.io/tinniestudio/lamastudio_backend-worker`, tagged `:<git-sha>` and `:latest`. Dokploy pulls
-the finished image — it never builds from source.
+the finished image it never builds from source.
 
 ---
 ```
@@ -210,6 +217,7 @@ the finished image — it never builds from source.
 - [ ] **Step 2: Replace §3 step 1–3 (Dokploy application setup, "Create a new Dokploy Application (Dockerfile-based...)") to describe image-based deployment**
 
 Find this block (original lines 86–98):
+
 ```markdown
 1. Create a new Dokploy **Application** (Dockerfile-based, not docker-compose).
 2. Point it at this repo, with the Dockerfile path set to `api-service/Dockerfile` /
@@ -220,49 +228,52 @@ Find this block (original lines 86–98):
    - commit the built JAR to a release branch/tag Dokploy deploys from, or
    - build locally and `docker build`/push the image yourself, pointing Dokploy at that image
      instead of building from source.
-   (Pick whichever matches your actual release process — this repo doesn't currently script
-   either path; see [Known Gaps](#known-gaps--things-to-fix-before-or-during-first-real-deploy).)
+     (Pick whichever matches your actual release process this repo doesn't currently script
+     either path; see [Known Gaps](#known-gaps--things-to-fix-before-or-during-first-real-deploy).)
 ```
 
 Replace with:
+
 ```markdown
 1. Create a new Dokploy **Application** (image-based, not Dockerfile/docker-compose-based).
 2. Point it at `ghcr.io/tinniestudio/lamastudio_backend-api-service:latest` /
    `ghcr.io/tinniestudio/lamastudio_backend-worker:latest` respectively (or a specific `:<sha>` tag
    to pin a release).
-3. Configure Dokploy's own GHCR registry credentials so it can pull these images — see §2.
+3. Configure Dokploy's own GHCR registry credentials so it can pull these images see §2.
 ```
 
-- [ ] **Step 3: Replace §9 ("RabbitMQ — not yet a managed production service")**
+- [ ] **Step 3: Replace §9 ("RabbitMQ not yet a managed production service")**
 
-Find the full section starting `## 9. RabbitMQ — not yet a managed production service` through
+Find the full section starting `## 9. RabbitMQ  not yet a managed production service` through
 the line before `## 10. First deploy: admin bootstrap`, replace with:
 
-```markdown
+````markdown
 ## 9. RabbitMQ
 
-RabbitMQ runs from `docker-compose.prod.yml` in this repo — a standalone production compose file
+RabbitMQ runs from `docker-compose.prod.yml` in this repo a standalone production compose file
 (not the dev-oriented root `docker-compose.yml`), with a persistent volume and credentials from a
-local `.env` (`RABBITMQ_USER`, `RABBITMQ_PASSWORD` — never commit this file). Deploy it with:
+local `.env` (`RABBITMQ_USER`, `RABBITMQ_PASSWORD` never commit this file). Deploy it with:
 
 ```bash
 RABBITMQ_USER=... RABBITMQ_PASSWORD=... docker compose -f docker-compose.prod.yml up -d
 ```
+````
 
 Set `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` on both the
 `api-service` and `worker` Dokploy applications, attached to the same network as this compose
-stack so they can resolve `rabbitmq` by hostname. No manual queue/exchange setup needed —
+stack so they can resolve `rabbitmq` by hostname. No manual queue/exchange setup needed
 `RabbitConfig` in both services declares the exchange (`tinniestudio.direct`) and all queues
 (`media.video.process`, `media.video.retry`, `media.video.failed`, `notifications.send`,
 `analytics.ingest`) as Spring beans on startup.
 
 ---
-```
+
+````
 
 - [ ] **Step 4: Remove the now-stale "Known Gaps" items 1 and 4**
 
 Item 1 (`.env.prod` in this repo is missing variables...`) and item 4 (`No documented CI/CD
-pipeline...`) at the end of the file are resolved by this change — item 4 specifically, since a
+pipeline...`) at the end of the file are resolved by this change  item 4 specifically, since a
 documented CI/CD pipeline now exists. Delete both list items (renumber the remaining ones: old
 item 2 → 1, old item 3 → 2, old item 5 → 3).
 
@@ -272,13 +283,14 @@ item 2 → 1, old item 3 → 2, old item 5 → 3).
 cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 git add docs/deployment.md
 git commit -m "docs: update deployment guide for CI-built images and RabbitMQ compose"
-```
+````
 
 ---
 
-### Task 4: Server — GitHub Actions workflow
+### Task 4: Server GitHub Actions workflow
 
 **Files:**
+
 - Create: `server/.github/workflows/docker-build.yml`
 
 - [ ] **Step 1: Create the workflow**
@@ -328,7 +340,8 @@ jobs:
 cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 python3 -c "import yaml, sys; yaml.safe_load(open('.github/workflows/docker-build.yml'))" && echo "valid YAML"
 ```
-Expected: prints `valid YAML`. (This only checks syntax — the workflow itself isn't run; see Task 10.)
+
+Expected: prints `valid YAML`. (This only checks syntax the workflow itself isn't run; see Task 10.)
 
 - [ ] **Step 3: Commit**
 
@@ -340,14 +353,16 @@ git commit -m "ci: build and push api-service/worker images to GHCR"
 
 ---
 
-### Task 5: partner-web — fix `next.config.ts` for standalone output
+### Task 5: partner-web fix `next.config.ts` for standalone output
 
 **Files:**
+
 - Modify: `tinniestudio-partner-web/next.config.ts`
 
 - [ ] **Step 1: Add `output: 'standalone'`**
 
 Current content:
+
 ```typescript
 import type { NextConfig } from "next";
 
@@ -356,6 +371,7 @@ const nextConfig: NextConfig = {
 ```
 
 Change to:
+
 ```typescript
 import type { NextConfig } from "next";
 
@@ -371,6 +387,7 @@ cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/tinniestudio-partner-
 pnpm run build
 ls .next/standalone/server.js
 ```
+
 Expected: build succeeds, `ls` prints the path with no "No such file" error.
 
 - [ ] **Step 3: Commit**
@@ -383,9 +400,10 @@ git commit -m "fix: enable standalone output for Docker production builds"
 
 ---
 
-### Task 6: partner-web — Dockerfile and `.dockerignore`
+### Task 6: partner-web Dockerfile and `.dockerignore`
 
 **Files:**
+
 - Create: `tinniestudio-partner-web/Dockerfile`
 - Create: `tinniestudio-partner-web/.dockerignore`
 
@@ -448,7 +466,8 @@ sleep 3
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100
 docker stop partner-web-test
 ```
-Expected: the `docker build` completes successfully; the `curl` line prints an HTTP status code (`200` or a Next.js redirect/`307` are both fine — the point is the container served *something*, not 000/connection-refused).
+
+Expected: the `docker build` completes successfully; the `curl` line prints an HTTP status code (`200` or a Next.js redirect/`307` are both fine the point is the container served _something_, not 000/connection-refused).
 
 - [ ] **Step 4: Commit**
 
@@ -460,9 +479,10 @@ git commit -m "feat: add production Dockerfile"
 
 ---
 
-### Task 7: partner-web — GitHub Actions workflow
+### Task 7: partner-web GitHub Actions workflow
 
 **Files:**
+
 - Create: `tinniestudio-partner-web/.github/workflows/docker-build.yml`
 
 - [ ] **Step 1: Create the workflow**
@@ -511,6 +531,7 @@ jobs:
 cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/tinniestudio-partner-web
 python3 -c "import yaml, sys; yaml.safe_load(open('.github/workflows/docker-build.yml'))" && echo "valid YAML"
 ```
+
 Expected: prints `valid YAML`.
 
 - [ ] **Step 3: Commit**
@@ -523,10 +544,11 @@ git commit -m "ci: build and push image to GHCR"
 
 ---
 
-### Task 8: client-web — verify existing Dockerfile still builds (regression check, no code change)
+### Task 8: client-web verify existing Dockerfile still builds (regression check, no code change)
 
 **Files:**
-- None modified — verification only.
+
+- None modified verification only.
 
 - [ ] **Step 1: Build the existing production target**
 
@@ -537,8 +559,9 @@ docker build --target production \
   --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1 \
   -t tinniestudio-client-web:test .
 ```
+
 Expected: build completes successfully with no changes needed. If it fails, stop and report the
-failure — do not modify the Dockerfile to "fix" it without checking with the user first, since the
+failure do not modify the Dockerfile to "fix" it without checking with the user first, since the
 spec says this file is unchanged by design.
 
 - [ ] **Step 2: Verify it runs**
@@ -549,15 +572,17 @@ sleep 3
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3101
 docker stop client-web-test
 ```
+
 Expected: prints an HTTP status code, not a connection error.
 
-(No commit — nothing changed in this repo's working tree from this task.)
+(No commit nothing changed in this repo's working tree from this task.)
 
 ---
 
-### Task 9: client-web — GitHub Actions workflow
+### Task 9: client-web GitHub Actions workflow
 
 **Files:**
+
 - Create: `tinniestudio-client-web/.github/workflows/docker-build.yml`
 
 - [ ] **Step 1: Create the workflow**
@@ -601,7 +626,7 @@ jobs:
             ghcr.io/techitcheap-com/tinniestudio-client-web:latest
 ```
 
-Note `target: production` here — client-web's Dockerfile has `development`/`builder`/`production`
+Note `target: production` here client-web's Dockerfile has `development`/`builder`/`production`
 stages (unlike partner-web's new one, which has no `development` stage), so the target must be
 named explicitly or buildx will build the last stage in the file, which happens to also be
 `production` today but shouldn't be relied on implicitly.
@@ -612,6 +637,7 @@ named explicitly or buildx will build the last stage in the file, which happens 
 cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/tinniestudio-client-web
 python3 -c "import yaml, sys; yaml.safe_load(open('.github/workflows/docker-build.yml'))" && echo "valid YAML"
 ```
+
 Expected: prints `valid YAML`.
 
 - [ ] **Step 3: Commit**
@@ -624,9 +650,9 @@ git commit -m "ci: build and push image to GHCR"
 
 ---
 
-### Task 10: Handoff — what's left outside this plan
+### Task 10: Handoff what's left outside this plan
 
-**Files:** None — this task is a checklist, not code.
+**Files:** None this task is a checklist, not code.
 
 - [ ] **Step 1: Confirm nothing was pushed to a remote**
 
@@ -636,14 +662,16 @@ for d in server tinniestudio-partner-web tinniestudio-client-web; do
   git -C "/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/$d" status -sb
 done
 ```
-Expected: each shows local commits ahead of `origin/<branch>` — nothing pushed. Pushing, and
+
+Expected: each shows local commits ahead of `origin/<branch>` nothing pushed. Pushing, and
 anything that triggers an Actions run (`workflow_dispatch` or a push to `main`), requires separate
-explicit user permission per the global GitHub-remote-safety rule — do not do either as part of
+explicit user permission per the global GitHub-remote-safety rule do not do either as part of
 executing this plan.
 
 - [ ] **Step 2: Report the remaining manual setup to the user**
 
 Summarize for the user (this is a reporting step, not a code change):
+
 1. Set GitHub repo Variables `API_BASE_URL` and `NEXT_PUBLIC_API_BASE_URL` on
    `tinniestudio-partner-web` and `tinniestudio-client-web` (Settings → Secrets and variables →
    Actions → Variables).
@@ -652,7 +680,7 @@ Summarize for the user (this is a reporting step, not a code change):
 3. Create a local, gitignored `.env` next to `server/docker-compose.prod.yml` with
    `RABBITMQ_USER`/`RABBITMQ_PASSWORD` before running it on the actual server.
 4. When ready, push each repo's branch and merge to `main` (or use `workflow_dispatch`) to trigger
-   the first real CI build — with the user's explicit go-ahead at that time.
+   the first real CI build with the user's explicit go-ahead at that time.
 
 ---
 

@@ -1,4 +1,4 @@
--- Slugified from title (required, unlike Season.title), scoped to season_id — two episodes named
+-- Slugified from title (required, unlike Season.title), scoped to season_id  two episodes named
 -- "Pilot" in different seasons/shows can both slug to "pilot" without collision, since the full
 -- URL always carries content+season context alongside the episode slug.
 ALTER TABLE episodes ADD COLUMN IF NOT EXISTS slug VARCHAR(280);

@@ -1,4 +1,4 @@
-# Batch 11 — Ratings + Reviews + Aggregate Scoring Implementation Plan
+# Batch 11 Ratings + Reviews + Aggregate Scoring Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12,25 +12,25 @@
 
 ## File Map
 
-| Action | Path | Responsibility |
-|--------|------|----------------|
-| Create | `db/migration/V33__add_content_reviews.sql` | reviews table + unique constraint |
-| Create | `db/migration/V34__add_review_aggregate.sql` | aggregate columns + PostgreSQL trigger |
-| Modify | `shared/entity/DomainEnums.java` | Add `ReviewStatus` enum |
-| Create | `shared/entity/ContentReview.java` | ContentReview JPA entity |
-| Modify | `shared/entity/Content.java` | Add `averageRating`, `reviewCount` fields |
-| Create | `modules/reviews/repository/ReviewRepository.java` | Spring Data repo |
-| Create | `modules/reviews/dto/CreateReviewRequest.java` | rating (1-5) + optional body |
-| Create | `modules/reviews/dto/UpdateReviewRequest.java` | partial update |
-| Create | `modules/reviews/dto/ReviewResponse.java` | response DTO |
-| Create | `modules/reviews/dto/UpdateReviewStatusRequest.java` | admin status change |
-| Create | `modules/reviews/service/ReviewService.java` | Interface |
-| Create | `modules/reviews/service/ReviewServiceImpl.java` | list, create, update, delete, moderateStatus |
-| Create | `modules/reviews/controller/ReviewController.java` | User-facing 4 endpoints |
-| Create | `modules/reviews/controller/AdminReviewController.java` | Admin moderation endpoint |
-| Create | test files (6 test classes) | Service + controller TDD |
-| Modify | `modules/content/dto/ContentResponse.java` | Expose averageRating + reviewCount |
-| Modify | `modules/content/dto/ContentSummaryResponse.java` | Expose averageRating |
+| Action | Path                                                    | Responsibility                               |
+| ------ | ------------------------------------------------------- | -------------------------------------------- |
+| Create | `db/migration/V33__add_content_reviews.sql`             | reviews table + unique constraint            |
+| Create | `db/migration/V34__add_review_aggregate.sql`            | aggregate columns + PostgreSQL trigger       |
+| Modify | `shared/entity/DomainEnums.java`                        | Add `ReviewStatus` enum                      |
+| Create | `shared/entity/ContentReview.java`                      | ContentReview JPA entity                     |
+| Modify | `shared/entity/Content.java`                            | Add `averageRating`, `reviewCount` fields    |
+| Create | `modules/reviews/repository/ReviewRepository.java`      | Spring Data repo                             |
+| Create | `modules/reviews/dto/CreateReviewRequest.java`          | rating (1-5) + optional body                 |
+| Create | `modules/reviews/dto/UpdateReviewRequest.java`          | partial update                               |
+| Create | `modules/reviews/dto/ReviewResponse.java`               | response DTO                                 |
+| Create | `modules/reviews/dto/UpdateReviewStatusRequest.java`    | admin status change                          |
+| Create | `modules/reviews/service/ReviewService.java`            | Interface                                    |
+| Create | `modules/reviews/service/ReviewServiceImpl.java`        | list, create, update, delete, moderateStatus |
+| Create | `modules/reviews/controller/ReviewController.java`      | User-facing 4 endpoints                      |
+| Create | `modules/reviews/controller/AdminReviewController.java` | Admin moderation endpoint                    |
+| Create | test files (6 test classes)                             | Service + controller TDD                     |
+| Modify | `modules/content/dto/ContentResponse.java`              | Expose averageRating + reviewCount           |
+| Modify | `modules/content/dto/ContentSummaryResponse.java`       | Expose averageRating                         |
 
 All paths relative to `api-service/src/main/java/com/tinniestudio/api/` (and `src/test/…` for tests).
 
@@ -39,10 +39,11 @@ All paths relative to `api-service/src/main/java/com/tinniestudio/api/` (and `sr
 ## Task 1: DB Migrations V33 + V34
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V33__add_content_reviews.sql`
 - Create: `api-service/src/main/resources/db/migration/V34__add_review_aggregate.sql`
 
-- [ ] **Step 1: Create V33__add_content_reviews.sql**
+- [ ] **Step 1: Create V33\_\_add_content_reviews.sql**
 
 ```sql
 CREATE TABLE IF NOT EXISTS content_reviews (
@@ -62,7 +63,7 @@ CREATE INDEX idx_reviews_user_id    ON content_reviews(user_id);
 CREATE INDEX idx_reviews_status     ON content_reviews(status);
 ```
 
-- [ ] **Step 2: Create V34__add_review_aggregate.sql**
+- [ ] **Step 2: Create V34\_\_add_review_aggregate.sql**
 
 ```sql
 ALTER TABLE contents
@@ -110,6 +111,7 @@ CREATE OR REPLACE TRIGGER trg_content_review_aggregate
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | grep -E "ERROR|error" | head -5
 ```
+
 Expected: no errors.
 
 - [ ] **Step 4: Commit**
@@ -125,6 +127,7 @@ git commit -m "feat(reviews): add content_reviews table and aggregate trigger mi
 ## Task 2: ReviewStatus enum + ContentReview entity + Repository + Content update
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/ContentReview.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/reviews/repository/ReviewRepository.java`
@@ -226,6 +229,7 @@ public interface ReviewRepository extends JpaRepository<ContentReview, UUID> {
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | grep -E "ERROR|error" | head -5
 ```
+
 Expected: no errors.
 
 - [ ] **Step 6: Commit**
@@ -243,6 +247,7 @@ git commit -m "feat(reviews): add ReviewStatus enum, ContentReview entity, repos
 ## Task 3: DTOs + ReviewService (TDD)
 
 **Files:**
+
 - Create: `modules/reviews/dto/CreateReviewRequest.java`
 - Create: `modules/reviews/dto/UpdateReviewRequest.java`
 - Create: `modules/reviews/dto/ReviewResponse.java`
@@ -254,6 +259,7 @@ git commit -m "feat(reviews): add ReviewStatus enum, ContentReview entity, repos
 - [ ] **Step 1: Create DTOs**
 
 **CreateReviewRequest.java:**
+
 ```java
 package com.tinniestudio.api.modules.reviews.dto;
 
@@ -279,6 +285,7 @@ public class CreateReviewRequest {
 ```
 
 **UpdateReviewRequest.java:**
+
 ```java
 package com.tinniestudio.api.modules.reviews.dto;
 
@@ -302,6 +309,7 @@ public class UpdateReviewRequest {
 ```
 
 **ReviewResponse.java:**
+
 ```java
 package com.tinniestudio.api.modules.reviews.dto;
 
@@ -333,6 +341,7 @@ public record ReviewResponse(
 ```
 
 **UpdateReviewStatusRequest.java:**
+
 ```java
 package com.tinniestudio.api.modules.reviews.dto;
 
@@ -588,11 +597,12 @@ class ReviewServiceTest {
 }
 ```
 
-- [ ] **Step 3: Run tests — expect failure**
+- [ ] **Step 3: Run tests expect failure**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.reviews.service.ReviewServiceTest" 2>&1 | tail -5
 ```
+
 Expected: compilation failure.
 
 - [ ] **Step 4: Create ReviewService interface**
@@ -696,11 +706,12 @@ public class ReviewServiceImpl implements ReviewService {
 }
 ```
 
-- [ ] **Step 6: Run tests — all must pass**
+- [ ] **Step 6: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.reviews.service.ReviewServiceTest" 2>&1 | tail -10
 ```
+
 Expected: `BUILD SUCCESSFUL`, 9 tests pass.
 
 - [ ] **Step 7: Commit**
@@ -718,6 +729,7 @@ git commit -m "feat(reviews): implement ReviewService with create/update/delete/
 ## Task 4: ReviewController (TDD)
 
 **Files:**
+
 - Create: `modules/reviews/controller/ReviewController.java`
 - Create: `test/.../modules/reviews/controller/ReviewControllerTest.java`
 
@@ -847,11 +859,12 @@ class ReviewControllerTest {
 }
 ```
 
-- [ ] **Step 3: Run tests — expect compilation failure**
+- [ ] **Step 3: Run tests expect compilation failure**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.reviews.controller.ReviewControllerTest" 2>&1 | tail -5
 ```
+
 Expected: compilation failure.
 
 - [ ] **Step 4: Create ReviewController**
@@ -927,11 +940,12 @@ public class ReviewController {
 }
 ```
 
-- [ ] **Step 5: Run tests — all must pass**
+- [ ] **Step 5: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.reviews.controller.ReviewControllerTest" 2>&1 | tail -10
 ```
+
 Expected: `BUILD SUCCESSFUL`, 4 tests pass.
 
 - [ ] **Step 6: Commit**
@@ -947,6 +961,7 @@ git commit -m "feat(reviews): implement ReviewController with list/create/update
 ## Task 5: AdminReviewController (TDD)
 
 **Files:**
+
 - Create: `modules/reviews/controller/AdminReviewController.java`
 - Create: `test/.../modules/reviews/controller/AdminReviewControllerTest.java`
 
@@ -1023,11 +1038,12 @@ class AdminReviewControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run test — expect compilation failure**
+- [ ] **Step 2: Run test expect compilation failure**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.reviews.controller.AdminReviewControllerTest" 2>&1 | tail -5
 ```
+
 Expected: compilation failure.
 
 - [ ] **Step 3: Create AdminReviewController**
@@ -1049,7 +1065,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-@Tag(name = "Admin — Reviews", description = "Admin review moderation")
+@Tag(name = "Admin  Reviews", description = "Admin review moderation")
 @RestController
 @RequestMapping("/admin/reviews")
 @RequiredArgsConstructor
@@ -1069,7 +1085,7 @@ public class AdminReviewController {
 
 **IMPORTANT:** If `AdminContentController` uses `@PreAuthorize("hasRole('ADMIN')")` at the class level, add it here too. Match exactly.
 
-- [ ] **Step 4: Run tests — all must pass**
+- [ ] **Step 4: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.reviews.controller.AdminReviewControllerTest" 2>&1 | tail -10
@@ -1080,6 +1096,7 @@ public class AdminReviewController {
 ```bash
 ./gradlew :api-service:test 2>&1 | tail -5
 ```
+
 Expected: `BUILD SUCCESSFUL`.
 
 - [ ] **Step 6: Commit**
@@ -1095,25 +1112,29 @@ git commit -m "feat(reviews): implement AdminReviewController for review moderat
 ## Task 6: Expose averageRating + reviewCount in Content responses
 
 **Files:**
+
 - Modify: `modules/content/dto/ContentResponse.java`
 - Modify: `modules/content/dto/ContentSummaryResponse.java`
-- Modify: `modules/content/dto/ContentSummaryResponse.java` — update `from()` method
-- Modify: `modules/content/dto/ContentResponse.java` — update `from()` method
+- Modify: `modules/content/dto/ContentSummaryResponse.java` update `from()` method
+- Modify: `modules/content/dto/ContentResponse.java` update `from()` method
 
 - [ ] **Step 1: Add averageRating + reviewCount to ContentResponse**
 
 Read `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java`.
 
 Add two new fields to the record:
-- `java.math.BigDecimal averageRating` — after `thumbnailUrl`
-- `Integer reviewCount` — after `averageRating`
+
+- `java.math.BigDecimal averageRating` after `thumbnailUrl`
+- `Integer reviewCount` after `averageRating`
 
 Update `from(Content c)` to map:
+
 ```java
 c.getAverageRating(), c.getReviewCount()
 ```
 
 **Full updated record signature:**
+
 ```java
 public record ContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -1147,6 +1168,7 @@ Read `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/Content
 Add `java.math.BigDecimal averageRating` and `Integer reviewCount` to the record (after `viewCount`):
 
 **Full updated record signature:**
+
 ```java
 public record ContentSummaryResponse(
     UUID id, String title, String slug, String shortDescription,
@@ -1173,7 +1195,7 @@ public record ContentSummaryResponse(
 ./gradlew :api-service:test 2>&1 | tail -10
 ```
 
-**If tests fail:** `ContentSummaryResponse` is a record — any existing test that constructs it with `new ContentSummaryResponse(...)` using positional args will break because the record signature changed. Find all such usages:
+**If tests fail:** `ContentSummaryResponse` is a record any existing test that constructs it with `new ContentSummaryResponse(...)` using positional args will break because the record signature changed. Find all such usages:
 
 ```bash
 grep -rn "new ContentSummaryResponse(" api-service/src/test/ 2>/dev/null
@@ -1182,15 +1204,17 @@ grep -rn "new ContentSummaryResponse(" api-service/src/test/ 2>/dev/null
 For each failing test, add the two new fields (`averageRating` and `reviewCount`) at the correct position: after `viewCount` and before `posterUrl`. Use `java.math.BigDecimal.ZERO` and `0` as defaults in test fixtures.
 
 Similarly check `ContentResponse` usages:
+
 ```bash
 grep -rn "new ContentResponse(" api-service/src/test/ 2>/dev/null
 ```
 
-- [ ] **Step 4: Run full suite — all must pass**
+- [ ] **Step 4: Run full suite all must pass**
 
 ```bash
 ./gradlew :api-service:test 2>&1 | tail -5
 ```
+
 Expected: `BUILD SUCCESSFUL`.
 
 - [ ] **Step 5: Commit**
@@ -1206,11 +1230,12 @@ git commit -m "feat(reviews): expose averageRating and reviewCount in ContentRes
 ## Self-Review
 
 **Spec coverage:**
-- ✅ `GET /contents/{contentId}/reviews` — public, paginated APPROVED reviews
-- ✅ `POST /contents/{contentId}/reviews` — authenticated, 409 on duplicate, auto-APPROVED
-- ✅ `PATCH /reviews/{id}` — user updates own (404 if not owned)
-- ✅ `DELETE /reviews/{id}` — user deletes own (404 if not owned)
-- ✅ `PATCH /admin/reviews/{id}/status` — admin changes status
+
+- ✅ `GET /contents/{contentId}/reviews` public, paginated APPROVED reviews
+- ✅ `POST /contents/{contentId}/reviews` authenticated, 409 on duplicate, auto-APPROVED
+- ✅ `PATCH /reviews/{id}` user updates own (404 if not owned)
+- ✅ `DELETE /reviews/{id}` user deletes own (404 if not owned)
+- ✅ `PATCH /admin/reviews/{id}/status` admin changes status
 - ✅ `content_reviews` table with unique(user_id, content_id), rating 1-5 constraint
 - ✅ Aggregate scoring: `average_rating` + `review_count` on `contents`, auto-updated by PostgreSQL trigger after every insert/update/delete on `content_reviews`
 - ✅ `ReviewStatus` enum: PENDING, APPROVED, REJECTED

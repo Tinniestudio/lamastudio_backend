@@ -4,35 +4,38 @@
 
 **Goal:** Add a public trailer-manifest endpoint, let admins bypass the subscription check in playback access, and stop hardcoding `thumbnailUrl: null` in Continue Watching.
 
-**Architecture:** All three changes live in `PlaybackService`/`PlaybackServiceImpl`/`PlaybackController`. The admin-bypass fix requires widening `checkAccess`'s signature from `(UUID userId, UUID contentId)` to `(UserDetails principal, UUID contentId)` — and because `getContentManifest`/`getEpisodeManifest` call `checkAccess` internally, their own signatures widen the same way, threading `principal` from the controller all the way through. This is a larger ripple than the spec doc implied; it's the correct one given the actual call graph (verified by reading the real code, not assumed).
+**Architecture:** All three changes live in `PlaybackService`/`PlaybackServiceImpl`/`PlaybackController`. The admin-bypass fix requires widening `checkAccess`'s signature from `(UUID userId, UUID contentId)` to `(UserDetails principal, UUID contentId)` and because `getContentManifest`/`getEpisodeManifest` call `checkAccess` internally, their own signatures widen the same way, threading `principal` from the controller all the way through. This is a larger ripple than the spec doc implied; it's the correct one given the actual call graph (verified by reading the real code, not assumed).
 
 **Tech Stack:** Spring Boot, Spring Security (`UserDetails`, `@AuthenticationPrincipal`), JUnit 5 + Mockito + AssertJ, `@WebMvcTest` + MockMvc.
 
 **Covers specs:**
+
 - `docs/superpowers/specs/2026-09-01-trailer-playback-manifest-design.md`
 - `docs/superpowers/specs/2026-09-01-playback-access-admin-bypass-design.md`
 - `docs/superpowers/specs/2026-09-01-continue-watching-thumbnail-design.md`
 
-**Note on the admin-bypass spec's text:** it describes `checkAccess` alone changing signature, with `getContentManifest`/`getEpisodeManifest` "already having principal available" to pass through. In the real code, those two methods currently receive `UUID userId` (already extracted by the controller) — not `principal` — so making them pass `principal` into the new `checkAccess` requires widening their own signatures too, all the way from the controller. This plan implements that correctly; treat this note as superseding the spec's phrasing, not the intent.
+**Note on the admin-bypass spec's text:** it describes `checkAccess` alone changing signature, with `getContentManifest`/`getEpisodeManifest` "already having principal available" to pass through. In the real code, those two methods currently receive `UUID userId` (already extracted by the controller) not `principal` so making them pass `principal` into the new `checkAccess` requires widening their own signatures too, all the way from the controller. This plan implements that correctly; treat this note as superseding the spec's phrasing, not the intent.
 
 ---
 
 ## File Structure
 
 **Modify:**
-- `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackService.java` — interface: `checkAccess`/`getContentManifest`/`getEpisodeManifest` take `UserDetails`; add `getTrailerManifest`
-- `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java` — all of the above, plus admin bypass, plus thumbnail enrichment
-- `src/main/java/com/tinniestudio/api/modules/playback/controller/PlaybackController.java` — pass `principal` through instead of pre-extracting `CurrentUser.id(principal)`; add the trailer endpoint
+
+- `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackService.java` interface: `checkAccess`/`getContentManifest`/`getEpisodeManifest` take `UserDetails`; add `getTrailerManifest`
+- `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java` all of the above, plus admin bypass, plus thumbnail enrichment
+- `src/main/java/com/tinniestudio/api/modules/playback/controller/PlaybackController.java` pass `principal` through instead of pre-extracting `CurrentUser.id(principal)`; add the trailer endpoint
 - `src/test/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceTest.java`
 - `src/test/java/com/tinniestudio/api/modules/playback/controller/PlaybackControllerTest.java`
 
-No new files — everything here is inside the existing `playback` module.
+No new files everything here is inside the existing `playback` module.
 
 ---
 
 ### Task 1: Widen `checkAccess`, add admin bypass
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackService.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java`
 - Modify: `src/test/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceTest.java`
@@ -88,21 +91,24 @@ Find each of the existing three tests in the `checkAccess` nested class (`denies
 ```java
             AccessCheckResponse resp = service.checkAccess(userId, UUID.randomUUID());
 ```
+
 with:
+
 ```java
             AccessCheckResponse resp = service.checkAccess(principalFor(userId), UUID.randomUUID());
 ```
 
-(All three still declare `UUID userId = UUID.randomUUID();` at the top and use it to stub `subscriptionRepo.findByUserIdAndStatus(eq(userId), ...)` — that part is unchanged, only the final `checkAccess` call site changes.)
+(All three still declare `UUID userId = UUID.randomUUID();` at the top and use it to stub `subscriptionRepo.findByUserIdAndStatus(eq(userId), ...)` that part is unchanged, only the final `checkAccess` call site changes.)
 
 - [ ] **Step 4: Run to verify these fail to compile**
 
 Run: `cd api-service && ./gradlew test --tests PlaybackServiceTest`
-Expected: FAIL to compile — `PlaybackService.checkAccess` still takes `(UUID, UUID)`.
+Expected: FAIL to compile `PlaybackService.checkAccess` still takes `(UUID, UUID)`.
 
 - [ ] **Step 5: Widen the interface**
 
 Find in `PlaybackService.java`:
+
 ```java
     AccessCheckResponse checkAccess(UUID userId, UUID contentId);
     PlaybackManifestResponse getContentManifest(UUID userId, UUID contentId);
@@ -110,6 +116,7 @@ Find in `PlaybackService.java`:
 ```
 
 Replace with:
+
 ```java
     AccessCheckResponse checkAccess(org.springframework.security.core.userdetails.UserDetails principal, UUID contentId);
     PlaybackManifestResponse getContentManifest(org.springframework.security.core.userdetails.UserDetails principal, UUID contentId);
@@ -122,6 +129,7 @@ Replace with:
 - [ ] **Step 6: Update `PlaybackServiceImpl.checkAccess`**
 
 Find:
+
 ```java
     @Override
     public AccessCheckResponse checkAccess(UUID userId, UUID contentId) {
@@ -145,6 +153,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Override
     public AccessCheckResponse checkAccess(UserDetails principal, UUID contentId) {
@@ -155,7 +164,7 @@ Replace with:
             return AccessCheckResponse.denied("CONTENT_NOT_PUBLISHED");
         }
 
-        // Admins bypass the subscription requirement (routine QA/ops — verifying a newly
+        // Admins bypass the subscription requirement (routine QA/ops  verifying a newly
         // published title actually plays) but not the PUBLISHED check above; unpublished
         // preview goes through the admin content endpoints, not this public playback path.
         if (com.tinniestudio.api.shared.security.CurrentUser.isAdmin(principal)) {
@@ -176,6 +185,7 @@ Replace with:
 ```
 
 Add the import (if not already present via a wildcard):
+
 ```java
 import org.springframework.security.core.userdetails.UserDetails;
 ```
@@ -183,6 +193,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 - [ ] **Step 7: Update `getContentManifest` and `getEpisodeManifest` to accept and thread `principal`**
 
 Find:
+
 ```java
     @Override
     @Transactional(readOnly = true)
@@ -202,6 +213,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Override
     @Transactional(readOnly = true)
@@ -221,7 +233,7 @@ Replace with:
             .orElse(null);
 ```
 
-The rest of the method (the analytics publish block and `buildManifestResponse(asset, resumeAt)` return) is unchanged — it already only references `userId`/`contentId`, both of which are still in scope.
+The rest of the method (the analytics publish block and `buildManifestResponse(asset, resumeAt)` return) is unchanged it already only references `userId`/`contentId`, both of which are still in scope.
 
 Apply the equivalent change to `getEpisodeManifest`: find
 
@@ -254,6 +266,7 @@ Replace with:
 And immediately after the access-denied check in the same method, add the same `userId` derivation used in `getContentManifest` (the rest of the method already uses a local `userId` for `watchProgressRepo.findByUserIdAndEpisodeId(userId, episodeId)` and the analytics publish):
 
 Find:
+
 ```java
         AccessCheckResponse access = checkAccess(principal, contentId);
         if (!access.isHasAccess()) {
@@ -265,6 +278,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
         AccessCheckResponse access = checkAccess(principal, contentId);
         if (!access.isHasAccess()) {
@@ -279,6 +293,7 @@ Replace with:
 - [ ] **Step 8: Update `PlaybackController`'s three call sites to pass `principal` directly**
 
 Find:
+
 ```java
     @GetMapping("/access/{contentId}")
     public ResponseEntity<AccessCheckResponse> checkAccess(
@@ -289,6 +304,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @GetMapping("/access/{contentId}")
     public ResponseEntity<AccessCheckResponse> checkAccess(
@@ -299,6 +315,7 @@ Replace with:
 ```
 
 Find:
+
 ```java
     @GetMapping("/manifest/content/{contentId}")
     public ResponseEntity<PlaybackManifestResponse> getContentManifest(
@@ -309,6 +326,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @GetMapping("/manifest/content/{contentId}")
     public ResponseEntity<PlaybackManifestResponse> getContentManifest(
@@ -319,6 +337,7 @@ Replace with:
 ```
 
 Find:
+
 ```java
     @GetMapping("/manifest/episode/{episodeId}")
     public ResponseEntity<PlaybackManifestResponse> getEpisodeManifest(
@@ -329,6 +348,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @GetMapping("/manifest/episode/{episodeId}")
     public ResponseEntity<PlaybackManifestResponse> getEpisodeManifest(
@@ -338,12 +358,12 @@ Replace with:
     }
 ```
 
-Note: `CurrentUser` is still used elsewhere in this controller? Check — if `CurrentUser.id(...)` is no longer called anywhere in `PlaybackController.java` after this change, remove its now-unused import; if `getContinueWatching`/`recordProgress` still use it (they do — those two methods are untouched by this plan), keep the import.
+Note: `CurrentUser` is still used elsewhere in this controller? Check if `CurrentUser.id(...)` is no longer called anywhere in `PlaybackController.java` after this change, remove its now-unused import; if `getContinueWatching`/`recordProgress` still use it (they do those two methods are untouched by this plan), keep the import.
 
 - [ ] **Step 9: Run the service tests**
 
 Run: `cd api-service && ./gradlew test --tests PlaybackServiceTest`
-Expected: PASS (all existing `getContentManifest`/`getEpisodeManifest` tests in this file also call `service.getContentManifest(userId, contentId)` today with a raw `UUID` — update those call sites the same way as Step 3, using `principalFor(userId)` in place of the bare `userId`, before this step; if any were missed the compiler will point to them).
+Expected: PASS (all existing `getContentManifest`/`getEpisodeManifest` tests in this file also call `service.getContentManifest(userId, contentId)` today with a raw `UUID` update those call sites the same way as Step 3, using `principalFor(userId)` in place of the bare `userId`, before this step; if any were missed the compiler will point to them).
 
 - [ ] **Step 10: Commit**
 
@@ -357,6 +377,7 @@ git commit -m "feat: admin bypass for playback subscription check"
 ### Task 2: Trailer manifest endpoint
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/playback/controller/PlaybackController.java`
 - Modify: `src/test/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceTest.java`
@@ -433,7 +454,7 @@ Add a new nested test class in `PlaybackServiceTest`:
 - [ ] **Step 2: Run to verify these fail**
 
 Run: `cd api-service && ./gradlew test --tests PlaybackServiceTest`
-Expected: FAIL to compile — `getTrailerManifest` doesn't exist on `PlaybackServiceImpl` yet (it's already declared on the interface from Task 1, Step 5).
+Expected: FAIL to compile `getTrailerManifest` doesn't exist on `PlaybackServiceImpl` yet (it's already declared on the interface from Task 1, Step 5).
 
 - [ ] **Step 3: Implement `getTrailerManifest`**
 
@@ -441,7 +462,7 @@ Add to `PlaybackServiceImpl`, near `getContentManifest`:
 
 ```java
     // -------------------------------------------------------------------------
-    // Trailer manifest — deliberately public: no auth, no checkAccess() call.
+    // Trailer manifest  deliberately public: no auth, no checkAccess() call.
     // Trailers are promotional and must stay reachable by anonymous/free visitors.
     // -------------------------------------------------------------------------
 
@@ -470,7 +491,7 @@ Expected: PASS
 Add to `PlaybackController`, near `getContentManifest`:
 
 ```java
-    @Operation(summary = "Get HLS manifest for a content item's trailer — public, no auth or subscription required")
+    @Operation(summary = "Get HLS manifest for a content item's trailer  public, no auth or subscription required")
     @GetMapping("/manifest/content/{contentId}/trailer")
     public ResponseEntity<PlaybackManifestResponse> getTrailerManifest(@PathVariable UUID contentId) {
         return ResponseEntity.ok(playbackService.getTrailerManifest(contentId));
@@ -491,7 +512,7 @@ Add to `PlaybackControllerTest`:
         when(playbackService.getTrailerManifest(any(UUID.class)))
             .thenReturn(manifest);
 
-        // Deliberately no @WithMockUser — proves this endpoint needs no authentication.
+        // Deliberately no @WithMockUser  proves this endpoint needs no authentication.
         mockMvc.perform(getWithContext("/playback/manifest/content/" + contentId + "/trailer"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/trailer.m3u8"))
@@ -499,12 +520,12 @@ Add to `PlaybackControllerTest`:
     }
 ```
 
-(`resumeAt` uses `@JsonInclude(JsonInclude.Include.NON_NULL)` on `PlaybackManifestResponse` — confirmed from the DTO — so a null value is omitted from the JSON entirely rather than serialized as `null`; `doesNotExist()` is the correct assertion, not `.value(null)`.)
+(`resumeAt` uses `@JsonInclude(JsonInclude.Include.NON_NULL)` on `PlaybackManifestResponse` confirmed from the DTO so a null value is omitted from the JSON entirely rather than serialized as `null`; `doesNotExist()` is the correct assertion, not `.value(null)`.)
 
 - [ ] **Step 7: Run the controller test**
 
 Run: `cd api-service && ./gradlew test --tests PlaybackControllerTest`
-Expected: PASS. If this endpoint unexpectedly 401s/403s in the test, check `SecurityConfig` — this route needs to be reachable without authentication in the real security filter chain, not just in this `@WebMvcTest` (which has `addFilters = false` and so wouldn't catch a missing permit-all rule). Cross-check `SecurityConfig.java`'s `authorizeHttpRequests` block: `/contents/**`, `/categories/**`, `/discover/**` etc. are already public there — `/playback/manifest/content/*/trailer` needs the same treatment, since today only `/playback/**` isn't in that public list at all (every other `/playback/*` route requires auth, correctly). Add a specific permit-all matcher for this one path ahead of any broader `/playback/**` auth rule, matching whatever ordering convention `SecurityConfig` already uses for its public-path exceptions.
+Expected: PASS. If this endpoint unexpectedly 401s/403s in the test, check `SecurityConfig` this route needs to be reachable without authentication in the real security filter chain, not just in this `@WebMvcTest` (which has `addFilters = false` and so wouldn't catch a missing permit-all rule). Cross-check `SecurityConfig.java`'s `authorizeHttpRequests` block: `/contents/**`, `/categories/**`, `/discover/**` etc. are already public there `/playback/manifest/content/*/trailer` needs the same treatment, since today only `/playback/**` isn't in that public list at all (every other `/playback/*` route requires auth, correctly). Add a specific permit-all matcher for this one path ahead of any broader `/playback/**` auth rule, matching whatever ordering convention `SecurityConfig` already uses for its public-path exceptions.
 
 - [ ] **Step 8: Commit**
 
@@ -518,6 +539,7 @@ git commit -m "feat: public trailer manifest endpoint"
 ### Task 3: Continue Watching thumbnail enrichment
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java`
 - Modify: `src/test/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceTest.java`
 
@@ -573,7 +595,7 @@ Add to the `getContinueWatching` nested test class:
                 .thenReturn(List.of(p));
             when(contentRepo.findAllById(any())).thenReturn(List.of());
             when(episodeRepo.findAllById(any())).thenReturn(List.of(episode));
-            when(episode.getId()).thenReturn(null); // Episode id not set explicitly in this fixture — see note below
+            when(episode.getId()).thenReturn(null); // Episode id not set explicitly in this fixture  see note below
 
             List<ContinueWatchingItem> result = service.getContinueWatching(userId);
 
@@ -581,16 +603,17 @@ Add to the `getContinueWatching` nested test class:
         }
 ```
 
-Note on the second test: `episodeMap` is built via `episodeRepo.findAllById(...).collect(Collectors.toMap(Episode::getId, e -> e))` — the mocked `episode` here needs a real, settable id (via `BaseEntity.setId(...)`, inherited) matching `p.getEpisodeId()`, not a stubbed `getId()` return (mocking a getter on a real object, not a Mockito mock, doesn't work). Replace the `when(episode.getId())...` line above with `episode.setId(episodeId);` set right after `Episode episode = new Episode();` instead — the placeholder above was illustrative only; use the entity's real setter, which is what `mapsMovieProgressToItem`'s existing test (`content.setId(contentId)`) already establishes as the correct pattern in this file.
+Note on the second test: `episodeMap` is built via `episodeRepo.findAllById(...).collect(Collectors.toMap(Episode::getId, e -> e))` the mocked `episode` here needs a real, settable id (via `BaseEntity.setId(...)`, inherited) matching `p.getEpisodeId()`, not a stubbed `getId()` return (mocking a getter on a real object, not a Mockito mock, doesn't work). Replace the `when(episode.getId())...` line above with `episode.setId(episodeId);` set right after `Episode episode = new Episode();` instead the placeholder above was illustrative only; use the entity's real setter, which is what `mapsMovieProgressToItem`'s existing test (`content.setId(contentId)`) already establishes as the correct pattern in this file.
 
 - [ ] **Step 2: Run to verify these fail**
 
 Run: `cd api-service && ./gradlew test --tests PlaybackServiceTest`
-Expected: FAIL — both assertions get `null` instead of the expected thumbnail URL.
+Expected: FAIL both assertions get `null` instead of the expected thumbnail URL.
 
 - [ ] **Step 3: Populate `thumbnailUrl` in `getContinueWatching`**
 
 Find:
+
 ```java
         return progresses.stream()
             .map(p -> {
@@ -606,7 +629,7 @@ Find:
                     p.getContentId(),
                     p.getEpisodeId(),
                     title,
-                    null,  // thumbnailUrl — enriched in Batch 12
+                    null,  // thumbnailUrl  enriched in Batch 12
                     p.getProgressSeconds() != null ? p.getProgressSeconds() : 0,
                     p.getDurationSeconds() != null ? p.getDurationSeconds() : 0,
                     p.getCompletionPercentage(),
@@ -617,6 +640,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
         return progresses.stream()
             .map(p -> {
@@ -648,12 +672,12 @@ Replace with:
 - [ ] **Step 4: Run the tests**
 
 Run: `cd api-service && ./gradlew test --tests PlaybackServiceTest`
-Expected: PASS — including the pre-existing `mapsMovieProgressToItem` test, which never asserted on `thumbnailUrl` before and still doesn't need to.
+Expected: PASS including the pre-existing `mapsMovieProgressToItem` test, which never asserted on `thumbnailUrl` before and still doesn't need to.
 
 - [ ] **Step 5: Full module test run**
 
 Run: `cd api-service && ./gradlew test`
-Expected: BUILD SUCCESSFUL — confirms nothing outside the `playback` module broke (nothing should; this task only touches files inside it).
+Expected: BUILD SUCCESSFUL confirms nothing outside the `playback` module broke (nothing should; this task only touches files inside it).
 
 - [ ] **Step 6: Commit**
 
@@ -667,6 +691,6 @@ git commit -m "fix: populate ContinueWatchingItem.thumbnailUrl from content/epis
 ## Self-Review Notes
 
 - **Spec coverage:** Trailer manifest ✓ (Task 2), admin bypass ✓ (Task 1), thumbnail enrichment ✓ (Task 3).
-- **Corrected from the spec text:** admin-bypass spec understated the ripple — `getContentManifest`/`getEpisodeManifest` signatures widen too, not just `checkAccess`, because they call it internally with what the controller previously pre-extracted as a raw `UUID`. Traced the actual call graph before writing tasks rather than trusting the spec's phrasing.
-- **New finding during planning, not in either spec:** the trailer endpoint needs an explicit `SecurityConfig` permit-all entry — `@WebMvcTest`'s `addFilters = false` in `PlaybackControllerTest` wouldn't catch a missing one, so Task 2 calls this out explicitly rather than letting it silently pass tests while 401ing in production.
-- **Sequencing within this plan:** Task 1 must land before Task 2, since Task 2's `getTrailerManifest` is declared on the interface as part of Task 1 Step 5 (bundled there to avoid a second round of "add one more method to this interface" churn) but implemented in Task 2. Task 3 is independent of both and could be done first if preferred — order here just follows spec-doc order.
+- **Corrected from the spec text:** admin-bypass spec understated the ripple `getContentManifest`/`getEpisodeManifest` signatures widen too, not just `checkAccess`, because they call it internally with what the controller previously pre-extracted as a raw `UUID`. Traced the actual call graph before writing tasks rather than trusting the spec's phrasing.
+- **New finding during planning, not in either spec:** the trailer endpoint needs an explicit `SecurityConfig` permit-all entry `@WebMvcTest`'s `addFilters = false` in `PlaybackControllerTest` wouldn't catch a missing one, so Task 2 calls this out explicitly rather than letting it silently pass tests while 401ing in production.
+- **Sequencing within this plan:** Task 1 must land before Task 2, since Task 2's `getTrailerManifest` is declared on the interface as part of Task 1 Step 5 (bundled there to avoid a second round of "add one more method to this interface" churn) but implemented in Task 2. Task 3 is independent of both and could be done first if preferred order here just follows spec-doc order.

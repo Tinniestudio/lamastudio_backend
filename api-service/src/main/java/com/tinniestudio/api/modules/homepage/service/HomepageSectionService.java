@@ -45,16 +45,21 @@ public class HomepageSectionService {
         section.setDisplayOrder(req.displayOrder() != null ? req.displayOrder() : 0);
         if (req.categoryId() != null) {
             section.setCategory(categoryRepository.findById(req.categoryId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found: " + req.categoryId())));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "Category not found: " + req.categoryId())));
         }
         try {
-            // saveAndFlush, not save: with a UUID-generated id, Hibernate has no reason to flush
-            // the INSERT immediately, so a unique-constraint violation would otherwise surface at
-            // transaction commit — after this method (and its try/catch) has already returned —
+            // saveAndFlush, not save: with a UUID-generated id, Hibernate has no reason to
+            // flush
+            // the INSERT immediately, so a unique-constraint violation would otherwise
+            // surface at
+            // transaction commit after this method (and its try/catch) has already returned
             // producing a raw 500 instead of this intended 409.
             return SectionResponse.from(repository.saveAndFlush(section));
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Failed to create section — a constraint was violated (sectionType may already exist): " + e.getMostSpecificCause().getMessage());
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Failed to create section  a constraint was violated (sectionType may already exist): "
+                            + e.getMostSpecificCause().getMessage());
         }
     }
 
@@ -63,15 +68,20 @@ public class HomepageSectionService {
     public SectionResponse update(UUID id, UpdateSectionRequest req) {
         HomepageSection section = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found: " + id));
-        if (req.title() != null)        section.setTitle(req.title());
-        if (req.sectionType() != null)  section.setSectionType(req.sectionType());
-        if (req.displayOrder() != null) section.setDisplayOrder(req.displayOrder());
-        if (req.isActive() != null)     section.setIsActive(req.isActive());
+        if (req.title() != null)
+            section.setTitle(req.title());
+        if (req.sectionType() != null)
+            section.setSectionType(req.sectionType());
+        if (req.displayOrder() != null)
+            section.setDisplayOrder(req.displayOrder());
+        if (req.isActive() != null)
+            section.setIsActive(req.isActive());
         if (Boolean.TRUE.equals(req.removeCategory())) {
             section.setCategory(null);
         } else if (req.categoryId() != null) {
             section.setCategory(categoryRepository.findById(req.categoryId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found: " + req.categoryId())));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "Category not found: " + req.categoryId())));
         }
         return SectionResponse.from(repository.save(section));
     }
@@ -80,7 +90,7 @@ public class HomepageSectionService {
     @CacheEvict(value = "homepage-sections", allEntries = true)
     public void delete(UUID id) {
         HomepageSection section = repository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found: " + id));
         repository.delete(section);
     }
 }

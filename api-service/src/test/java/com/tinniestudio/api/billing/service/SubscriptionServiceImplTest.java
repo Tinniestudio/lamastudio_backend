@@ -219,4 +219,66 @@ class SubscriptionServiceImplTest {
 
         verify(emailService).sendPaymentSucceededEmail(eq("jane@example.com"), any());
     }
+
+    @Test
+    @DisplayName("processRenewal: declined card sets PAST_DUE and sends sendPaymentFailedEmail")
+    void processRenewal_declinedCard_sendsPaymentFailedEmail() {
+        UUID userId = UUID.randomUUID();
+        User user = buildUser(userId);
+        SubscriptionPlan plan = new SubscriptionPlan();
+        plan.setId(UUID.randomUUID());
+        plan.setName("GOLD");
+        plan.setPrice(java.math.BigDecimal.TEN);
+        plan.setCurrency("usd");
+
+        UserSubscription sub = new UserSubscription();
+        sub.setId(UUID.randomUUID());
+        sub.setUserId(userId);
+        sub.setStatus(SubscriptionStatus.ACTIVE);
+        sub.setAutoRenew(true);
+        sub.setPlan(plan);
+        sub.setStripeCustomerId("cus_111");
+        sub.setStripePaymentMethodId("pm_111");
+        sub.setNextRenewalAt(Instant.now().minus(1, java.time.temporal.ChronoUnit.DAYS));
+
+        when(subscriptionRepository.findByIdForUpdate(sub.getId())).thenReturn(Optional.of(sub));
+        when(stripeService.chargeOffSession(eq("cus_111"), eq("pm_111"), any(Long.class), eq("usd"), any()))
+                .thenReturn(new StripeService.ChargeResult(null, false, "card_declined"));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.processRenewal(sub.getId());
+
+        assertThat(sub.getStatus()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        verify(emailService).sendPaymentFailedEmail(eq("jane@example.com"), any(), eq("GOLD"), eq("card_declined"));
+    }
+
+    @Test
+    @DisplayName("processRenewal: already PAST_DUE from a prior failed attempt does not re-send sendPaymentFailedEmail")
+    void processRenewal_alreadyPastDue_doesNotResendEmail() {
+        UUID userId = UUID.randomUUID();
+        SubscriptionPlan plan = new SubscriptionPlan();
+        plan.setId(UUID.randomUUID());
+        plan.setName("GOLD");
+        plan.setPrice(java.math.BigDecimal.TEN);
+        plan.setCurrency("usd");
+
+        UserSubscription sub = new UserSubscription();
+        sub.setId(UUID.randomUUID());
+        sub.setUserId(userId);
+        sub.setStatus(SubscriptionStatus.PAST_DUE);
+        sub.setAutoRenew(true);
+        sub.setPlan(plan);
+        sub.setStripeCustomerId("cus_222");
+        sub.setStripePaymentMethodId("pm_222");
+        sub.setNextRenewalAt(Instant.now().minus(1, java.time.temporal.ChronoUnit.DAYS));
+
+        when(subscriptionRepository.findByIdForUpdate(sub.getId())).thenReturn(Optional.of(sub));
+        when(stripeService.chargeOffSession(eq("cus_222"), eq("pm_222"), any(Long.class), eq("usd"), any()))
+                .thenReturn(new StripeService.ChargeResult(null, false, "card_declined"));
+
+        service.processRenewal(sub.getId());
+
+        assertThat(sub.getStatus()).isEqualTo(SubscriptionStatus.PAST_DUE);
+        org.mockito.Mockito.verifyNoInteractions(emailService);
+    }
 }

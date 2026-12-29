@@ -29,14 +29,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Proves that {@code AuthController#register} is actually protected by {@code @RateLimit}
- * (batch 18 #4 called this out as a missing gap — register had no rate limit at all, unlike
+ * Proves that {@code AuthController#register} is actually protected by
+ * {@code @RateLimit}
+ * (batch 18 #4 called this out as a missing gap register had no rate limit at
+ * all, unlike
  * login/forgot-password/resend-verification which were already covered).
  *
- * <p>Unlike {@link AuthIntegrationTest}, this test does NOT mock {@code RateLimiterService} —
- * it lets requests flow through the real {@code RedisRateLimiterService} (against the Redis
- * instance the other Redis-backed integration tests in this module already assume is reachable
- * at localhost:6379) so the {@code @RateLimit} annotation on {@code register} is genuinely
+ * <p>
+ * Unlike {@link AuthIntegrationTest}, this test does NOT mock
+ * {@code RateLimiterService}
+ * it lets requests flow through the real {@code RedisRateLimiterService}
+ * (against the Redis
+ * instance the other Redis-backed integration tests in this module already
+ * assume is reachable
+ * at localhost:6379) so the {@code @RateLimit} annotation on {@code register}
+ * is genuinely
  * exercised end-to-end, the same way a real client hitting the limit would be.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -47,8 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthRegisterRateLimitIntegrationTest {
 
     private static final String CONTEXT_PATH = "/api/v1";
-    private static final String RATE_LIMIT_KEY =
-            "ratelimit:com.tinniestudio.api.modules.auth.controller.AuthController.register:ip:127.0.0.1";
+    private static final String RATE_LIMIT_KEY = "ratelimit:com.tinniestudio.api.modules.auth.controller.AuthController.register:ip:127.0.0.1";
 
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine")
@@ -82,7 +88,8 @@ class AuthRegisterRateLimitIntegrationTest {
     @BeforeEach
     @AfterEach
     void clearRateLimitCounter() {
-        // Register uses IP_ONLY, so every request from this test's MockMvc client (127.0.0.1)
+        // Register uses IP_ONLY, so every request from this test's MockMvc client
+        // (127.0.0.1)
         // shares one key. Clear it before/after so runs don't bleed into each other.
         redisTemplate.delete(RATE_LIMIT_KEY);
     }
@@ -96,19 +103,21 @@ class AuthRegisterRateLimitIntegrationTest {
 
         for (int i = 0; i < maxRequests; i++) {
             mockMvc.perform(post(CONTEXT_PATH + "/auth/register")
-                            .contextPath(CONTEXT_PATH)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(buildRegisterRequest())))
+                    .contextPath(CONTEXT_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(buildRegisterRequest())))
                     .andReturn();
-            // Response status is irrelevant here (a duplicate email would 409, a fresh one 201) —
-            // what matters is that the rate limiter counts every attempt regardless of outcome.
+            // Response status is irrelevant here (a duplicate email would 409, a fresh one
+            // 201)
+            // what matters is that the rate limiter counts every attempt regardless of
+            // outcome.
         }
 
         // One more request beyond the limit must be rejected with 429.
         mockMvc.perform(post(CONTEXT_PATH + "/auth/register")
-                        .contextPath(CONTEXT_PATH)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(buildRegisterRequest())))
+                .contextPath(CONTEXT_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(buildRegisterRequest())))
                 .andExpect(status().isTooManyRequests());
     }
 

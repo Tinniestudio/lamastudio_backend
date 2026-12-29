@@ -1,28 +1,28 @@
-# Batch 13+14 — Partner Portal + Admin Moderation Implementation Plan
+# Batch 13+14 Partner Portal + Admin Moderation Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the Partner Portal (self-service dashboard, profile, content management, uploads) and Admin Moderation system (user management, partner application flow, admin dashboard, audit log).
 
-**Architecture:** Two new module packages — `modules/partner/` and `modules/admin/` — each with controller/service/repository/dto layers. Shared entities (`PartnerProfile`, `PartnerApplication`, `AuditLog`) live in `shared/entity/`. Admin dashboard uses `RabbitAdmin` (added to `RabbitConfig`) for live queue depth. Token revocation on suspension/ban reuses existing `SessionService.revokeAllUserSessions()`.
+**Architecture:** Two new module packages `modules/partner/` and `modules/admin/` each with controller/service/repository/dto layers. Shared entities (`PartnerProfile`, `PartnerApplication`, `AuditLog`) live in `shared/entity/`. Admin dashboard uses `RabbitAdmin` (added to `RabbitConfig`) for live queue depth. Token revocation on suspension/ban reuses existing `SessionService.revokeAllUserSessions()`.
 
 **Tech Stack:** Spring Boot 3.3.5 / Java 21, JPA + Flyway (next migration V35), `RabbitAdmin` (Spring AMQP), `StorageService.uploadFile()` for logo upload, `@PreAuthorize` role guards, `@WebMvcTest` + `@MockBean` for controller tests, Mockito for service unit tests.
 
 ---
 
-## Critical Context — Read Before Starting
+## Critical Context Read Before Starting
 
 - **`AdminContentController`** (`modules/content/controller/`) already has `approve`, `reject`, `publish`, `archive`, `submit`, `feature`, `create`, `update`, `delete`. **Do NOT duplicate these endpoints.**
 - **`AdminReviewController`** already exists. Do NOT duplicate.
 - **`AdminSubscriptionController`** already exists. Do NOT duplicate.
-- **`SessionService.revokeAllUserSessions(userId, adminId)`** already exists in `modules/auth/user/service/` — use it to revoke tokens on suspend/ban.
-- **`StorageService.uploadFile(key, bytes, contentType)`** exists in `shared/storage/` — use for server-side logo uploads.
+- **`SessionService.revokeAllUserSessions(userId, adminId)`** already exists in `modules/auth/user/service/` use it to revoke tokens on suspend/ban.
+- **`StorageService.uploadFile(key, bytes, contentType)`** exists in `shared/storage/` use for server-side logo uploads.
 - **Role guard pattern**: use `@PreAuthorize("hasRole('PARTNER')")` or `@PreAuthorize("hasRole('ADMIN')")` on controllers. All endpoints go through the user JWT filter chain.
 - **Response envelope**: all 2xx responses wrapped by `SuccessResponseWrapper`. Tests assert `$.data.*`.
 - **`userId()` helper**: `@AuthenticationPrincipal UserDetails p` → `UUID.fromString(p.getUsername())`. Throws `AuthenticationCredentialsNotFoundException` if null.
 - **Test mock beans**: every `@WebMvcTest` must `@MockBean` `JwtTokenProvider`, `JwtAuthenticationFilter`, `UserDetailsServiceImpl`.
-- **`RabbitAdmin`** is NOT yet in `RabbitConfig` — add it in Task 12.
-- **`file_size_bytes`** column does not yet exist on `upload_sessions` — added in V38.
+- **`RabbitAdmin`** is NOT yet in `RabbitConfig` add it in Task 12.
+- **`file_size_bytes`** column does not yet exist on `upload_sessions` added in V38.
 - **`AccountStatus`** enum: currently `ACTIVE`, `SUSPENDED`, `DELETED`. Add `BAN` in Task 2.
 - **Partner application uniqueness**: only one PENDING application per user allowed (partial unique index). Rejected users may re-apply.
 
@@ -31,21 +31,25 @@
 ## File Map
 
 **New migrations:**
+
 - `V35__add_partner_profiles.sql`
 - `V36__add_partner_applications.sql`
 - `V37__add_audit_logs.sql`
 - `V38__add_upload_file_size.sql`
 
 **New shared entities:**
+
 - `shared/entity/PartnerProfile.java`
 - `shared/entity/PartnerApplication.java`
 - `shared/entity/AuditLog.java`
 
 **Modified shared:**
-- `shared/entity/DomainEnums.java` — add `BAN` to `AccountStatus`, add `PartnerApplicationStatus`
-- `shared/queue/RabbitConfig.java` — add `RabbitAdmin` bean
+
+- `shared/entity/DomainEnums.java` add `BAN` to `AccountStatus`, add `PartnerApplicationStatus`
+- `shared/queue/RabbitConfig.java` add `RabbitAdmin` bean
 
 **New partner module (`modules/partner/`):**
+
 - `repository/PartnerProfileRepository.java`
 - `repository/PartnerApplicationRepository.java`
 - `dto/PartnerProfileResponse.java`
@@ -59,6 +63,7 @@
 - `controller/PartnerController.java`
 
 **New admin module (`modules/admin/`):**
+
 - `repository/AuditLogRepository.java`
 - `dto/AdminDashboardResponse.java`
 - `dto/AdminUserResponse.java`
@@ -80,21 +85,23 @@
 - `controller/AuditLogController.java`
 
 **Modified existing:**
-- `modules/content/controller/AdminContentController.java` — add `GET /admin/contents`
-- `modules/upload/controller/UploadController.java` — capture `file_size_bytes` on session complete
-- `modules/user/repository/UserRepository.java` — add admin query methods
+
+- `modules/content/controller/AdminContentController.java` add `GET /admin/contents`
+- `modules/upload/controller/UploadController.java` capture `file_size_bytes` on session complete
+- `modules/user/repository/UserRepository.java` add admin query methods
 
 ---
 
 ## Task 1: DB Migrations V35–V38
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V35__add_partner_profiles.sql`
 - Create: `api-service/src/main/resources/db/migration/V36__add_partner_applications.sql`
 - Create: `api-service/src/main/resources/db/migration/V37__add_audit_logs.sql`
 - Create: `api-service/src/main/resources/db/migration/V38__add_upload_file_size.sql`
 
-- [ ] **Step 1: Write V35 — partner_profiles**
+- [ ] **Step 1: Write V35 partner_profiles**
 
 ```sql
 -- V35__add_partner_profiles.sql
@@ -114,7 +121,7 @@ CREATE TABLE IF NOT EXISTS partner_profiles (
 CREATE INDEX idx_partner_profiles_user ON partner_profiles(user_id);
 ```
 
-- [ ] **Step 2: Write V36 — partner_applications**
+- [ ] **Step 2: Write V36 partner_applications**
 
 ```sql
 -- V36__add_partner_applications.sql
@@ -141,7 +148,7 @@ CREATE INDEX idx_partner_applications_status ON partner_applications(status);
 CREATE INDEX idx_partner_applications_user   ON partner_applications(user_id);
 ```
 
-- [ ] **Step 3: Write V37 — audit_logs**
+- [ ] **Step 3: Write V37 audit_logs**
 
 ```sql
 -- V37__add_audit_logs.sql
@@ -162,7 +169,7 @@ CREATE INDEX idx_audit_logs_target  ON audit_logs(target_type, target_id);
 CREATE INDEX idx_audit_logs_created ON audit_logs(created_at DESC);
 ```
 
-- [ ] **Step 4: Write V38 — upload file size**
+- [ ] **Step 4: Write V38 upload file size**
 
 ```sql
 -- V38__add_upload_file_size.sql
@@ -175,6 +182,7 @@ ALTER TABLE upload_sessions
 ```bash
 ./gradlew :api-service:flywayMigrate
 ```
+
 Expected: `Successfully applied 4 migrations`
 
 - [ ] **Step 6: Commit**
@@ -192,6 +200,7 @@ git commit -m "feat(partner-admin): add DB migrations V35-V38 (partner_profiles,
 ## Task 2: Enums, Entities, Repositories
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/PartnerProfile.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/PartnerApplication.java`
@@ -212,6 +221,7 @@ public enum PartnerApplicationStatus {
 ```
 
 Also add `BAN` to `AccountStatus`:
+
 ```java
 public enum AccountStatus {
     ACTIVE,
@@ -440,6 +450,7 @@ long countByCreatedAtAfter(java.time.Instant after);
 ```bash
 ./gradlew :api-service:compileJava
 ```
+
 Expected: `BUILD SUCCESSFUL`
 
 - [ ] **Step 10: Commit**
@@ -457,6 +468,7 @@ git commit -m "feat(partner-admin): add PartnerProfile, PartnerApplication, Audi
 ## Task 3: AuditLogService TDD
 
 **Files:**
+
 - Create: `modules/admin/service/AuditLogService.java`
 - Create: `modules/admin/service/AuditLogServiceImpl.java`
 - Create: `modules/admin/dto/AuditLogResponse.java`
@@ -559,12 +571,13 @@ class AuditLogServiceTest {
 }
 ```
 
-- [ ] **Step 3: Run tests — verify they fail**
+- [ ] **Step 3: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AuditLogServiceTest"
 ```
-Expected: `FAILED — AuditLogServiceImpl not found`
+
+Expected: `FAILED  AuditLogServiceImpl not found`
 
 - [ ] **Step 4: Create AuditLogService interface**
 
@@ -633,11 +646,12 @@ public class AuditLogServiceImpl implements AuditLogService {
 }
 ```
 
-- [ ] **Step 6: Run tests — verify they pass**
+- [ ] **Step 6: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AuditLogServiceTest"
 ```
+
 Expected: `2 tests passed`
 
 - [ ] **Step 7: Commit**
@@ -654,6 +668,7 @@ git commit -m "feat(partner-admin): implement AuditLogService with log/list oper
 ## Task 4: AdminUserService TDD
 
 **Files:**
+
 - Create: `modules/admin/service/AdminUserService.java`
 - Create: `modules/admin/service/AdminUserServiceImpl.java`
 - Create: `modules/admin/dto/AdminUserResponse.java`
@@ -847,12 +862,13 @@ class AdminUserServiceTest {
 }
 ```
 
-- [ ] **Step 3: Run tests — verify they fail**
+- [ ] **Step 3: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminUserServiceTest"
 ```
-Expected: `FAILED — AdminUserServiceImpl not found`
+
+Expected: `FAILED  AdminUserServiceImpl not found`
 
 - [ ] **Step 4: Create AdminUserService interface**
 
@@ -962,11 +978,12 @@ public class AdminUserServiceImpl implements AdminUserService {
 }
 ```
 
-- [ ] **Step 6: Run tests — verify they pass**
+- [ ] **Step 6: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminUserServiceTest"
 ```
+
 Expected: `5 tests passed`
 
 - [ ] **Step 7: Commit**
@@ -983,6 +1000,7 @@ git commit -m "feat(partner-admin): implement AdminUserService with status manag
 ## Task 5: PartnerApplicationService TDD
 
 **Files:**
+
 - Create: `modules/admin/service/PartnerApplicationService.java`
 - Create: `modules/admin/service/PartnerApplicationServiceImpl.java`
 - Create: `modules/admin/dto/PartnerApplicationResponse.java`
@@ -1198,12 +1216,13 @@ class PartnerApplicationServiceTest {
 }
 ```
 
-- [ ] **Step 4: Run tests — verify they fail**
+- [ ] **Step 4: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.PartnerApplicationServiceTest"
 ```
-Expected: `FAILED — PartnerApplicationServiceImpl not found`
+
+Expected: `FAILED  PartnerApplicationServiceImpl not found`
 
 - [ ] **Step 5: Create PartnerApplicationService interface**
 
@@ -1329,11 +1348,12 @@ public class PartnerApplicationServiceImpl implements PartnerApplicationService 
 }
 ```
 
-- [ ] **Step 7: Run tests — verify they pass**
+- [ ] **Step 7: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.PartnerApplicationServiceTest"
 ```
+
 Expected: `4 tests passed`
 
 - [ ] **Step 8: Commit**
@@ -1352,10 +1372,11 @@ git commit -m "feat(partner-admin): implement PartnerApplicationService with app
 ## Task 6: AdminDashboardService TDD
 
 **Files:**
+
 - Create: `modules/admin/service/AdminDashboardService.java`
 - Create: `modules/admin/service/AdminDashboardServiceImpl.java`
 - Create: `modules/admin/dto/AdminDashboardResponse.java`
-- Modify: `shared/queue/RabbitConfig.java` — add `RabbitAdmin` bean
+- Modify: `shared/queue/RabbitConfig.java` add `RabbitAdmin` bean
 - Test: `src/test/java/.../admin/service/AdminDashboardServiceTest.java`
 
 - [ ] **Step 1: Add RabbitAdmin bean to RabbitConfig**
@@ -1450,12 +1471,13 @@ class AdminDashboardServiceTest {
 }
 ```
 
-- [ ] **Step 4: Run tests — verify they fail**
+- [ ] **Step 4: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminDashboardServiceTest"
 ```
-Expected: `FAILED — AdminDashboardServiceImpl not found`
+
+Expected: `FAILED  AdminDashboardServiceImpl not found`
 
 - [ ] **Step 5: Add sumFileSizeBytes to UploadSessionRepository**
 
@@ -1467,18 +1489,21 @@ Long sumFileSizeBytes();
 ```
 
 Also add to `UploadSession` entity:
+
 ```java
 @Column(nullable = false)
 private Long fileSizeBytes = 0L;
 ```
 
 Add to `PaymentRepository.java`:
+
 ```java
 @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.createdAt >= :after AND p.status = 'SUCCEEDED'")
 BigDecimal sumAmountAfter(@Param("after") Instant after);
 ```
 
 Add to `VideoAssetRepository.java`:
+
 ```java
 long countByProcessingStatus(com.tinniestudio.api.shared.entity.DomainEnums.ProcessingStatus status);
 ```
@@ -1569,11 +1594,12 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 }
 ```
 
-- [ ] **Step 8: Run tests — verify they pass**
+- [ ] **Step 8: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminDashboardServiceTest"
 ```
+
 Expected: `1 test passed`
 
 - [ ] **Step 9: Commit**
@@ -1591,6 +1617,7 @@ git commit -m "feat(partner-admin): implement AdminDashboardService with RabbitA
 ## Task 7: PartnerService TDD
 
 **Files:**
+
 - Create: `modules/partner/service/PartnerService.java`
 - Create: `modules/partner/service/PartnerServiceImpl.java`
 - Create: `modules/partner/dto/PartnerProfileResponse.java`
@@ -1769,12 +1796,13 @@ class PartnerServiceTest {
 }
 ```
 
-- [ ] **Step 3: Run tests — verify they fail**
+- [ ] **Step 3: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.PartnerServiceTest"
 ```
-Expected: `FAILED — PartnerServiceImpl not found`
+
+Expected: `FAILED  PartnerServiceImpl not found`
 
 - [ ] **Step 4: Create PartnerService interface**
 
@@ -1890,7 +1918,7 @@ public class PartnerServiceImpl implements PartnerService {
     @Override
     @Transactional(readOnly = true)
     public Page<Object> getUploads(UUID userId, String status, Pageable pageable) {
-        // Delegated to UploadSessionRepository — returns upload sessions scoped to partner's content
+        // Delegated to UploadSessionRepository  returns upload sessions scoped to partner's content
         // Returns raw page; controller maps to UploadSessionResponse (already exists in upload module)
         throw new UnsupportedOperationException("Implemented via UploadSessionRepository in controller");
     }
@@ -1908,6 +1936,7 @@ public class PartnerServiceImpl implements PartnerService {
 - [ ] **Step 6: Add missing repository methods**
 
 Add to `ContentRepository.java`:
+
 ```java
 long countByCreatedByAndStatus(UUID createdBy, ContentStatus status);
 
@@ -1916,16 +1945,18 @@ Long sumViewCountByCreatedBy(@Param("createdBy") UUID createdBy);
 ```
 
 Add to `VideoAssetRepository.java`:
+
 ```java
 @Query("SELECT COUNT(va) FROM VideoAsset va WHERE va.content.createdBy = :createdBy AND va.processingStatus = :status")
 long countByContentCreatedByAndProcessingStatus(@Param("createdBy") UUID createdBy, @Param("status") ProcessingStatus status);
 ```
 
-- [ ] **Step 7: Run tests — verify they pass**
+- [ ] **Step 7: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.PartnerServiceTest"
 ```
+
 Expected: `4 tests passed`
 
 - [ ] **Step 8: Commit**
@@ -1941,6 +1972,7 @@ git commit -m "feat(partner-admin): implement PartnerService with profile/dashbo
 ## Task 8: AdminUserController TDD
 
 **Files:**
+
 - Create: `modules/admin/controller/AdminUserController.java`
 - Test: `src/test/java/.../admin/controller/AdminUserControllerTest.java`
 
@@ -2053,12 +2085,13 @@ class AdminUserControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminUserControllerTest"
 ```
-Expected: `FAILED — AdminUserController not found`
+
+Expected: `FAILED  AdminUserController not found`
 
 - [ ] **Step 3: Create AdminUserController**
 
@@ -2139,11 +2172,12 @@ public class AdminUserController {
 }
 ```
 
-- [ ] **Step 4: Run tests — verify they pass**
+- [ ] **Step 4: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminUserControllerTest"
 ```
+
 Expected: `4 tests passed`
 
 - [ ] **Step 5: Commit**
@@ -2159,8 +2193,9 @@ git commit -m "feat(partner-admin): implement AdminUserController with list/get/
 ## Task 9: AdminDashboardController + AdminContentListController TDD
 
 **Files:**
+
 - Create: `modules/admin/controller/AdminDashboardController.java`
-- Modify: `modules/content/controller/AdminContentController.java` — add `GET /admin/contents`
+- Modify: `modules/content/controller/AdminContentController.java` add `GET /admin/contents`
 - Create: `modules/admin/controller/AdminUploadController.java`
 - Tests for all three
 
@@ -2217,12 +2252,13 @@ class AdminDashboardControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminDashboardControllerTest"
 ```
-Expected: `FAILED — AdminDashboardController not found`
+
+Expected: `FAILED  AdminDashboardController not found`
 
 - [ ] **Step 3: Create AdminDashboardController**
 
@@ -2276,10 +2312,10 @@ public ResponseEntity<Page<ContentResponse>> listAll(
 Add `listAll(status, type, search, pageable)` to `ContentService` interface and `ContentServiceImpl`:
 
 ```java
-// ContentService.java — add:
+// ContentService.java  add:
 Page<ContentResponse> listAll(ContentStatus status, ContentType type, String search, Pageable pageable);
 
-// ContentServiceImpl.java — add:
+// ContentServiceImpl.java  add:
 @Override
 @Transactional(readOnly = true)
 public Page<ContentResponse> listAll(ContentStatus status, ContentType type, String search, Pageable pageable) {
@@ -2288,6 +2324,7 @@ public Page<ContentResponse> listAll(ContentStatus status, ContentType type, Str
 ```
 
 Add to `ContentRepository.java`:
+
 ```java
 @Query("""
     SELECT c FROM Content c
@@ -2348,6 +2385,7 @@ public class AdminUploadController {
 ```
 
 Add to `UploadSessionRepository.java`:
+
 ```java
 @Query("SELECT u FROM UploadSession u WHERE u.videoAsset.processingStatus IN :statuses ORDER BY u.createdAt DESC")
 Page<UploadSession> findByVideoAssetProcessingStatusIn(@Param("statuses") List<ProcessingStatus> statuses, Pageable pageable);
@@ -2358,6 +2396,7 @@ Page<UploadSession> findByVideoAssetProcessingStatusIn(@Param("statuses") List<P
 ```bash
 ./gradlew :api-service:test --tests "*.AdminDashboardControllerTest" --tests "*.AdminUploadController*"
 ```
+
 Expected: all pass
 
 - [ ] **Step 7: Commit**
@@ -2374,6 +2413,7 @@ git commit -m "feat(partner-admin): implement AdminDashboardController, admin co
 ## Task 10: AdminPartnerApplicationController + AuditLogController TDD
 
 **Files:**
+
 - Create: `modules/admin/controller/AdminPartnerApplicationController.java`
 - Create: `modules/admin/controller/AuditLogController.java`
 - Tests for both
@@ -2476,12 +2516,13 @@ class AdminPartnerApplicationControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.AdminPartnerApplicationControllerTest"
 ```
-Expected: `FAILED — controller not found`
+
+Expected: `FAILED  controller not found`
 
 - [ ] **Step 3: Create AdminPartnerApplicationController**
 
@@ -2594,6 +2635,7 @@ public class AuditLogController {
 ```bash
 ./gradlew :api-service:test --tests "*.AdminPartnerApplicationControllerTest"
 ```
+
 Expected: `3 tests passed`
 
 - [ ] **Step 6: Commit**
@@ -2610,6 +2652,7 @@ git commit -m "feat(partner-admin): implement AdminPartnerApplicationController 
 ## Task 11: PartnerController TDD
 
 **Files:**
+
 - Create: `modules/partner/controller/PartnerController.java`
 - Test: `src/test/java/.../partner/controller/PartnerControllerTest.java`
 
@@ -2716,12 +2759,13 @@ class PartnerControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "*.PartnerControllerTest"
 ```
-Expected: `FAILED — PartnerController not found`
+
+Expected: `FAILED  PartnerController not found`
 
 - [ ] **Step 3: Create PartnerController**
 
@@ -2844,20 +2888,23 @@ public class PartnerController {
 ```
 
 Add to `UploadSessionRepository.java`:
+
 ```java
 Page<UploadSession> findByContentCreatedByOrderByCreatedAtDesc(UUID createdBy, Pageable pageable);
 ```
 
 Add to `ContentRepository.java`:
+
 ```java
 Page<Content> findByCreatedByOrderByCreatedAtDesc(UUID createdBy, Pageable pageable);
 ```
 
-- [ ] **Step 4: Run tests — verify they pass**
+- [ ] **Step 4: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.PartnerControllerTest"
 ```
+
 Expected: `4 tests passed`
 
 - [ ] **Step 5: Commit**
@@ -2873,12 +2920,14 @@ git commit -m "feat(partner-admin): implement PartnerController with profile/das
 ## Task 12: Wire file_size_bytes on upload completion + full test run
 
 **Files:**
-- Modify: `modules/upload/controller/UploadController.java` — capture file size on complete
-- Modify: `shared/entity/UploadSession.java` — add `fileSizeBytes` field
+
+- Modify: `modules/upload/controller/UploadController.java` capture file size on complete
+- Modify: `shared/entity/UploadSession.java` add `fileSizeBytes` field
 
 - [ ] **Step 1: Add fileSizeBytes to UploadSession entity**
 
 In `UploadSession.java`, add:
+
 ```java
 @Column(nullable = false)
 private Long fileSizeBytes = 0L;
@@ -2905,6 +2954,7 @@ try {
 ```bash
 ./gradlew :api-service:test
 ```
+
 Expected: all tests pass, no regressions
 
 - [ ] **Step 4: Final commit**
@@ -2920,16 +2970,17 @@ git commit -m "feat(partner-admin): capture file_size_bytes on upload completion
 ## Self-Review Checklist
 
 **Spec coverage:**
-- [x] `POST /partner/apply` — user applies for partner
-- [x] `GET /partner/profile` + `PATCH /partner/profile` — partner manages profile
-- [x] `POST /partner/profile/logo` — logo upload via StorageService
-- [x] `GET /partner/dashboard` — partner dashboard with stats + recent activity
-- [x] `GET /partner/uploads` — upload sessions with processing status
-- [x] `GET /partner/contents` — partner's own content
-- [x] `GET /admin/dashboard` — platform stats with RabbitAdmin queue depth
+
+- [x] `POST /partner/apply` user applies for partner
+- [x] `GET /partner/profile` + `PATCH /partner/profile` partner manages profile
+- [x] `POST /partner/profile/logo` logo upload via StorageService
+- [x] `GET /partner/dashboard` partner dashboard with stats + recent activity
+- [x] `GET /partner/uploads` upload sessions with processing status
+- [x] `GET /partner/contents` partner's own content
+- [x] `GET /admin/dashboard` platform stats with RabbitAdmin queue depth
 - [x] `GET /admin/users` + `GET /admin/users/:id` + `PATCH /admin/users/:id` + `PATCH /admin/users/:id/status` + `DELETE /admin/users/:id`
-- [x] `GET /admin/contents` — all content, all statuses
-- [x] `GET /admin/uploads/processing` — processing failures
+- [x] `GET /admin/contents` all content, all statuses
+- [x] `GET /admin/uploads/processing` processing failures
 - [x] `GET /admin/partner-applications` + approve + reject
 - [x] `GET /admin/audit-logs` + `GET /admin/audit-logs/{type}/{id}`
 - [x] BAN added to AccountStatus
@@ -2941,6 +2992,7 @@ git commit -m "feat(partner-admin): capture file_size_bytes on upload completion
 - [x] RabbitAdmin bean added to RabbitConfig
 
 **Not in scope (deferred):**
+
 - Partner analytics time-series → Batch B (15+16+17)
 - Revenue reporting → Batch B analytics
 - Admin user role promotion endpoint → can be done via `PATCH /admin/users/:id` + `updateStatus`

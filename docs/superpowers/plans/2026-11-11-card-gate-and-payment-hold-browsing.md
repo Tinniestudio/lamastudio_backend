@@ -4,17 +4,17 @@
 
 **Goal:** Close the loophole that lets new signups access content forever without ever adding a card, fix the Add Card button that currently schedules a plan switch instead of capturing a card, add Try-Again recovery to a Stripe load failure, and let existing PAST_DUE/EXPIRED subscribers keep browsing the catalogue and watching trailers while blocking only the actual "Play" action behind an in-place recovery modal.
 
-**Architecture:** Part A is a one-line backend condition fix (delete an undocumented `isFreePlan` carve-out) plus three independent client-web UI fixes (pricing copy, a routing fix, a load-error state). Part B adds one new client-web modal component wired into the two existing "Play" CTA render sites (`HLSPlayer.tsx` trailer mode, `movie-card.tsx`), with a server-side redirect fallback for direct/bookmarked links. No new entities, no new endpoints — every mutation this plan uses already exists.
+**Architecture:** Part A is a one-line backend condition fix (delete an undocumented `isFreePlan` carve-out) plus three independent client-web UI fixes (pricing copy, a routing fix, a load-error state). Part B adds one new client-web modal component wired into the two existing "Play" CTA render sites (`HLSPlayer.tsx` trailer mode, `movie-card.tsx`), with a server-side redirect fallback for direct/bookmarked links. No new entities, no new endpoints every mutation this plan uses already exists.
 
-**Tech Stack:** Spring Boot / Java (server), Next.js / React / TypeScript (tinniestudio-client-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (frontend — no test framework exists in this repo).
+**Tech Stack:** Spring Boot / Java (server), Next.js / React / TypeScript (tinniestudio-client-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (frontend no test framework exists in this repo).
 
 **Spec:** `docs/superpowers/specs/2026-11-11-card-gate-and-payment-hold-browsing-design.md`
 
 ---
 
-## Part A — Card-required-for-access fix
+## Part A Card-required-for-access fix
 
-### Task 1: Backend — remove the `isFreePlan` carve-out
+### Task 1: Backend remove the `isFreePlan` carve-out
 
 **Files:**
 
@@ -26,14 +26,14 @@ Current code at `SubscriptionServiceImpl.java:274-291`:
 ```java
         // The card-required-before-access policy (V59, 2026-10-18) only applies to accounts
         // created after it shipped. V60 backfilled every pre-existing user's profile to
-        // cardSetupRequired=false, so this flag — not isFreePlan/paymentSetup alone — is what
+        // cardSetupRequired=false, so this flag  not isFreePlan/paymentSetup alone  is what
         // actually distinguishes a genuinely new blocked signup from a grandfathered legacy
         // subscriber who was never asked for a card. See
         // docs/superpowers/specs/2026-10-26-legacy-card-setup-grandfathering-design.md.
         boolean cardSetupRequired = profile.map(UserProfile::isCardSetupRequired).orElse(true);
 
         // A subscription still on the FREE plan never needed a card under the pre-recurring-billing
-        // model — only SILVER/GOLD (trial or paid) requires one. Without this, every legacy free
+        // model  only SILVER/GOLD (trial or paid) requires one. Without this, every legacy free
         // signup (no stripeCustomerId, payment_setup defaulted false by the V59 migration) gets
         // walled off with NEEDS_SETUP even though they never agreed to add a card.
         boolean isFreePlan = sub.getPlan() == null || "FREE".equalsIgnoreCase(sub.getPlan().getName());
@@ -83,7 +83,7 @@ Add this test inside the existing `GetSubscriptionStatus` nested class, immediat
         }
 ```
 
-Also fix the existing `getSubscriptionStatus_legacyFreePlanNoCard_stillHasAccess` test (lines 371-398) — it currently never sets `cardSetupRequired` explicitly, so it was only passing because of the `isFreePlan` bypass this task removes, not because of the grandfathering flag its name claims to test. Add one line so it actually exercises the grandfathering path:
+Also fix the existing `getSubscriptionStatus_legacyFreePlanNoCard_stillHasAccess` test (lines 371-398) it currently never sets `cardSetupRequired` explicitly, so it was only passing because of the `isFreePlan` bypass this task removes, not because of the grandfathering flag its name claims to test. Add one line so it actually exercises the grandfathering path:
 
 ```java
             UserProfile profile = new UserProfile();
@@ -101,7 +101,7 @@ Run from `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server`:
 ./gradlew :api-service:test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"
 ```
 
-Expected: `getSubscriptionStatus_newFreePlanNoCard_blocksWithNeedsSetup` FAILS (`result.isHasAccess()` is `true`, not `false` — the bug is still present). All other tests in the class still PASS.
+Expected: `getSubscriptionStatus_newFreePlanNoCard_blocksWithNeedsSetup` FAILS (`result.isHasAccess()` is `true`, not `false` the bug is still present). All other tests in the class still PASS.
 
 - [ ] **Step 3: Remove the `isFreePlan` carve-out**
 
@@ -118,7 +118,7 @@ In `SubscriptionServiceImpl.java`, delete the `isFreePlan` variable declaration 
         } else if (sub.getStatus() == SubscriptionStatus.PAST_DUE) {
 ```
 
-(Everything from the `else if (sub.getStatus() == SubscriptionStatus.PAST_DUE)` line onward is unchanged — leave it exactly as it is.)
+(Everything from the `else if (sub.getStatus() == SubscriptionStatus.PAST_DUE)` line onward is unchanged leave it exactly as it is.)
 
 - [ ] **Step 4: Run tests to verify they all pass**
 
@@ -126,7 +126,7 @@ In `SubscriptionServiceImpl.java`, delete the `isFreePlan` variable declaration 
 ./gradlew :api-service:test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"
 ```
 
-Expected: PASS — all tests in `GetSubscriptionStatus`, including the new one and the corrected legacy one.
+Expected: PASS all tests in `GetSubscriptionStatus`, including the new one and the corrected legacy one.
 
 - [ ] **Step 5: Run the full test module to check for unrelated regressions**
 
@@ -134,7 +134,7 @@ Expected: PASS — all tests in `GetSubscriptionStatus`, including the new one a
 ./gradlew :api-service:test
 ```
 
-Expected: PASS (or the same pre-existing failures as before this change, if any — no new failures outside `SubscriptionServiceTest`).
+Expected: PASS (or the same pre-existing failures as before this change, if any no new failures outside `SubscriptionServiceTest`).
 
 - [ ] **Step 6: Commit**
 
@@ -145,7 +145,7 @@ git commit -m "fix: close isFreePlan loophole letting new signups skip card setu
 
 ---
 
-### Task 2: Frontend — onboarding "$0.00 due today" pricing copy
+### Task 2: Frontend onboarding "$0.00 due today" pricing copy
 
 **Files:**
 
@@ -216,7 +216,7 @@ with:
 </div>
 ```
 
-(`isFirstEverSetup` and `displayPrice` are both already in scope — defined at lines 85 and 185-187 respectively. No other changes in this file.)
+(`isFirstEverSetup` and `displayPrice` are both already in scope defined at lines 85 and 185-187 respectively. No other changes in this file.)
 
 - [ ] **Step 2: Type-check and lint**
 
@@ -230,7 +230,7 @@ Expected: both PASS with no new errors.
 
 - [ ] **Step 3: Manual verification**
 
-Start the dev server (`npm run dev`), register a brand-new test account, reach the onboarding plan screen (`/account?action=billing` while `blockReason=NEEDS_SETUP`), and confirm both SILVER and GOLD cards show "$0.00 due today" plus "then {price} / {cycle} after your 30-day trial" — and that an _existing_ subscriber's "switch plan" dialog (not first-ever-setup) still shows the plain standing price, unchanged.
+Start the dev server (`npm run dev`), register a brand-new test account, reach the onboarding plan screen (`/account?action=billing` while `blockReason=NEEDS_SETUP`), and confirm both SILVER and GOLD cards show "$0.00 due today" plus "then {price} / {cycle} after your 30-day trial" and that an _existing_ subscriber's "switch plan" dialog (not first-ever-setup) still shows the plain standing price, unchanged.
 
 - [ ] **Step 4: Commit**
 
@@ -241,14 +241,14 @@ git commit -m "feat: show \$0.00-due-today framing on first-time trial plan card
 
 ---
 
-### Task 3: Frontend — fix the Add Card entry-point routing bug
+### Task 3: Frontend fix the Add Card entry-point routing bug
 
 **Files:**
 
 - Modify: `tinniestudio-client-web/src/features/account/components/AccountClient.tsx:30-33,112`
 - Modify: `tinniestudio-client-web/src/features/account/components/CardSetupNudge.tsx:44`
 
-Root cause (confirmed by reading the code, not just the spec): `ProfilePanelSubscription.tsx`'s "Add a Card" card (lines 415-456) already renders correctly and unconditionally whenever `!subscription.paymentSetup` — it needs no new routing target. The only bug is that `AccountClient.tsx` forces the Plans dialog (`openPlansDialog`) open _on top of_ that already-correct card for any truthy `action` value, and the Plans dialog's `handleCheckout` schedules a plan switch for anyone who isn't `NEEDS_SETUP`. The fix is to stop forcing the dialog open for the "just add a card" case — not to build a new destination.
+Root cause (confirmed by reading the code, not just the spec): `ProfilePanelSubscription.tsx`'s "Add a Card" card (lines 415-456) already renders correctly and unconditionally whenever `!subscription.paymentSetup` it needs no new routing target. The only bug is that `AccountClient.tsx` forces the Plans dialog (`openPlansDialog`) open _on top of_ that already-correct card for any truthy `action` value, and the Plans dialog's `handleCheckout` schedules a plan switch for anyone who isn't `NEEDS_SETUP`. The fix is to stop forcing the dialog open for the "just add a card" case not to build a new destination.
 
 - [ ] **Step 1: Fix `AccountClient.tsx`'s action handling**
 
@@ -296,7 +296,7 @@ with:
 </TabsContent>
 ```
 
-(`action === 'add-card'` now lands on the Billing tab — via `initialTab` — without forcing the Plans dialog open, so `ProfilePanelSubscription`'s existing, already-correct "Add a Card" card is immediately visible with nothing obscuring it. `action === 'billing'` keeps its current behavior unchanged, including the `NEEDS_SETUP` first-time-setup flow. No changes needed in `ProfilePanelSubscription.tsx` itself.)
+(`action === 'add-card'` now lands on the Billing tab via `initialTab` without forcing the Plans dialog open, so `ProfilePanelSubscription`'s existing, already-correct "Add a Card" card is immediately visible with nothing obscuring it. `action === 'billing'` keeps its current behavior unchanged, including the `NEEDS_SETUP` first-time-setup flow. No changes needed in `ProfilePanelSubscription.tsx` itself.)
 
 - [ ] **Step 2: Update the nudge link**
 
@@ -322,7 +322,7 @@ Expected: both PASS.
 
 - [ ] **Step 4: Manual verification**
 
-Using a grandfathered test account (`cardSetupRequired=false`, active plan, no card — so the nudge banner shows per `CardSetupNudge.tsx`'s own render condition), click "Add card." Confirm you land on the Billing tab with the "Add a Card" card visible immediately (no Plans dialog on top), and that completing it calls the card-setup flow (toast "Card saved!") without ever showing a "Plan switch scheduled" toast or changing the subscription's plan.
+Using a grandfathered test account (`cardSetupRequired=false`, active plan, no card so the nudge banner shows per `CardSetupNudge.tsx`'s own render condition), click "Add card." Confirm you land on the Billing tab with the "Add a Card" card visible immediately (no Plans dialog on top), and that completing it calls the card-setup flow (toast "Card saved!") without ever showing a "Plan switch scheduled" toast or changing the subscription's plan.
 
 - [ ] **Step 5: Commit**
 
@@ -333,7 +333,7 @@ git commit -m "fix: stop Add Card nudge from opening the plan-switch dialog"
 
 ---
 
-### Task 4: Frontend — CardSetupForm "Try Again" on load failure
+### Task 4: Frontend CardSetupForm "Try Again" on load failure
 
 **Files:**
 
@@ -367,7 +367,7 @@ interface CardSetupFormProps {
   /** Called with the confirmed SetupIntent's id once Stripe.js has verified the card client-side. */
   onSetupIntentConfirmed: (setupIntentId: string) => void;
   submitLabel?: string;
-  /** Called when the user clicks "Try Again" after a Stripe.js load failure — the caller should
+  /** Called when the user clicks "Try Again" after a Stripe.js load failure  the caller should
    * fetch a fresh SetupIntent client secret and pass it back down via the `clientSecret` prop. */
   onRetry?: () => void;
 }
@@ -461,7 +461,7 @@ function CardSetupFormInner({
       setErrorMessage("Card setup did not complete. Please try again.");
     } catch {
       // confirmSetup can reject outright (e.g. a network drop mid-call), not just resolve
-      // with {error} — without this, isSubmitting would stay true forever with no way to retry.
+      // with {error}  without this, isSubmitting would stay true forever with no way to retry.
       setErrorMessage("Card setup failed. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -496,9 +496,9 @@ function CardSetupFormInner({
 }
 ```
 
-(The `key={clientSecret}` on `<Elements>` is what makes "Try Again" actually work: once the caller's `onRetry` fetches a fresh client secret and passes a new `clientSecret` prop down, React fully remounts the `Elements`/`PaymentElement` tree — rather than reusing a Stripe.js instance that already failed to load — which resets `hasLoadError` back to `false` for a clean retry.)
+(The `key={clientSecret}` on `<Elements>` is what makes "Try Again" actually work: once the caller's `onRetry` fetches a fresh client secret and passes a new `clientSecret` prop down, React fully remounts the `Elements`/`PaymentElement` tree rather than reusing a Stripe.js instance that already failed to load which resets `hasLoadError` back to `false` for a clean retry.)
 
-- [ ] **Step 2: Wire `onRetry` at the one call site that needs it for now — `ProfilePanelSubscription.tsx`**
+- [ ] **Step 2: Wire `onRetry` at the one call site that needs it for now `ProfilePanelSubscription.tsx`**
 
 Replace lines 429-433:
 
@@ -521,7 +521,7 @@ with:
 />
 ```
 
-(`handleStartAddCard`, already defined at lines 191-199, already does exactly "fetch a fresh SetupIntent client secret and set it as state" — reusing it as `onRetry` needs no new function. `SubscriptionPlansPanel.tsx` and `BillingGate.tsx` also render `<CardSetupForm>` but `onRetry` is optional — leaving it unwired there means a load failure on those two screens shows "Try Again" with no action until a future pass; that's an acceptable, explicitly smaller follow-up, not a regression, since today none of the three screens handle this at all.)
+(`handleStartAddCard`, already defined at lines 191-199, already does exactly "fetch a fresh SetupIntent client secret and set it as state" reusing it as `onRetry` needs no new function. `SubscriptionPlansPanel.tsx` and `BillingGate.tsx` also render `<CardSetupForm>` but `onRetry` is optional leaving it unwired there means a load failure on those two screens shows "Try Again" with no action until a future pass; that's an acceptable, explicitly smaller follow-up, not a regression, since today none of the three screens handle this at all.)
 
 - [ ] **Step 3: Type-check and lint**
 
@@ -544,9 +544,9 @@ git commit -m "feat: add Try Again recovery for Stripe Payment Element load fail
 
 ---
 
-## Part B — Payment-hold catalogue browsing
+## Part B Payment-hold catalogue browsing
 
-### Task 5: Frontend — `PaymentHoldModal` component
+### Task 5: Frontend `PaymentHoldModal` component
 
 **Files:**
 
@@ -651,7 +651,7 @@ export function PaymentHoldModal({
 }
 ```
 
-Note on why "Retry Card" is a plain `Button`, not `AlertDialogAction`: confirmed by reading `node_modules/@radix-ui/react-alert-dialog/src/alert-dialog.tsx` that `AlertDialogAction` is literally `DialogPrimitive.Close` under the hood — it always closes the dialog on click. Since whether to close depends on an async mutation result that isn't known until after the click, a plain `Button` with manual `onOpenChange(false)` only on success is required; `AlertDialogCancel` is still used for "Close" since that action is correctly unconditional (dismiss always closes, no mutation involved).
+Note on why "Retry Card" is a plain `Button`, not `AlertDialogAction`: confirmed by reading `node_modules/@radix-ui/react-alert-dialog/src/alert-dialog.tsx` that `AlertDialogAction` is literally `DialogPrimitive.Close` under the hood it always closes the dialog on click. Since whether to close depends on an async mutation result that isn't known until after the click, a plain `Button` with manual `onOpenChange(false)` only on success is required; `AlertDialogCancel` is still used for "Close" since that action is correctly unconditional (dismiss always closes, no mutation involved).
 
 - [ ] **Step 2: Type-check and lint**
 
@@ -659,7 +659,7 @@ Note on why "Retry Card" is a plain `Button`, not `AlertDialogAction`: confirmed
 npm run type-check && npm run lint
 ```
 
-Expected: both PASS. (This component isn't wired into anything yet — Tasks 6 and 7 do that — so there's nothing to manually verify in isolation yet.)
+Expected: both PASS. (This component isn't wired into anything yet Tasks 6 and 7 do that so there's nothing to manually verify in isolation yet.)
 
 - [ ] **Step 3: Commit**
 
@@ -670,13 +670,13 @@ git commit -m "feat: add PaymentHoldModal component"
 
 ---
 
-### Task 6: Frontend — wire the modal into the content-detail hero CTA (`HLSPlayer.tsx`)
+### Task 6: Frontend wire the modal into the content-detail hero CTA (`HLSPlayer.tsx`)
 
 **Files:**
 
 - Modify: `tinniestudio-client-web/src/components/content/HLSPlayer.tsx`
 
-This covers the hero "Play"/"Watch Now" CTA in trailer mode, which both `ContentDetail.tsx` (movies/kids/lives) and `SeasonContentDetail.tsx` (shows/sermons) already render through — fixing it here covers both detail-page variants in one place. This task also implements the `?paymentHold=1` fallback flag handling (Task 8's redirect target), since this is the component that actually renders the modal.
+This covers the hero "Play"/"Watch Now" CTA in trailer mode, which both `ContentDetail.tsx` (movies/kids/lives) and `SeasonContentDetail.tsx` (shows/sermons) already render through fixing it here covers both detail-page variants in one place. This task also implements the `?paymentHold=1` fallback flag handling (Task 8's redirect target), since this is the component that actually renders the modal.
 
 - [ ] **Step 1: Add imports and state**
 
@@ -717,7 +717,7 @@ useEffect(() => {
     { scroll: false },
   );
   // Deliberately runs once on mount per `mode`/`pathname` change, not on every searchParams
-  // change — it strips its own flag immediately, so re-running on the resulting searchParams
+  // change  it strips its own flag immediately, so re-running on the resulting searchParams
   // change would be a no-op anyway, but listing searchParams would also make eslint flag a
   // missing dependency incorrectly re-triggering this after the replace() above settles.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -783,7 +783,7 @@ with:
 
 - [ ] **Step 4: Render the modal**
 
-Immediately after the closing `</AnimatePresence>` of the trailer-mode render block (right before its enclosing `</div>` at line 592-593 — the trailer-mode `return` block), add:
+Immediately after the closing `</AnimatePresence>` of the trailer-mode render block (right before its enclosing `</div>` at line 592-593 the trailer-mode `return` block), add:
 
 ```tsx
 <PaymentHoldModal
@@ -792,7 +792,7 @@ Immediately after the closing `</AnimatePresence>` of the trailer-mode render bl
 />
 ```
 
-placed as a sibling just before the final `</div>` that closes the trailer-mode wrapper (so it's present in the DOM for trailer mode regardless of `showControls`/`AnimatePresence` state — it must not be nested inside the `AnimatePresence`/`motion.div` that only renders when controls are visible, since the modal should still be reachable from the `?paymentHold=1` auto-open path even if the controls overlay itself is currently hidden).
+placed as a sibling just before the final `</div>` that closes the trailer-mode wrapper (so it's present in the DOM for trailer mode regardless of `showControls`/`AnimatePresence` state it must not be nested inside the `AnimatePresence`/`motion.div` that only renders when controls are visible, since the modal should still be reachable from the `?paymentHold=1` auto-open path even if the controls overlay itself is currently hidden).
 
 - [ ] **Step 5: Type-check and lint**
 
@@ -815,7 +815,7 @@ git commit -m "feat: open PaymentHoldModal in place for PAST_DUE/EXPIRED hero CT
 
 ---
 
-### Task 7: Frontend — wire the modal into catalogue grid cards (`movie-card.tsx`)
+### Task 7: Frontend wire the modal into catalogue grid cards (`movie-card.tsx`)
 
 **Files:**
 
@@ -912,7 +912,7 @@ git commit -m "feat: open PaymentHoldModal in place for PAST_DUE/EXPIRED grid ca
 
 ---
 
-### Task 8: Frontend — server-side fallback redirect for direct `/watch` links
+### Task 8: Frontend server-side fallback redirect for direct `/watch` links
 
 **Files:**
 
@@ -942,7 +942,7 @@ if (!accessResp.success || !accessResp.data?.hasAccess) {
   }
   if (reason === "PAST_DUE" || reason === "EXPIRED") {
     // Direct/bookmarked link that skipped the client-side gate (HLSPlayer's trailer-mode CTA
-    // normally intercepts this before ever navigating here) — bounce back to the detail page
+    // normally intercepts this before ever navigating here)  bounce back to the detail page
     // with a flag it reads on load to open the same PaymentHoldModal, instead of sending an
     // existing subscriber who can still browse away to billing-gate/a marketing page.
     const separator = returnTo.includes("?") ? "&" : "?";
@@ -964,7 +964,7 @@ Expected: both PASS.
 
 - [ ] **Step 3: Manual verification**
 
-Using a `PAST_DUE`/`EXPIRED` test account, open a direct `/watch/{slug}` URL (bypassing the catalogue/detail page entirely — e.g. typing it directly into the address bar). Confirm it redirects to the content-detail page with `?paymentHold=1`, which (per Task 6) opens the modal automatically and then strips the flag from the URL. Using a `NEEDS_SETUP` test account, confirm `/watch/{slug}` still redirects to `/account/billing-gate` unchanged.
+Using a `PAST_DUE`/`EXPIRED` test account, open a direct `/watch/{slug}` URL (bypassing the catalogue/detail page entirely e.g. typing it directly into the address bar). Confirm it redirects to the content-detail page with `?paymentHold=1`, which (per Task 6) opens the modal automatically and then strips the flag from the URL. Using a `NEEDS_SETUP` test account, confirm `/watch/{slug}` still redirects to `/account/billing-gate` unchanged.
 
 - [ ] **Step 4: Commit**
 
@@ -977,8 +977,8 @@ git commit -m "feat: redirect blocked /watch links to the detail page's payment-
 
 ## Self-Review Notes
 
-**Spec coverage:** Part A's four fix areas (backend gate, onboarding copy, Add Card routing, load-error recovery) map to Tasks 1-4. Part B's client-side gate, server-side fallback, and modal content/actions map to Tasks 5-8. The "episode-select trailer swap + scroll" addendum belongs to the separate new-content-notifications spec/plan, not this one — not included here.
+**Spec coverage:** Part A's four fix areas (backend gate, onboarding copy, Add Card routing, load-error recovery) map to Tasks 1-4. Part B's client-side gate, server-side fallback, and modal content/actions map to Tasks 5-8. The "episode-select trailer swap + scroll" addendum belongs to the separate new-content-notifications spec/plan, not this one not included here.
 
-**Scope correction carried from plan-writing:** the spec's "PAST_DUE/EXPIRED/CANCELLED" wording is corrected throughout this plan to PAST_DUE/EXPIRED only — `CANCELLED` is not a possible `blockReason` value (confirmed in `PlaybackServiceImpl.checkAccess`/`AccessCheckResponse.denied`). See the spec's own corrected text.
+**Scope correction carried from plan-writing:** the spec's "PAST_DUE/EXPIRED/CANCELLED" wording is corrected throughout this plan to PAST_DUE/EXPIRED only `CANCELLED` is not a possible `blockReason` value (confirmed in `PlaybackServiceImpl.checkAccess`/`AccessCheckResponse.denied`). See the spec's own corrected text.
 
-**Architecture simplification found while planning:** the spec described Part A's Add Card fix as routing to "a dedicated Add-Card UI," which reads as needing new UI. Reading the actual code showed that UI already renders unconditionally — the only real bug is `openPlansDialog` being forced open on top of it. Task 3 implements the smaller, equally-correct fix.
+**Architecture simplification found while planning:** the spec described Part A's Add Card fix as routing to "a dedicated Add-Card UI," which reads as needing new UI. Reading the actual code showed that UI already renders unconditionally the only real bug is `openPlansDialog` being forced open on top of it. Task 3 implements the smaller, equally-correct fix.

@@ -38,12 +38,18 @@ class SessionControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean private SessionService sessionService;
-    @MockBean private UserRepository userRepository;
-    @MockBean private JwtTokenProvider jwtTokenProvider;
-    @MockBean private JwtAuthenticationFilter jwtAuthenticationFilter;
-    @MockBean private UserDetailsServiceImpl userDetailsService;
-    @MockBean private AuthProfileService authProfileService;
+    @MockBean
+    private SessionService sessionService;
+    @MockBean
+    private UserRepository userRepository;
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+    @MockBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockBean
+    private UserDetailsServiceImpl userDetailsService;
+    @MockBean
+    private AuthProfileService authProfileService;
 
     private static final String CONTEXT_PATH = "/api/v1";
 
@@ -58,8 +64,10 @@ class SessionControllerTest {
         UUID userId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
 
-        // currentSessionId comes from a request attribute the real JwtAuthenticationFilter sets
-        // on every request — this slice test has no filter chain, so it's always null here.
+        // currentSessionId comes from a request attribute the real
+        // JwtAuthenticationFilter sets
+        // on every request this slice test has no filter chain, so it's always null
+        // here.
         doNothing().when(sessionService).selfRevokeSession(eq(userId), eq(sessionId), isNull());
 
         SecurityContextHolder.getContext().setAuthentication(
@@ -67,7 +75,7 @@ class SessionControllerTest {
                         new User(userId.toString(), "n/a", List.of()), null, List.of()));
 
         mockMvc.perform(post(CONTEXT_PATH + "/auth/sessions/" + sessionId + "/revoke")
-                        .contextPath(CONTEXT_PATH))
+                .contextPath(CONTEXT_PATH))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Device signed out"));
 
@@ -88,7 +96,7 @@ class SessionControllerTest {
                         new User(userId.toString(), "n/a", List.of()), null, List.of()));
 
         mockMvc.perform(post(CONTEXT_PATH + "/auth/sessions/" + secondSessionId + "/revoke")
-                        .contextPath(CONTEXT_PATH))
+                .contextPath(CONTEXT_PATH))
                 .andExpect(status().isOk());
 
         verify(sessionService).selfRevokeSession(userId, secondSessionId, null);

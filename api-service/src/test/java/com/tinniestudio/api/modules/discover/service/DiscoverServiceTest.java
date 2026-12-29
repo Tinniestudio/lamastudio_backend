@@ -33,11 +33,15 @@ import static org.mockito.Mockito.when;
 @DisplayName("DiscoverService")
 class DiscoverServiceTest {
 
-    @Mock private ContentRepository contentRepository;
-    @Mock private HomepageSectionRepository sectionRepository;
-    @Mock private WatchProgressRepository watchProgressRepository;
+    @Mock
+    private ContentRepository contentRepository;
+    @Mock
+    private HomepageSectionRepository sectionRepository;
+    @Mock
+    private WatchProgressRepository watchProgressRepository;
 
-    @InjectMocks private DiscoverService discoverService;
+    @InjectMocks
+    private DiscoverService discoverService;
 
     private Content publishedContent() {
         Content c = new Content();
@@ -67,7 +71,7 @@ class DiscoverServiceTest {
         @DisplayName("returns published content sorted by view_count DESC")
         void returnsTrending() {
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(publishedContent())));
+                    .thenReturn(new PageImpl<>(List.of(publishedContent())));
 
             List<ContentSummaryResponse> result = discoverService.trending(20);
 
@@ -84,7 +88,7 @@ class DiscoverServiceTest {
         @DisplayName("returns featured published content")
         void returnsFeatured() {
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(publishedContent())));
+                    .thenReturn(new PageImpl<>(List.of(publishedContent())));
 
             List<ContentSummaryResponse> result = discoverService.featured(10);
 
@@ -103,7 +107,7 @@ class DiscoverServiceTest {
             Content cs = publishedContent();
             cs.setComingSoon(true);
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(cs)));
+                    .thenReturn(new PageImpl<>(List.of(cs)));
 
             List<ContentSummaryResponse> result = discoverService.comingSoon(20);
 
@@ -120,7 +124,7 @@ class DiscoverServiceTest {
         @DisplayName("returns published non-coming-soon content")
         void returnsNewReleases() {
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(publishedContent())));
+                    .thenReturn(new PageImpl<>(List.of(publishedContent())));
 
             List<ContentSummaryResponse> result = discoverService.newReleases(20);
 
@@ -137,7 +141,7 @@ class DiscoverServiceTest {
         @DisplayName("returns published content for given category slug")
         void returnsByCategory() {
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(publishedContent())));
+                    .thenReturn(new PageImpl<>(List.of(publishedContent())));
 
             List<ContentSummaryResponse> result = discoverService.byCategory("action", 20);
 
@@ -161,9 +165,9 @@ class DiscoverServiceTest {
             section.setDisplayOrder(1);
 
             when(sectionRepository.findByIsActiveTrueOrderByDisplayOrderAsc())
-                .thenReturn(List.of(section));
+                    .thenReturn(List.of(section));
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(publishedContent())));
+                    .thenReturn(new PageImpl<>(List.of(publishedContent())));
 
             List<HomeSectionDto> home = discoverService.home();
 
@@ -184,7 +188,7 @@ class DiscoverServiceTest {
             section.setDisplayOrder(1);
 
             when(sectionRepository.findByIsActiveTrueOrderByDisplayOrderAsc())
-                .thenReturn(List.of(section));
+                    .thenReturn(List.of(section));
 
             List<HomeSectionDto> home = discoverService.home();
 
@@ -203,10 +207,10 @@ class DiscoverServiceTest {
             UUID userId = UUID.randomUUID();
 
             when(watchProgressRepository.findRecentlyWatchedContentIds(eq(userId), any(Pageable.class)))
-                .thenReturn(List.of());
+                    .thenReturn(List.of());
 
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(publishedContent())));
+                    .thenReturn(new PageImpl<>(List.of(publishedContent())));
 
             List<ContentSummaryResponse> result = discoverService.recommended(userId);
 
@@ -232,11 +236,11 @@ class DiscoverServiceTest {
             Content recommendation = publishedContent();
 
             when(watchProgressRepository.findRecentlyWatchedContentIds(eq(userId), any(Pageable.class)))
-                .thenReturn(List.of(watchedId));
+                    .thenReturn(List.of(watchedId));
             when(contentRepository.findAllById(List.of(watchedId)))
-                .thenReturn(List.of(watched));
+                    .thenReturn(List.of(watched));
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(recommendation)));
+                    .thenReturn(new PageImpl<>(List.of(recommendation)));
 
             List<ContentSummaryResponse> result = discoverService.recommended(userId);
 
@@ -249,19 +253,19 @@ class DiscoverServiceTest {
             UUID userId = UUID.randomUUID();
 
             when(watchProgressRepository.findRecentlyWatchedContentIds(eq(userId), any(Pageable.class)))
-                .thenReturn(List.of());
+                    .thenReturn(List.of());
 
-            // Return 25 items from trending — result should be capped at 20
+            // Return 25 items from trending result should be capped at 20
             var manyItems = java.util.stream.IntStream.range(0, 25)
-                .mapToObj(i -> {
-                    Content c = publishedContent();
-                    org.springframework.test.util.ReflectionTestUtils.setField(c, "id", UUID.randomUUID());
-                    return c;
-                })
-                .toList();
+                    .mapToObj(i -> {
+                        Content c = publishedContent();
+                        org.springframework.test.util.ReflectionTestUtils.setField(c, "id", UUID.randomUUID());
+                        return c;
+                    })
+                    .toList();
 
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(manyItems));
+                    .thenReturn(new PageImpl<>(manyItems));
 
             List<ContentSummaryResponse> result = discoverService.recommended(userId);
 

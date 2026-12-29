@@ -46,25 +46,38 @@ public class RedisConfig {
     private static final long DEFAULT_CACHE_TTL_MINUTES = 30;
 
     /**
-     * GenericJackson2JsonRedisSerializer's default ObjectMapper embeds polymorphic type info
-     * PROPERTY-style ({@code "@class": "..."} on each JSON object). That works for a single
-     * object but cannot represent a top-level JSON array's type (there's no property slot on an
-     * array token) — so serializing a bare List writes it with no outer type wrapper, and the
-     * very next read of that same value fails ("expected VALUE_STRING ... got START_OBJECT")
-     * because the reader expects type info it never got. Any @Cacheable method returning a List
-     * (categories, discover, recommendations) hit this on every cache read following a cache
+     * GenericJackson2JsonRedisSerializer's default ObjectMapper embeds polymorphic
+     * type info
+     * PROPERTY-style ({@code "@class": "..."} on each JSON object). That works for
+     * a single
+     * object but cannot represent a top-level JSON array's type (there's no
+     * property slot on an
+     * array token) so serializing a bare List writes it with no outer type wrapper,
+     * and the
+     * very next read of that same value fails ("expected VALUE_STRING ... got
+     * START_OBJECT")
+     * because the reader expects type info it never got. Any @Cacheable method
+     * returning a List
+     * (categories, discover, recommendations) hit this on every cache read
+     * following a cache
      * write, deterministically. WRAPPER_ARRAY style wraps collections as
      * {@code ["java.util.ArrayList", [...]]}, which round-trips correctly.
      */
     static ObjectMapper cacheObjectMapper() {
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
-        // allowIfSubType(Object.class) would accept every class in existence — equivalent to no
-        // validation at all, and a polymorphic-deserialization gadget risk if Redis is ever
-        // compromised or an attacker-influenced value ends up cached. Scope to our own DTOs plus
-        // the JDK types DefaultTyping.EVERYTHING actually wraps: collections/maps, java.time
-        // values, UUID, and the boxed scalar types (EVERYTHING — unlike NON_FINAL — wraps these
-        // too, since they're technically final-but-still-typed under this policy). Nothing else
+        // allowIfSubType(Object.class) would accept every class in existence equivalent
+        // to no
+        // validation at all, and a polymorphic-deserialization gadget risk if Redis is
+        // ever
+        // compromised or an attacker-influenced value ends up cached. Scope to our own
+        // DTOs plus
+        // the JDK types DefaultTyping.EVERYTHING actually wraps: collections/maps,
+        // java.time
+        // values, UUID, and the boxed scalar types (EVERYTHING unlike NON_FINAL wraps
+        // these
+        // too, since they're technically final-but-still-typed under this policy).
+        // Nothing else
         // is ever legitimately cached here.
         BasicPolymorphicTypeValidator validator = BasicPolymorphicTypeValidator.builder()
                 .allowIfSubType("com.tinniestudio.")
@@ -127,13 +140,13 @@ public class RedisConfig {
                                 new GenericJackson2JsonRedisSerializer(cacheObjectMapper())));
 
         Map<String, RedisCacheConfiguration> cacheConfigs = new HashMap<>();
-        cacheConfigs.put("categories",        config.entryTtl(Duration.ofMinutes(10)));
-        cacheConfigs.put("content-types",     config.entryTtl(Duration.ofMinutes(10)));
+        cacheConfigs.put("categories", config.entryTtl(Duration.ofMinutes(10)));
+        cacheConfigs.put("content-types", config.entryTtl(Duration.ofMinutes(10)));
         cacheConfigs.put("homepage-sections", config.entryTtl(Duration.ofMinutes(5)));
-        cacheConfigs.put("content-list",      config.entryTtl(Duration.ofMinutes(2)));
-        cacheConfigs.put("content-detail",    config.entryTtl(Duration.ofMinutes(5)));
-        cacheConfigs.put("discover",          config.entryTtl(Duration.ofMinutes(2)));
-        cacheConfigs.put("recommendations",   config.entryTtl(Duration.ofMinutes(10)));
+        cacheConfigs.put("content-list", config.entryTtl(Duration.ofMinutes(2)));
+        cacheConfigs.put("content-detail", config.entryTtl(Duration.ofMinutes(5)));
+        cacheConfigs.put("discover", config.entryTtl(Duration.ofMinutes(2)));
+        cacheConfigs.put("recommendations", config.entryTtl(Duration.ofMinutes(10)));
 
         log.info("CacheManager configured with default TTL: {} minutes + per-cache overrides",
                 DEFAULT_CACHE_TTL_MINUTES);

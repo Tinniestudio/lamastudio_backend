@@ -75,7 +75,7 @@ CREATE INDEX IF NOT EXISTS idx_user_subscriptions_status  ON user_subscriptions(
 
 -- Seed default subscription plans.
 -- All NOT NULL columns are provided explicitly because the pre-existing Hibernate-managed table
--- has no DB-side DEFAULTs on id, created_at, or updated_at — Hibernate sets these in Java via
+-- has no DB-side DEFAULTs on id, created_at, or updated_at  Hibernate sets these in Java via
 -- @GeneratedValue, @CreationTimestamp, and @UpdateTimestamp respectively.
 INSERT INTO subscription_plans (id, name, description, price, currency, billing_cycle, max_devices, video_quality, content_limit, is_active, created_at, updated_at)
 SELECT gen_random_uuid(), 'FREE',   'Free tier with limited access', 0.00, 'USD', 'MONTHLY', 1, 'SD',      2,    true, NOW(), NOW()

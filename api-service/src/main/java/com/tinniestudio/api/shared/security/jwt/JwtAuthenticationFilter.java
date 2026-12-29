@@ -39,23 +39,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final AdminUserDetailsServiceImpl adminUserDetailsService;
     private final SessionService sessionService;
 
-    // @Lazy on UserDetailsServiceImpl/AdminUserDetailsServiceImpl breaks the circular startup
-    // dependency: SecurityConfig → JwtAuthenticationFilter → *DetailsServiceImpl → *Repository.
-    // The proxy is injected immediately; the real bean is created on first HTTP request.
+    // @Lazy on UserDetailsServiceImpl/AdminUserDetailsServiceImpl breaks the
+    // circular startup
+    // dependency: SecurityConfig → JwtAuthenticationFilter → *DetailsServiceImpl →
+    // *Repository.
+    // The proxy is injected immediately; the real bean is created on first HTTP
+    // request.
     //
-    // This filter recognizes BOTH the user (access_token) and admin (admin_access_token)
-    // cookies/claims — several /admin/** business endpoints (partner applications, users,
-    // audit log, content moderation) are ADMIN-only or ADMIN-or-PARTNER, and all of them sit
-    // behind this chain (chain @Order(1) covers only /auth/admin/** login/refresh/etc, not
-    // these business paths). Without this, a real admin login (which sets admin_access_token,
-    // signed with a different secret than the user token) could never authenticate against any
-    // /admin/** business endpoint — invisible to tests that bypass real JWT resolution via
+    // This filter recognizes BOTH the user (access_token) and admin
+    // (admin_access_token)
+    // cookies/claims several /admin/** business endpoints (partner applications,
+    // users,
+    // audit log, content moderation) are ADMIN-only or ADMIN-or-PARTNER, and all of
+    // them sit
+    // behind this chain (chain @Order(1) covers only /auth/admin/**
+    // login/refresh/etc, not
+    // these business paths). Without this, a real admin login (which sets
+    // admin_access_token,
+    // signed with a different secret than the user token) could never authenticate
+    // against any
+    // /admin/** business endpoint invisible to tests that bypass real JWT
+    // resolution via
     // @WithMockUser.
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider,
-                                    @Lazy UserDetailsServiceImpl userDetailsService,
-                                    AdminJwtTokenProvider adminJwtTokenProvider,
-                                    @Lazy AdminUserDetailsServiceImpl adminUserDetailsService,
-                                    @Lazy SessionService sessionService) {
+            @Lazy UserDetailsServiceImpl userDetailsService,
+            AdminJwtTokenProvider adminJwtTokenProvider,
+            @Lazy AdminUserDetailsServiceImpl adminUserDetailsService,
+            @Lazy SessionService sessionService) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.userDetailsService = userDetailsService;
         this.adminJwtTokenProvider = adminJwtTokenProvider;
@@ -67,8 +77,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
             @NonNull HttpServletResponse response,
-            @NonNull FilterChain filterChain
-    ) throws ServletException, IOException {
+            @NonNull FilterChain filterChain) throws ServletException, IOException {
 
         try {
             String userToken = resolveCookie(request, ACCESS_TOKEN_COOKIE);
@@ -96,11 +105,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String userId = claims.getSubject();
         String sessionId = claims.get(JwtTokenProvider.CLAIM_SESSION_ID, String.class);
 
-        // BUG FIX: the JWT signature being valid only proves the token was issued by us — it
-        // says nothing about whether the session it was minted for has since been revoked
-        // (logout on another device, password change, admin force-logout/suspend/ban). Without
-        // this check a stolen or "logged out" access token stays usable for its full remaining
-        // lifetime. Reject (fall through unauthenticated) rather than throw, consistent with the
+        // BUG FIX: the JWT signature being valid only proves the token was issued by us
+        // it
+        // says nothing about whether the session it was minted for has since been
+        // revoked
+        // (logout on another device, password change, admin force-logout/suspend/ban).
+        // Without
+        // this check a stolen or "logged out" access token stays usable for its full
+        // remaining
+        // lifetime. Reject (fall through unauthenticated) rather than throw, consistent
+        // with the
         // rest of this filter's fail-closed-but-quiet posture.
         if (sessionId != null && !sessionService.isSessionActive(UUID.fromString(userId), UUID.fromString(sessionId))) {
             log.debug("Rejecting access token for user {}: session {} is revoked or not found", userId, sessionId);
@@ -112,9 +126,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             userDetails = userDetailsService.loadUserById(userId);
         } catch (AccountNotActiveException ex) {
             // A SUSPENDED account otherwise fails to authenticate against ANY endpoint (see
-            // UserDetailsServiceImpl.validateAccountActive) — except this one path, which exists
-            // specifically so a suspended user can submit an appeal. loadSuspendedUserById()
-            // still rejects BAN/DELETED, so this narrows the relaxation to SUSPENDED only, and
+            // UserDetailsServiceImpl.validateAccountActive) except this one path, which
+            // exists
+            // specifically so a suspended user can submit an appeal.
+            // loadSuspendedUserById()
+            // still rejects BAN/DELETED, so this narrows the relaxation to SUSPENDED only,
+            // and
             // isAppealSubmissionPath() narrows it to this one endpoint only.
             if (!isAppealSubmissionPath(request)) {
                 throw ex;
@@ -147,16 +164,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void setAuthentication(HttpServletRequest request, UserDetails userDetails) {
-        UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(
-                        userDetails, null, userDetails.getAuthorities()
-                );
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                userDetails, null, userDetails.getAuthorities());
         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 
     private String resolveCookie(HttpServletRequest request, String cookieName) {
-        if (request.getCookies() == null) return null;
+        if (request.getCookies() == null)
+            return null;
         return Arrays.stream(request.getCookies())
                 .filter(c -> cookieName.equals(c.getName()))
                 .map(Cookie::getValue)
@@ -176,14 +192,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
         return path.startsWith("/auth/register")
-            || path.startsWith("/auth/login")
-            || path.startsWith("/auth/refresh")
-            || path.startsWith("/auth/oauth2")
-            || path.startsWith("/login/oauth2")
-            || path.startsWith("/api/v1/auth/register")
-            || path.startsWith("/api/v1/auth/login")
-            || path.startsWith("/api/v1/auth/refresh")
-            || path.startsWith("/api/v1/auth/oauth2")
-            || path.startsWith("/api/v1/login/oauth2");
+                || path.startsWith("/auth/login")
+                || path.startsWith("/auth/refresh")
+                || path.startsWith("/auth/oauth2")
+                || path.startsWith("/login/oauth2")
+                || path.startsWith("/api/v1/auth/register")
+                || path.startsWith("/api/v1/auth/login")
+                || path.startsWith("/api/v1/auth/refresh")
+                || path.startsWith("/api/v1/auth/oauth2")
+                || path.startsWith("/api/v1/login/oauth2");
     }
 }

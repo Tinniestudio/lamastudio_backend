@@ -26,11 +26,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
- * Regression test: ContentRepository.searchBy{Relevance,Latest,Popular} are native queries that
- * explicitly enumerate Content's mapped columns. V34 added average_rating/review_count to the
- * Content entity but these three queries were never updated — every real search request threw
- * "Unable to find column position by name: average_rating" (Hibernate can't hydrate an entity
- * missing a mapped column from a native-query result set). SearchServiceTest mocks
+ * Regression test: ContentRepository.searchBy{Relevance,Latest,Popular} are
+ * native queries that
+ * explicitly enumerate Content's mapped columns. V34 added
+ * average_rating/review_count to the
+ * Content entity but these three queries were never updated every real search
+ * request threw
+ * "Unable to find column position by name: average_rating" (Hibernate can't
+ * hydrate an entity
+ * missing a mapped column from a native-query result set). SearchServiceTest
+ * mocks
  * ContentRepository, so it never caught this; only a real DB round-trip does.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -54,12 +59,14 @@ class ContentSearchRepositoryTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private ContentRepository contentRepository;
-    @Autowired private ContentTypeRepository contentTypeRepository;
+    @Autowired
+    private ContentRepository contentRepository;
+    @Autowired
+    private ContentTypeRepository contentTypeRepository;
 
     private Content seedPublishedContent(String title) {
         ContentType movieType = contentTypeRepository.findBySlug("movie")
-            .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
+                .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
         Content content = new Content();
         content.setTitle(title);
         content.setSlug(title.toLowerCase().replace(" ", "-") + "-" + System.nanoTime());

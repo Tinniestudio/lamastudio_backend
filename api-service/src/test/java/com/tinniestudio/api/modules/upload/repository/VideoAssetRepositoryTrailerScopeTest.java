@@ -34,11 +34,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Real-DB regression test for the trailer-manifest 500: a content-level trailer and a
- * season-level trailer can both be isActive=true while sharing the same content_id (content is
- * denormalized onto every asset — see VideoActivationService javadoc). The original
+ * Real-DB regression test for the trailer-manifest 500: a content-level trailer
+ * and a
+ * season-level trailer can both be isActive=true while sharing the same
+ * content_id (content is
+ * denormalized onto every asset see VideoActivationService javadoc). The
+ * original
  * findByContent_IdAndAssetTypeAndIsActiveTrue query matched both rows and threw
- * IncorrectResultSizeDataAccessException. This proves the new scoped queries don't.
+ * IncorrectResultSizeDataAccessException. This proves the new scoped queries
+ * don't.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -62,16 +66,23 @@ class VideoAssetRepositoryTrailerScopeTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private VideoAssetRepository videoAssetRepo;
-    @Autowired private SeasonRepository seasonRepo;
-    @Autowired private ContentRepository contentRepo;
-    @Autowired private ContentTypeRepository contentTypeRepo;
-    @Autowired private UserRepository userRepo;
+    @Autowired
+    private VideoAssetRepository videoAssetRepo;
+    @Autowired
+    private SeasonRepository seasonRepo;
+    @Autowired
+    private ContentRepository contentRepo;
+    @Autowired
+    private ContentTypeRepository contentTypeRepo;
+    @Autowired
+    private UserRepository userRepo;
 
     private UUID uploaderId;
 
-    // video_assets.uploaded_by is NOT NULL and has an FK to users(id) (V27) — a random UUID
-    // violates that FK, so every asset in this test is attributed to one real seeded uploader.
+    // video_assets.uploaded_by is NOT NULL and has an FK to users(id) (V27) a
+    // random UUID
+    // violates that FK, so every asset in this test is attributed to one real
+    // seeded uploader.
     @BeforeEach
     void seedUploader() {
         User user = new User();
@@ -82,8 +93,8 @@ class VideoAssetRepositoryTrailerScopeTest {
 
     private Content newContent() {
         ContentType showType = contentTypeRepo.findBySlug("tv-show")
-            .orElseGet(() -> contentTypeRepo.findBySlug("movie")
-                .orElseThrow(() -> new IllegalStateException("No seeded ContentType found")));
+                .orElseGet(() -> contentTypeRepo.findBySlug("movie")
+                        .orElseThrow(() -> new IllegalStateException("No seeded ContentType found")));
         Content content = new Content();
         content.setTitle("Trailer Scope Test Show " + System.nanoTime());
         content.setContentType(showType);
@@ -102,8 +113,10 @@ class VideoAssetRepositoryTrailerScopeTest {
         asset.setStorageKey("raw/" + UUID.randomUUID() + "/trailer.mp4");
         asset.setUploadedBy(uploaderId);
         asset.setActive(active);
-        // processingStatus is NOT NULL at the DB level (V27) and has no Java-side default on the
-        // entity (see VideoAsset.java) — every other direct `new VideoAsset()` test in this repo
+        // processingStatus is NOT NULL at the DB level (V27) and has no Java-side
+        // default on the
+        // entity (see VideoAsset.java) every other direct `new VideoAsset()` test in
+        // this repo
         // (e.g. VideoAssetRepositoryTest) sets it explicitly for the same reason.
         asset.setProcessingStatus(ProcessingStatus.READY);
         return videoAssetRepo.saveAndFlush(asset);
@@ -117,15 +130,16 @@ class VideoAssetRepositoryTrailerScopeTest {
         season.setSeasonNumber(1);
         Season savedSeason = seasonRepo.saveAndFlush(season);
 
-        // Content-level trailer (season = null) and a season-level trailer, both active, both
-        // sharing content.getId() — this is exactly the state that caused the 500.
+        // Content-level trailer (season = null) and a season-level trailer, both
+        // active, both
+        // sharing content.getId() this is exactly the state that caused the 500.
         VideoAsset contentTrailer = newTrailerAsset(content, null, true);
         newTrailerAsset(content, savedSeason, true);
 
         VideoAsset found = videoAssetRepo
-            .findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue(
-                content.getId(), VideoAssetType.TRAILER)
-            .orElseThrow();
+                .findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue(
+                        content.getId(), VideoAssetType.TRAILER)
+                .orElseThrow();
 
         assertThat(found.getId()).isEqualTo(contentTrailer.getId());
     }
@@ -142,8 +156,8 @@ class VideoAssetRepositoryTrailerScopeTest {
         VideoAsset seasonTrailer = newTrailerAsset(content, savedSeason, true);
 
         VideoAsset found = videoAssetRepo
-            .findBySeason_IdAndAssetTypeAndIsActiveTrue(savedSeason.getId(), VideoAssetType.TRAILER)
-            .orElseThrow();
+                .findBySeason_IdAndAssetTypeAndIsActiveTrue(savedSeason.getId(), VideoAssetType.TRAILER)
+                .orElseThrow();
 
         assertThat(found.getId()).isEqualTo(seasonTrailer.getId());
     }
@@ -159,8 +173,8 @@ class VideoAssetRepositoryTrailerScopeTest {
         newTrailerAsset(content, null, true);
         newTrailerAsset(content, savedSeason, true);
 
-        assertThatThrownBy(() ->
-            videoAssetRepo.findByContent_IdAndAssetTypeAndIsActiveTrue(content.getId(), VideoAssetType.TRAILER))
-            .isInstanceOf(IncorrectResultSizeDataAccessException.class);
+        assertThatThrownBy(() -> videoAssetRepo.findByContent_IdAndAssetTypeAndIsActiveTrue(content.getId(),
+                VideoAssetType.TRAILER))
+                .isInstanceOf(IncorrectResultSizeDataAccessException.class);
     }
 }

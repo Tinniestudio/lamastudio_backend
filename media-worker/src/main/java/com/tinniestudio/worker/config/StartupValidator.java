@@ -32,7 +32,7 @@ public class StartupValidator {
             processRunner.run(cmd, workerProperties.getFfmpeg().getTimeoutSeconds());
         } catch (Exception e) {
             throw new IllegalStateException(
-                "Required tool not found: " + binaryPath + " — " + e.getMessage(), e);
+                    "Required tool not found: " + binaryPath + "  " + e.getMessage(), e);
         }
     }
 }

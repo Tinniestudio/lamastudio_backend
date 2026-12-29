@@ -35,19 +35,25 @@ class AdminPartnerApplicationControllerTest {
 
     static final String ADMIN_ID = "00000000-0000-0000-0000-000000000001";
 
-    @Autowired MockMvc mockMvc;
-    @Autowired ObjectMapper objectMapper;
-    @MockBean PartnerApplicationService applicationService;
-    @MockBean JwtTokenProvider jwtTokenProvider;
-    @MockBean JwtAuthenticationFilter jwtAuthenticationFilter;
-    @MockBean UserDetailsServiceImpl userDetailsService;
+    @Autowired
+    MockMvc mockMvc;
+    @Autowired
+    ObjectMapper objectMapper;
+    @MockBean
+    PartnerApplicationService applicationService;
+    @MockBean
+    JwtTokenProvider jwtTokenProvider;
+    @MockBean
+    JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockBean
+    UserDetailsServiceImpl userDetailsService;
 
-    // PartnerApplicationResponse.status is String, not PartnerApplicationStatus enum
+    // PartnerApplicationResponse.status is String, not PartnerApplicationStatus
+    // enum
     PartnerApplicationResponse sampleResponse() {
         return new PartnerApplicationResponse(
-            UUID.randomUUID(), UUID.randomUUID(), "Acme Corp", "We make videos",
-            "https://acme.com", "PENDING", null, null, null, Instant.now()
-        );
+                UUID.randomUUID(), UUID.randomUUID(), "Acme Corp", "We make videos",
+                "https://acme.com", "PENDING", null, null, null, Instant.now());
     }
 
     @Test
@@ -56,18 +62,18 @@ class AdminPartnerApplicationControllerTest {
         when(applicationService.list(isNull(), any())).thenReturn(new PageImpl<>(List.of(sampleResponse())));
 
         mockMvc.perform(get("/admin/partner-applications"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data").isArray());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
     }
 
     @Test
     @WithMockUser(username = ADMIN_ID, roles = "ADMIN")
     void list_withStatusFilter_returns200() throws Exception {
         when(applicationService.list(eq(PartnerApplicationStatus.PENDING), any()))
-            .thenReturn(new PageImpl<>(List.of(sampleResponse())));
+                .thenReturn(new PageImpl<>(List.of(sampleResponse())));
 
         mockMvc.perform(get("/admin/partner-applications").param("status", "PENDING"))
-            .andExpect(status().isOk());
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -77,14 +83,14 @@ class AdminPartnerApplicationControllerTest {
         when(applicationService.approve(eq(appId), any())).thenReturn(sampleResponse());
 
         mockMvc.perform(post("/admin/partner-applications/{id}/approve", appId))
-            .andExpect(status().isOk());
+                .andExpect(status().isOk());
     }
 
     @Test
     @WithMockUser(username = ADMIN_ID, roles = "ADMIN")
     void reject_returns200() throws Exception {
         UUID appId = UUID.randomUUID();
-        // RejectApplicationRequest only has @NoArgsConstructor — use setter
+        // RejectApplicationRequest only has @NoArgsConstructor use setter
         RejectApplicationRequest req = new RejectApplicationRequest();
         req.setReason("Violated TOS");
         when(applicationService.reject(eq(appId), any(), any())).thenReturn(sampleResponse());
@@ -92,6 +98,6 @@ class AdminPartnerApplicationControllerTest {
         mockMvc.perform(post("/admin/partner-applications/{id}/reject", appId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))
-            .andExpect(status().isOk());
+                .andExpect(status().isOk());
     }
 }

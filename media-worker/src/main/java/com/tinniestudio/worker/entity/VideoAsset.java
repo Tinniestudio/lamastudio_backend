@@ -11,7 +11,9 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "video_assets")
-@Getter @Setter @NoArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
 public class VideoAsset {
 
     @Id
@@ -35,9 +37,12 @@ public class VideoAsset {
     private String codec;
     private Long fileSizeBytes;
 
-    // "MAIN_VIDEO" or "TRAILER" (api-service's VideoAssetType, stored as a plain string here
-    // like processingStatus below) — read by VideoProcessingService to segregate processed
-    // output under processed/main/ vs processed/trailers/, so CloudFront can restrict viewer
+    // "MAIN_VIDEO" or "TRAILER" (api-service's VideoAssetType, stored as a plain
+    // string here
+    // like processingStatus below) read by VideoProcessingService to segregate
+    // processed
+    // output under processed/main/ vs processed/trailers/, so CloudFront can
+    // restrict viewer
     // access to main-video output only while trailers stay publicly reachable.
     private String assetType;
 

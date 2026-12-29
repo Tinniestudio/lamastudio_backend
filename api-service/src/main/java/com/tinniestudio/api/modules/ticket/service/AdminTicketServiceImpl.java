@@ -49,10 +49,14 @@ public class AdminTicketServiceImpl implements AdminTicketService {
         Page<SupportTicket> tickets = status != null
                 ? ticketRepository.findByStatusOrderByCreatedAtDesc(status, pageable)
                 : ticketRepository.findAllByOrderByCreatedAtDesc(pageable);
-        // Batched into one query instead of submitterEmail()'s per-row findById — this path
-        // renders a whole page of tickets at once, so a per-row lookup would mean N extra
-        // queries per page load; the single-ticket paths below (getTicket/replyToTicket/
-        // updateStatus) don't have that fan-out, so they keep using submitterEmail(UUID).
+        // Batched into one query instead of submitterEmail()'s per-row findById this
+        // path
+        // renders a whole page of tickets at once, so a per-row lookup would mean N
+        // extra
+        // queries per page load; the single-ticket paths below
+        // (getTicket/replyToTicket/
+        // updateStatus) don't have that fan-out, so they keep using
+        // submitterEmail(UUID).
         Map<UUID, String> emailsByUserId = submitterEmails(tickets.getContent());
         return tickets.map(t -> TicketResponse.from(t, emailsByUserId.get(t.getUserId())));
     }
@@ -70,10 +74,14 @@ public class AdminTicketServiceImpl implements AdminTicketService {
     public TicketDetailResponse replyToTicket(UUID adminId, UUID ticketId, ReplyTicketRequest request) {
         SupportTicket ticket = findTicket(ticketId);
 
-        // Closed tickets reject new replies from either side — admins re-open explicitly via
-        // updateStatus() before continuing a conversation, same rule as the user-facing endpoint
-        // for consistency (the spec only specifies this for user replies, but there's no
-        // "half-closed" state — a closed ticket should behave uniformly for both senders).
+        // Closed tickets reject new replies from either side admins re-open explicitly
+        // via
+        // updateStatus() before continuing a conversation, same rule as the user-facing
+        // endpoint
+        // for consistency (the spec only specifies this for user replies, but there's
+        // no
+        // "half-closed" state a closed ticket should behave uniformly for both
+        // senders).
         if (ticket.getStatus() == TicketStatus.CLOSED) {
             throw new BadRequestException("This ticket is closed.");
         }
@@ -87,7 +95,8 @@ public class AdminTicketServiceImpl implements AdminTicketService {
         message.setSenderType(TicketSenderType.ADMIN);
         message.setSenderId(adminId);
         message.setBody(request.getBody());
-        message.setAttachmentUrl(attachmentResolver.resolveAttachmentUrl(ticket.getUserId(), request.getAttachmentStorageKey()));
+        message.setAttachmentUrl(
+                attachmentResolver.resolveAttachmentUrl(ticket.getUserId(), request.getAttachmentStorageKey()));
         messageRepository.save(message);
 
         publishTicketRepliedNotification(ticket);
@@ -103,7 +112,7 @@ public class AdminTicketServiceImpl implements AdminTicketService {
 
         if (!MANUAL_STATUS_TARGETS.contains(request.getStatus())) {
             throw new BadRequestException(
-                    "Status can only be manually set to RESOLVED or CLOSED — OPEN/IN_PROGRESS are system-managed.");
+                    "Status can only be manually set to RESOLVED or CLOSED  OPEN/IN_PROGRESS are system-managed.");
         }
 
         ticket.setStatus(request.getStatus());
@@ -128,16 +137,17 @@ public class AdminTicketServiceImpl implements AdminTicketService {
                 .collect(Collectors.toMap(User::getId, User::getEmail));
     }
 
-    // Best-effort, same non-critical-failure handling as every other broadcast/publish helper in
-    // this codebase — a failed notification publish must never block the admin's reply itself.
+    // Best-effort, same non-critical-failure handling as every other
+    // broadcast/publish helper in
+    // this codebase a failed notification publish must never block the admin's
+    // reply itself.
     private void publishTicketRepliedNotification(SupportTicket ticket) {
         try {
             rabbitTemplate.convertAndSend(RabbitConfig.QUEUE_NOTIFICATIONS, Map.of(
                     "type", "TICKET_REPLIED",
                     "userId", ticket.getUserId().toString(),
                     "ticketId", ticket.getId().toString(),
-                    "subject", ticket.getSubject()
-            ));
+                    "subject", ticket.getSubject()));
         } catch (Exception e) {
             log.warn("TICKET_REPLIED notification publish failed (non-critical): {}", e.getMessage());
         }

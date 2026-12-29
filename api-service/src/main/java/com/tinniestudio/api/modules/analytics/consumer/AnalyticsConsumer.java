@@ -20,7 +20,7 @@ public class AnalyticsConsumer {
     // Spring
     // bean. Calling out to it (rather than to @Transactional methods on `this`)
     // ensures the
-    // call goes through a real Spring-managed transactional proxy — see the Javadoc
+    // call goes through a real Spring-managed transactional proxy see the Javadoc
     // on
     // AnalyticsEventProcessor for why plain self-invocation would silently defeat
     // @Transactional.
@@ -48,7 +48,7 @@ public class AnalyticsConsumer {
     private void handleViewEvent(Map<String, Object> message) {
         String contentIdStr = (String) message.get("contentId");
         if (contentIdStr == null || contentIdStr.isBlank()) {
-            log.warn("VIEW_EVENT missing contentId — skipping");
+            log.warn("VIEW_EVENT missing contentId  skipping");
             return;
         }
         UUID contentId = UUID.fromString(contentIdStr);
@@ -62,14 +62,14 @@ public class AnalyticsConsumer {
     private void handleProgressTracked(Map<String, Object> message) {
         String contentIdStr = (String) message.get("contentId");
         if (contentIdStr == null || contentIdStr.isBlank()) {
-            log.warn("PROGRESS_TRACKED missing contentId — skipping");
+            log.warn("PROGRESS_TRACKED missing contentId  skipping");
             return;
         }
 
         Object progressObj = message.get("progressSeconds");
         Object durationObj = message.get("durationSeconds");
         if (progressObj == null || durationObj == null) {
-            log.warn("PROGRESS_TRACKED missing progress/duration values — skipping");
+            log.warn("PROGRESS_TRACKED missing progress/duration values  skipping");
             return;
         }
 

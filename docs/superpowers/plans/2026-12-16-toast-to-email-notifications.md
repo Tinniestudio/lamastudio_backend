@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace Toastify success-feedback in `tinniestudio-client-web` for the "main" account/security/billing actions with backend-sent emails, and remove every other `toast.success(...)` call with no replacement — while leaving all `toast.error(...)` call sites untouched.
+**Goal:** Replace Toastify success-feedback in `tinniestudio-client-web` for the "main" account/security/billing actions with backend-sent emails, and remove every other `toast.success(...)` call with no replacement while leaving all `toast.error(...)` call sites untouched.
 
-**Architecture:** Nine new plain `@Async` methods on the backend's existing `EmailService` (same style as its current `sendPasswordChangedEmail`/`sendVerificationEmail` methods — hardcoded HTML, called directly from the triggering service, no DB template, no per-user preference). One already-written-but-dead method (`sendSubscriptionActivatedEmail`) gets wired up for the first time. Four backend service classes (`AuthService`, `UserProfileServiceImpl`, `SubscriptionServiceImpl`) call these at the point where the corresponding toast fires today. On the frontend, `toast.success(...)` calls are deleted file by file; `toast.error(...)` and its import are left alone unless a file's *only* remaining `toast` usage was the deleted call, in which case the import goes too.
+**Architecture:** Nine new plain `@Async` methods on the backend's existing `EmailService` (same style as its current `sendPasswordChangedEmail`/`sendVerificationEmail` methods hardcoded HTML, called directly from the triggering service, no DB template, no per-user preference). One already-written-but-dead method (`sendSubscriptionActivatedEmail`) gets wired up for the first time. Four backend service classes (`AuthService`, `UserProfileServiceImpl`, `SubscriptionServiceImpl`) call these at the point where the corresponding toast fires today. On the frontend, `toast.success(...)` calls are deleted file by file; `toast.error(...)` and its import are left alone unless a file's _only_ remaining `toast` usage was the deleted call, in which case the import goes too.
 
 **Tech Stack:** Spring Boot / Java (api-service), JUnit 5 + Mockito + AssertJ (backend tests), Next.js / React / TypeScript (tinniestudio-client-web), no frontend test framework (verify via `tsc --noEmit` + `eslint` + manual).
 
@@ -14,20 +14,21 @@
 
 ## Corrections made while planning (read before starting)
 
-Two corrections to the spec's event table, discovered by reading the real call sites — the plan below already reflects these, but they're easy to reintroduce if you re-derive from the spec summary alone:
+Two corrections to the spec's event table, discovered by reading the real call sites the plan below already reflects these, but they're easy to reintroduce if you re-derive from the spec summary alone:
 
-1. **`LOGIN_SUCCESS` fires from `AuthService.login()` and `AuthService.resolveDeviceLimit()` only** — not from `OAuth2Service`. `LoginClient.tsx:121`'s toast is the device-limit-resolution success path, not a Google OAuth callback; `googleSignIn()` is a full-page redirect with no toast on return, so there's no existing toast there to replace.
-2. **`SubscriptionPlansPanel.tsx:117`'s toast is NOT the same event as the trial-start toast at line 145.** Its real text is `"Plan switch scheduled — takes effect at your next renewal."`, fired from the `switchPlan()` branch (existing subscriber) — not `"Card saved — your 30-day trial has started!"` (new-subscriber branch, line 145). These need two different methods: `sendPlanSwitchScheduledEmail` (new) for `switchPlan()`, and `sendSubscriptionActivatedEmail` (already exists, dead — now wired) for `confirmPaymentSetup()`'s new-subscriber branch. `switchPlan()` only sets `pendingPlanId` — the plan doesn't actually change until the next `processRenewal()` — so the email must say "scheduled," never "activated now."
+1. **`LOGIN_SUCCESS` fires from `AuthService.login()` and `AuthService.resolveDeviceLimit()` only** not from `OAuth2Service`. `LoginClient.tsx:121`'s toast is the device-limit-resolution success path, not a Google OAuth callback; `googleSignIn()` is a full-page redirect with no toast on return, so there's no existing toast there to replace.
+2. **`SubscriptionPlansPanel.tsx:117`'s toast is NOT the same event as the trial-start toast at line 145.** Its real text is `"Plan switch scheduled  takes effect at your next renewal."`, fired from the `switchPlan()` branch (existing subscriber) not `"Card saved  your 30-day trial has started!"` (new-subscriber branch, line 145). These need two different methods: `sendPlanSwitchScheduledEmail` (new) for `switchPlan()`, and `sendSubscriptionActivatedEmail` (already exists, dead now wired) for `confirmPaymentSetup()`'s new-subscriber branch. `switchPlan()` only sets `pendingPlanId` the plan doesn't actually change until the next `processRenewal()` so the email must say "scheduled," never "activated now."
 
 ---
 
 ## Task 1: Add new EmailService methods
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/auth/service/EmailService.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/auth/service/EmailServiceTest.java`
 
-This task only adds the nine new methods and their tests — nothing calls them yet. Each method follows the existing `sendPasswordChangedEmail` pattern exactly: `@Async`, plain inline HTML, `resendEmailService.sendEmail(new EmailRequest(...))`.
+This task only adds the nine new methods and their tests nothing calls them yet. Each method follows the existing `sendPasswordChangedEmail` pattern exactly: `@Async`, plain inline HTML, `resendEmailService.sendEmail(new EmailRequest(...))`.
 
 - [ ] **Step 1: Write failing tests for all nine new methods**
 
@@ -165,7 +166,7 @@ Add to the end of `EmailServiceTest.java`, right before the closing `}` of the c
 - [ ] **Step 2: Run the tests to confirm they fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.auth.service.EmailServiceTest"` (from the `server/` directory)
-Expected: FAIL — compile error, `EmailService` has no method `sendLoginNotificationEmail` (and the other eight).
+Expected: FAIL compile error, `EmailService` has no method `sendLoginNotificationEmail` (and the other eight).
 
 - [ ] **Step 3: Add the nine methods to EmailService.java**
 
@@ -205,7 +206,7 @@ Insert after the existing `sendNewTicketAlert` method (before the `resolveName` 
     public void sendPlanSwitchScheduledEmail(String to, String name, String newPlanName) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
             + "<p>Your plan switch to <strong>" + newPlanName + "</strong> is scheduled and will take effect at your next renewal.</p>";
-        resendEmailService.sendEmail(new EmailRequest(to, "Plan switch scheduled — " + newPlanName, html));
+        resendEmailService.sendEmail(new EmailRequest(to, "Plan switch scheduled  " + newPlanName, html));
     }
 
     @Async
@@ -240,7 +241,7 @@ Insert after the existing `sendNewTicketAlert` method (before the `resolveName` 
 - [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.auth.service.EmailServiceTest"`
-Expected: PASS — all 13 tests (4 existing + 9 new) green.
+Expected: PASS all 13 tests (4 existing + 9 new) green.
 
 - [ ] **Step 5: Commit**
 
@@ -254,10 +255,11 @@ git commit -m "feat: add EmailService methods for login, password-reset, profile
 ## Task 2: Wire AuthService (login, device-limit resolution, password reset)
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/auth/service/AuthService.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/auth/service/AuthServiceTest.java`
 
-`AuthService` already has `EmailService emailService` injected — no constructor change needed.
+`AuthService` already has `EmailService emailService` injected no constructor change needed.
 
 - [ ] **Step 1: Extend `login_success` to assert the new email call, and add it as a new failing assertion**
 
@@ -327,7 +329,7 @@ Add this new test method anywhere among the other `@Test` methods in the file:
 - [ ] **Step 4: Run tests to confirm they fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.auth.service.AuthServiceTest"`
-Expected: FAIL — `login_success` and `resolveDeviceLimit_success_...` fail on the new `verify(emailService)` line (no such interaction yet); the two new `resetPassword_*` tests fail too.
+Expected: FAIL `login_success` and `resolveDeviceLimit_success_...` fail on the new `verify(emailService)` line (no such interaction yet); the two new `resetPassword_*` tests fail too.
 
 - [ ] **Step 5: Wire the calls into AuthService.java**
 
@@ -389,7 +391,7 @@ to:
 - [ ] **Step 6: Run tests to confirm they pass**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.auth.service.AuthServiceTest"`
-Expected: PASS — all tests green, including the new and modified ones.
+Expected: PASS all tests green, including the new and modified ones.
 
 - [ ] **Step 7: Commit**
 
@@ -403,10 +405,11 @@ git commit -m "feat: send login and password-reset-completed emails from AuthSer
 ## Task 3: Wire UserProfileServiceImpl (profile update, avatar update)
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/user/service/UserProfileServiceImpl.java`
 - Test: Create `api-service/src/test/java/com/tinniestudio/api/modules/user/service/UserProfileServiceImplTest.java`
 
-`UserProfileServiceImpl` already has `EmailService emailService` injected — no constructor change needed. No test file exists yet for this class, so this task creates one from scratch, covering only the three methods this task touches (not every existing method — that's pre-existing untested code, out of scope here).
+`UserProfileServiceImpl` already has `EmailService emailService` injected no constructor change needed. No test file exists yet for this class, so this task creates one from scratch, covering only the three methods this task touches (not every existing method that's pre-existing untested code, out of scope here).
 
 - [ ] **Step 1: Write the failing test file**
 
@@ -461,7 +464,7 @@ class UserProfileServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        // Cdn.baseUrl defaults to "http://localhost:3000" via its own field initializer — no
+        // Cdn.baseUrl defaults to "http://localhost:3000" via its own field initializer  no
         // override needed; only confirmAvatarUpload_sendsEmail below depends on it.
         appProperties = new AppProperties();
         service = new UserProfileServiceImpl(
@@ -535,7 +538,7 @@ class UserProfileServiceImplTest {
 
         String cdnUrl = service.confirmAvatarUpload(userId, request);
 
-        // AppProperties.Cdn.baseUrl defaults to "http://localhost:3000" (see AppProperties.java) —
+        // AppProperties.Cdn.baseUrl defaults to "http://localhost:3000" (see AppProperties.java)
         // confirmAvatarUpload reads appProperties.getCdn().getBaseUrl(), not the top-level baseUrl
         // set above, so the expected prefix here is the Cdn default, left unset deliberately.
         assertThat(cdnUrl).isEqualTo("http://localhost:3000/" + request.getStorageKey());
@@ -547,7 +550,7 @@ class UserProfileServiceImplTest {
 - [ ] **Step 2: Run the tests to confirm they fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.user.service.UserProfileServiceImplTest"`
-Expected: FAIL — `Wanted but not invoked` on each `sendXEmail` verify (the calls don't exist in the implementation yet).
+Expected: FAIL `Wanted but not invoked` on each `sendXEmail` verify (the calls don't exist in the implementation yet).
 
 - [ ] **Step 3: Wire the calls into UserProfileServiceImpl.java**
 
@@ -624,12 +627,12 @@ to:
 - [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.user.service.UserProfileServiceImplTest"`
-Expected: PASS — all 3 tests green.
+Expected: PASS all 3 tests green.
 
 - [ ] **Step 5: Run the full UserProfileServiceImpl-adjacent test suite to check for regressions**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.user.*"`
-Expected: PASS — no other test in this package references these three methods in a way this change would break (confirmed: no existing test file covered `UserProfileServiceImpl` before this task).
+Expected: PASS no other test in this package references these three methods in a way this change would break (confirmed: no existing test file covered `UserProfileServiceImpl` before this task).
 
 - [ ] **Step 6: Commit**
 
@@ -643,10 +646,11 @@ git commit -m "feat: send profile- and avatar-updated emails from UserProfileSer
 ## Task 4: Wire SubscriptionServiceImpl (subscription start/switch/auto-renew, payment)
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java`
 - Test: Create `api-service/src/test/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImplTest.java`
 
-`SubscriptionServiceImpl` does **not** currently inject `EmailService` — this task adds it as a new constructor field (via `@RequiredArgsConstructor`, so no explicit constructor to edit, but the generated constructor's parameter order changes — nothing else in the codebase constructs this class directly with `new SubscriptionServiceImpl(...)` today, confirmed by `grep -rln "new SubscriptionServiceImpl("` returning nothing, so this is safe).
+`SubscriptionServiceImpl` does **not** currently inject `EmailService` this task adds it as a new constructor field (via `@RequiredArgsConstructor`, so no explicit constructor to edit, but the generated constructor's parameter order changes nothing else in the codebase constructs this class directly with `new SubscriptionServiceImpl(...)` today, confirmed by `grep -rln "new SubscriptionServiceImpl("` returning nothing, so this is safe).
 
 - [ ] **Step 1: Write the failing test file**
 
@@ -880,7 +884,7 @@ class SubscriptionServiceImplTest {
 - [ ] **Step 2: Run the tests to confirm they fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.billing.service.SubscriptionServiceImplTest"`
-Expected: FAIL — compile error, `SubscriptionServiceImpl` has no 9-argument constructor yet (only 8).
+Expected: FAIL compile error, `SubscriptionServiceImpl` has no 9-argument constructor yet (only 8).
 
 - [ ] **Step 3: Add the EmailService field and import to SubscriptionServiceImpl.java**
 
@@ -927,7 +931,7 @@ Also add a shared date formatter next to the other constants, right after the cl
 - [ ] **Step 4: Run the test file again to confirm it compiles and the five send-email assertions fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.billing.service.SubscriptionServiceImplTest"`
-Expected: FAIL — compiles now, but every `verify(emailService).sendX(...)` fails with "Wanted but not invoked" (no call sites wired yet).
+Expected: FAIL compiles now, but every `verify(emailService).sendX(...)` fails with "Wanted but not invoked" (no call sites wired yet).
 
 - [ ] **Step 5: Wire the five call sites**
 
@@ -1084,10 +1088,10 @@ to:
         processRenewal(sub.getId());
 
         // processRenewal() doesn't throw or otherwise signal failure if the retried charge is
-        // declined again — it swallows that into a PAST_DUE status + log.warn. This email fires
+        // declined again  it swallows that into a PAST_DUE status + log.warn. This email fires
         // unconditionally after processRenewal() returns, mirroring the frontend's pre-existing
         // "Payment succeeded!" toast, which has the exact same always-fires-if-no-exception
-        // behavior. Not fixed here — a pre-existing quirk, out of scope for this migration.
+        // behavior. Not fixed here  a pre-existing quirk, out of scope for this migration.
         userRepository.findById(userId).ifPresent(user ->
             emailService.sendPaymentSucceededEmail(user.getEmail(),
                 user.getFirstName() != null ? user.getFirstName() : user.getEmail()));
@@ -1130,12 +1134,12 @@ to:
 - [ ] **Step 6: Run the tests to confirm they pass**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.billing.service.SubscriptionServiceImplTest"`
-Expected: PASS — all 6 tests green.
+Expected: PASS all 6 tests green.
 
 - [ ] **Step 7: Run the broader billing test suite to check for regressions**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.billing.*"`
-Expected: PASS — no existing billing test constructs `SubscriptionServiceImpl` directly (confirmed earlier), so the new constructor parameter is not a breaking change for any other test.
+Expected: PASS no existing billing test constructs `SubscriptionServiceImpl` directly (confirmed earlier), so the new constructor parameter is not a breaking change for any other test.
 
 - [ ] **Step 8: Commit**
 
@@ -1153,17 +1157,18 @@ git commit -m "feat: send subscription and payment emails from SubscriptionServi
 - [ ] **Step 1: Run the full backend test suite**
 
 Run: `./gradlew :api-service:test` (from the `server/` directory)
-Expected: PASS — every test in the module, including Tasks 1–4's new/modified tests and everything untouched by this plan.
+Expected: PASS every test in the module, including Tasks 1–4's new/modified tests and everything untouched by this plan.
 
 - [ ] **Step 2: If anything fails, stop and diagnose before continuing**
 
-Do not proceed to the frontend tasks with a red backend suite — the frontend tasks assume these emails are actually being sent.
+Do not proceed to the frontend tasks with a red backend suite the frontend tasks assume these emails are actually being sent.
 
 ---
 
-## Task 6: Frontend — auth flow toasts (login, password, verification)
+## Task 6: Frontend auth flow toasts (login, password, verification)
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/auth/components/LoginClient.tsx`
 - Modify: `tinniestudio-client-web/src/features/account/components/ProfilePanelSecurity.tsx`
 - Modify: `tinniestudio-client-web/src/features/auth/components/ResetPasswordClient.tsx`
@@ -1171,47 +1176,47 @@ Do not proceed to the frontend tasks with a red backend suite — the frontend t
 - Modify: `tinniestudio-client-web/src/features/auth/components/VerifyEmailClient.tsx`
 - Modify: `tinniestudio-client-web/src/features/auth/components/ForgotPasswordClient.tsx`
 
-No test framework exists in this repo — verification for every frontend task in this plan is `npm run type-check` + `npm run lint` + manual exercise, per the project's established convention.
+No test framework exists in this repo verification for every frontend task in this plan is `npm run type-check` + `npm run lint` + manual exercise, per the project's established convention.
 
-- [ ] **Step 1: LoginClient.tsx — remove both `toast.success('Login successful!')` calls**
+- [ ] **Step 1: LoginClient.tsx remove both `toast.success('Login successful!')` calls**
 
 In `onSubmit`, change:
 
 ```tsx
-      const resp = await mutation.mutateAsync(data);
-      setAuth(resp);
-      toast.success('Login successful!');
-      const cookieReturnTo = getReturnToFromCookie();
+const resp = await mutation.mutateAsync(data);
+setAuth(resp);
+toast.success("Login successful!");
+const cookieReturnTo = getReturnToFromCookie();
 ```
 
 to:
 
 ```tsx
-      const resp = await mutation.mutateAsync(data);
-      setAuth(resp);
-      const cookieReturnTo = getReturnToFromCookie();
+const resp = await mutation.mutateAsync(data);
+setAuth(resp);
+const cookieReturnTo = getReturnToFromCookie();
 ```
 
 In `onResolveDeviceLimit`, change:
 
 ```tsx
-      setAuth(resp);
-      setDeviceLimitPayload(null);
-      toast.success('Login successful!');
-      const cookieReturnTo = getReturnToFromCookie();
+setAuth(resp);
+setDeviceLimitPayload(null);
+toast.success("Login successful!");
+const cookieReturnTo = getReturnToFromCookie();
 ```
 
 to:
 
 ```tsx
-      setAuth(resp);
-      setDeviceLimitPayload(null);
-      const cookieReturnTo = getReturnToFromCookie();
+setAuth(resp);
+setDeviceLimitPayload(null);
+const cookieReturnTo = getReturnToFromCookie();
 ```
 
-Leave `import { toast } from 'react-toastify';` — `toast.error(...)` is still used at line 248 (`'Failed to login with Google.'`) and inside the `catch` block.
+Leave `import { toast } from 'react-toastify';` `toast.error(...)` is still used at line 248 (`'Failed to login with Google.'`) and inside the `catch` block.
 
-- [ ] **Step 2: ProfilePanelSecurity.tsx — remove both toast.success calls**
+- [ ] **Step 2: ProfilePanelSecurity.tsx remove both toast.success calls**
 
 In `handleRevoke`, change:
 
@@ -1233,27 +1238,27 @@ to:
 In `onSubmit`, change:
 
 ```tsx
-      await changePasswordMutation.mutateAsync({
-        currentPassword: data.currentPassword,
-        newPassword: data.newPassword,
-      });
-      toast.success('Password changed successfully');
-      form.reset();
+await changePasswordMutation.mutateAsync({
+  currentPassword: data.currentPassword,
+  newPassword: data.newPassword,
+});
+toast.success("Password changed successfully");
+form.reset();
 ```
 
 to:
 
 ```tsx
-      await changePasswordMutation.mutateAsync({
-        currentPassword: data.currentPassword,
-        newPassword: data.newPassword,
-      });
-      form.reset();
+await changePasswordMutation.mutateAsync({
+  currentPassword: data.currentPassword,
+  newPassword: data.newPassword,
+});
+form.reset();
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in both `catch` blocks.
+Leave the `toast` import `toast.error(...)` is used in both `catch` blocks.
 
-- [ ] **Step 3: ResetPasswordClient.tsx — remove the toast.success call**
+- [ ] **Step 3: ResetPasswordClient.tsx remove the toast.success call**
 
 Change:
 
@@ -1272,28 +1277,28 @@ to:
     } catch (err: unknown) {
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in the `catch` block.
+Leave the `toast` import `toast.error(...)` is used in the `catch` block.
 
-- [ ] **Step 4: RegisterClient.tsx — remove the toast.success call**
+- [ ] **Step 4: RegisterClient.tsx remove the toast.success call**
 
 Change:
 
 ```tsx
-      setAuth(resp);
-      toast.success('Registration successful! Verify your email to start streaming.');
-      setEmail(data.email);
+setAuth(resp);
+toast.success("Registration successful! Verify your email to start streaming.");
+setEmail(data.email);
 ```
 
 to:
 
 ```tsx
-      setAuth(resp);
-      setEmail(data.email);
+setAuth(resp);
+setEmail(data.email);
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in the `catch` block.
+Leave the `toast` import `toast.error(...)` is used in the `catch` block.
 
-- [ ] **Step 5: VerifyEmailClient.tsx — remove the toast.success call**
+- [ ] **Step 5: VerifyEmailClient.tsx remove the toast.success call**
 
 Change:
 
@@ -1312,9 +1317,9 @@ to:
         }
 ```
 
-Leave the `toast` import — `toast.error(...)` is used twice in this file.
+Leave the `toast` import `toast.error(...)` is used twice in this file.
 
-- [ ] **Step 6: ForgotPasswordClient.tsx — remove the toast.success call**
+- [ ] **Step 6: ForgotPasswordClient.tsx remove the toast.success call**
 
 Change:
 
@@ -1333,7 +1338,7 @@ to:
     } catch (err: unknown) {
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in the `catch` block.
+Leave the `toast` import `toast.error(...)` is used in the `catch` block.
 
 - [ ] **Step 7: Verify**
 
@@ -1349,16 +1354,17 @@ git commit -m "feat: remove success toasts from auth flows now that backend send
 
 ---
 
-## Task 7: Frontend — account/billing toasts
+## Task 7: Frontend account/billing toasts
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/account/components/AccountClient.tsx`
 - Modify: `tinniestudio-client-web/src/features/account/components/ProfilePanelAvatar.tsx`
 - Modify: `tinniestudio-client-web/src/features/account/components/ProfilePanelSubscription.tsx`
 - Modify: `tinniestudio-client-web/src/features/account/components/BillingGate.tsx`
 - Modify: `tinniestudio-client-web/src/features/account/components/SubscriptionPlansPanel.tsx`
 
-- [ ] **Step 1: AccountClient.tsx — remove all three toast.success calls**
+- [ ] **Step 1: AccountClient.tsx remove all three toast.success calls**
 
 In `handleSaveProfile`, change:
 
@@ -1378,43 +1384,43 @@ to:
 In `handleAvatarSave`, change:
 
 ```tsx
-  const handleAvatarSave = (updatedUser: Partial<BackendUser>) => {
-    setLocalUser(prev => ({ ...prev, ...updatedUser }));
-    toast.success('Avatar updated successfully');
-  };
+const handleAvatarSave = (updatedUser: Partial<BackendUser>) => {
+  setLocalUser((prev) => ({ ...prev, ...updatedUser }));
+  toast.success("Avatar updated successfully");
+};
 ```
 
 to:
 
 ```tsx
-  const handleAvatarSave = (updatedUser: Partial<BackendUser>) => {
-    setLocalUser(prev => ({ ...prev, ...updatedUser }));
-  };
+const handleAvatarSave = (updatedUser: Partial<BackendUser>) => {
+  setLocalUser((prev) => ({ ...prev, ...updatedUser }));
+};
 ```
 
 In the `EmailVerificationSection`'s `onResend`, change:
 
 ```tsx
-                <EmailVerificationSection
-                  emailVerified={localUser.emailVerified}
-                  onResend={async () => {
-                    toast.success('Verification link sent');
-                  }}
-                />
+<EmailVerificationSection
+  emailVerified={localUser.emailVerified}
+  onResend={async () => {
+    toast.success("Verification link sent");
+  }}
+/>
 ```
 
 to:
 
 ```tsx
-                <EmailVerificationSection
-                  emailVerified={localUser.emailVerified}
-                  onResend={async () => {}}
-                />
+<EmailVerificationSection
+  emailVerified={localUser.emailVerified}
+  onResend={async () => {}}
+/>
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in `handleSaveProfile`'s `catch` block.
+Leave the `toast` import `toast.error(...)` is used in `handleSaveProfile`'s `catch` block.
 
-- [ ] **Step 2: ProfilePanelAvatar.tsx — remove all three toast.success calls**
+- [ ] **Step 2: ProfilePanelAvatar.tsx remove all three toast.success calls**
 
 In `handleApplyCustomUrl`, change:
 
@@ -1467,9 +1473,9 @@ to:
     } catch (err: unknown) {
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in all three `catch` blocks.
+Leave the `toast` import `toast.error(...)` is used in all three `catch` blocks.
 
-- [ ] **Step 3: ProfilePanelSubscription.tsx — remove all three toast.success calls**
+- [ ] **Step 3: ProfilePanelSubscription.tsx remove all three toast.success calls**
 
 In `handleDisableCard`, change:
 
@@ -1506,110 +1512,108 @@ to:
 In `handleAddCardSetupIntentConfirmed`, change:
 
 ```tsx
-      await confirmSetup.mutateAsync({ setupIntentId });
-      toast.success('Card saved!');
-      setAddCardClientSecret(null);
-      router.refresh();
+await confirmSetup.mutateAsync({ setupIntentId });
+toast.success("Card saved!");
+setAddCardClientSecret(null);
+router.refresh();
 ```
 
 to:
 
 ```tsx
-      await confirmSetup.mutateAsync({ setupIntentId });
-      setAddCardClientSecret(null);
-      router.refresh();
+await confirmSetup.mutateAsync({ setupIntentId });
+setAddCardClientSecret(null);
+router.refresh();
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in every `catch` block in this file.
+Leave the `toast` import `toast.error(...)` is used in every `catch` block in this file.
 
-- [ ] **Step 4: BillingGate.tsx — remove all three toast.success calls**
+- [ ] **Step 4: BillingGate.tsx remove all three toast.success calls**
 
 In `handleSetupIntentConfirmed`, change:
 
 ```tsx
-      await confirmSetup.mutateAsync({ setupIntentId });
-      toast.success('Card saved!');
-      router.replace('/account');
+await confirmSetup.mutateAsync({ setupIntentId });
+toast.success("Card saved!");
+router.replace("/account");
 ```
 
 to:
 
 ```tsx
-      await confirmSetup.mutateAsync({ setupIntentId });
-      router.replace('/account');
+await confirmSetup.mutateAsync({ setupIntentId });
+router.replace("/account");
 ```
 
 In `handleRetryExistingCard`, change:
 
 ```tsx
-      await retryPayment.mutateAsync();
-      toast.success('Payment succeeded!');
-      router.replace('/account');
+await retryPayment.mutateAsync();
+toast.success("Payment succeeded!");
+router.replace("/account");
 ```
 
 to:
 
 ```tsx
-      await retryPayment.mutateAsync();
-      router.replace('/account');
+await retryPayment.mutateAsync();
+router.replace("/account");
 ```
 
 In `handleReEnableCard`, change:
 
 ```tsx
-      await enableCard.mutateAsync();
-      await refetch();
-      toast.success('Card re-enabled!');
-      router.replace('/account');
+await enableCard.mutateAsync();
+await refetch();
+toast.success("Card re-enabled!");
+router.replace("/account");
 ```
 
 to:
 
 ```tsx
-      await enableCard.mutateAsync();
-      await refetch();
-      router.replace('/account');
+await enableCard.mutateAsync();
+await refetch();
+router.replace("/account");
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in every `catch` block in this file.
+Leave the `toast` import `toast.error(...)` is used in every `catch` block in this file.
 
-- [ ] **Step 5: SubscriptionPlansPanel.tsx — remove both toast.success calls**
+- [ ] **Step 5: SubscriptionPlansPanel.tsx remove both toast.success calls**
 
 In `handleCheckout`'s existing-subscriber branch, change:
 
 ```tsx
-        await switchPlanMutation.mutateAsync({ planId: plan.planId });
-        toast.success(
-          `Plan switch scheduled takes effect at your next renewal.`
-        );
-        onComplete?.();
+await switchPlanMutation.mutateAsync({ planId: plan.planId });
+toast.success(`Plan switch scheduled takes effect at your next renewal.`);
+onComplete?.();
 ```
 
 to:
 
 ```tsx
-        await switchPlanMutation.mutateAsync({ planId: plan.planId });
-        onComplete?.();
+await switchPlanMutation.mutateAsync({ planId: plan.planId });
+onComplete?.();
 ```
 
 In `handleSetupIntentConfirmed`, change:
 
 ```tsx
-      toast.success('Card saved — your 30-day trial has started!');
-      setSetupClientSecret(null);
-      setPendingSetupPlanId(null);
-      onComplete?.();
+toast.success("Card saved  your 30-day trial has started!");
+setSetupClientSecret(null);
+setPendingSetupPlanId(null);
+onComplete?.();
 ```
 
 to:
 
 ```tsx
-      setSetupClientSecret(null);
-      setPendingSetupPlanId(null);
-      onComplete?.();
+setSetupClientSecret(null);
+setPendingSetupPlanId(null);
+onComplete?.();
 ```
 
-Leave the `toast` import — `toast.error(...)` is used in both `catch` blocks, and the early-return block at the top of `handleCheckout` also uses `toast.error(...)`.
+Leave the `toast` import `toast.error(...)` is used in both `catch` blocks, and the early-return block at the top of `handleCheckout` also uses `toast.error(...)`.
 
 - [ ] **Step 6: Verify**
 
@@ -1625,30 +1629,31 @@ git commit -m "feat: remove success toasts from account and billing flows now th
 
 ---
 
-## Task 8: Frontend — favorites toggle (silent, no email)
+## Task 8: Frontend favorites toggle (silent, no email)
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/hooks/useToggleFavorite.ts`
 
-This is the one file where the `toast` import itself must be deleted — `toast.success(...)` is the *only* `toast` usage in this file.
+This is the one file where the `toast` import itself must be deleted `toast.success(...)` is the _only_ `toast` usage in this file.
 
 - [ ] **Step 1: Remove the import and the call**
 
 Change:
 
 ```ts
-import { useQueryClient } from '@tanstack/react-query';
-import { bffFetch, useApiMutation, useApiQuery } from './api-hooks';
-import { useAuth } from '@/providers';
-import { toast } from 'react-toastify';
+import { useQueryClient } from "@tanstack/react-query";
+import { bffFetch, useApiMutation, useApiQuery } from "./api-hooks";
+import { useAuth } from "@/providers";
+import { toast } from "react-toastify";
 ```
 
 to:
 
 ```ts
-import { useQueryClient } from '@tanstack/react-query';
-import { bffFetch, useApiMutation, useApiQuery } from './api-hooks';
-import { useAuth } from '@/providers';
+import { useQueryClient } from "@tanstack/react-query";
+import { bffFetch, useApiMutation, useApiQuery } from "./api-hooks";
+import { useAuth } from "@/providers";
 ```
 
 Change:
@@ -1682,40 +1687,41 @@ git commit -m "feat: remove favorite-toggle toast with no replacement, per desig
 
 ---
 
-## Task 9: Frontend — DownloadBanner redirect + RegisterClient email prefill
+## Task 9: Frontend DownloadBanner redirect + RegisterClient email prefill
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/home/components/DownloadBanner.tsx`
 - Modify: `tinniestudio-client-web/src/features/auth/components/RegisterClient.tsx`
 
-`DownloadBanner`'s "Get Started" button never called any API — it only showed a toast. Per the approved follow-up decision, it now redirects to `/register` with the entered email prefilled, instead of becoming a dead no-op button. `RegisterClient` needs to read that `email` query param.
+`DownloadBanner`'s "Get Started" button never called any API it only showed a toast. Per the approved follow-up decision, it now redirects to `/register` with the entered email prefilled, instead of becoming a dead no-op button. `RegisterClient` needs to read that `email` query param.
 
-- [ ] **Step 1: DownloadBanner.tsx — redirect instead of toasting**
+- [ ] **Step 1: DownloadBanner.tsx redirect instead of toasting**
 
 Change the imports:
 
 ```tsx
-'use client';
+"use client";
 
-import { motion } from 'framer-motion';
-import { ChevronRight, Mail, Sparkles } from 'lucide-react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
-import z from 'zod';
+import { motion } from "framer-motion";
+import { ChevronRight, Mail, Sparkles } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "react-toastify";
+import z from "zod";
 ```
 
 to:
 
 ```tsx
-'use client';
+"use client";
 
-import { motion } from 'framer-motion';
-import { ChevronRight, Mail, Sparkles } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import z from 'zod';
+import { motion } from "framer-motion";
+import { ChevronRight, Mail, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import z from "zod";
 ```
 
 Change the component body:
@@ -1751,43 +1757,43 @@ const DownloadBanner = () => {
   }
 ```
 
-- [ ] **Step 2: RegisterClient.tsx — read the `email` query param as the default value**
+- [ ] **Step 2: RegisterClient.tsx read the `email` query param as the default value**
 
 Change the imports:
 
 ```tsx
-'use client';
+"use client";
 
-import { register as apiRegister, googleSignIn } from '../service';
-import { registerFormSchema, RegisterFormValues } from '../schema';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeClosed, UserPlus } from 'lucide-react';
-import Link from 'next/link';
-import { useState } from 'react';
-import type { Resolver } from 'react-hook-form';
-import { useForm } from 'react-hook-form';
-import { RiGoogleFill } from 'react-icons/ri';
-import { toast } from 'react-toastify';
-import { motion } from 'framer-motion';
+import { register as apiRegister, googleSignIn } from "../service";
+import { registerFormSchema, RegisterFormValues } from "../schema";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeClosed, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import type { Resolver } from "react-hook-form";
+import { useForm } from "react-hook-form";
+import { RiGoogleFill } from "react-icons/ri";
+import { toast } from "react-toastify";
+import { motion } from "framer-motion";
 ```
 
 to:
 
 ```tsx
-'use client';
+"use client";
 
-import { register as apiRegister, googleSignIn } from '../service';
-import { registerFormSchema, RegisterFormValues } from '../schema';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeClosed, UserPlus } from 'lucide-react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
-import type { Resolver } from 'react-hook-form';
-import { useForm } from 'react-hook-form';
-import { RiGoogleFill } from 'react-icons/ri';
-import { toast } from 'react-toastify';
-import { motion } from 'framer-motion';
+import { register as apiRegister, googleSignIn } from "../service";
+import { registerFormSchema, RegisterFormValues } from "../schema";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeClosed, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import type { Resolver } from "react-hook-form";
+import { useForm } from "react-hook-form";
+import { RiGoogleFill } from "react-icons/ri";
+import { toast } from "react-toastify";
+import { motion } from "framer-motion";
 ```
 
 Change the component's top and form defaults:
@@ -1838,7 +1844,7 @@ export const RegisterClient = () => {
   });
 ```
 
-(Leave the existing `toast.success('Registration successful!...')` removal from Task 6, Step 4 as-is — this task only touches the email-prefill default value, not the submit handler.)
+(Leave the existing `toast.success('Registration successful!...')` removal from Task 6, Step 4 as-is this task only touches the email-prefill default value, not the submit handler.)
 
 - [ ] **Step 3: Verify**
 
@@ -1875,10 +1881,12 @@ Expected: no errors.
 - [ ] **Step 3: Grep for any remaining toast.success in the files this plan touched**
 
 Run (from `tinniestudio-client-web/`):
+
 ```bash
 grep -n "toast\.success" src/features/auth/components/LoginClient.tsx src/features/account/components/ProfilePanelSecurity.tsx src/features/auth/components/ResetPasswordClient.tsx src/features/auth/components/RegisterClient.tsx src/features/auth/components/VerifyEmailClient.tsx src/features/auth/components/ForgotPasswordClient.tsx src/features/account/components/AccountClient.tsx src/features/account/components/ProfilePanelAvatar.tsx src/features/account/components/ProfilePanelSubscription.tsx src/features/account/components/BillingGate.tsx src/features/account/components/SubscriptionPlansPanel.tsx src/hooks/useToggleFavorite.ts src/features/home/components/DownloadBanner.tsx
 ```
-Expected: no output (zero matches) — every `toast.success` call identified in the spec's disposition table has been removed.
+
+Expected: no output (zero matches) every `toast.success` call identified in the spec's disposition table has been removed.
 
 - [ ] **Step 4: Manual browser verification**
 

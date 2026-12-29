@@ -24,9 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Regression test for V43: partner_applications.reviewed_by used to reference users(id), but
- * approve()/reject() always persist the authenticated ADMIN's id (an admins.id, not a users.id
- * — admin auth is isolated from the users table per V3/V8). Every real approve/reject call was
+ * Regression test for V43: partner_applications.reviewed_by used to reference
+ * users(id), but
+ * approve()/reject() always persist the authenticated ADMIN's id (an admins.id,
+ * not a users.id
+ * admin auth is isolated from the users table per V3/V8). Every real
+ * approve/reject call was
  * hitting a foreign key violation. V43 repoints the constraint at admins(id).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -49,9 +52,12 @@ class PartnerApplicationReviewedByFkTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired PartnerApplicationRepository applicationRepo;
-    @Autowired AdminRepository adminRepo;
-    @Autowired UserRepository userRepo;
+    @Autowired
+    PartnerApplicationRepository applicationRepo;
+    @Autowired
+    AdminRepository adminRepo;
+    @Autowired
+    UserRepository userRepo;
 
     private Admin persistAdmin() {
         Admin admin = new Admin();

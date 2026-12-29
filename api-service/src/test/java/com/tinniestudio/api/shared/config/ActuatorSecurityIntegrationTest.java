@@ -20,18 +20,28 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Regression test for Batch 18 #2: actuator health must be reachable without authentication,
- * metrics must require ADMIN authentication (enforced by the application itself, not merely by
- * infra port binding), and /actuator/prometheus must accept the dedicated static scrape
- * credentials used by Prometheus itself (a long-lived service identity, not the human Admin/User
+ * Regression test for Batch 18 #2: actuator health must be reachable without
+ * authentication,
+ * metrics must require ADMIN authentication (enforced by the application
+ * itself, not merely by
+ * infra port binding), and /actuator/prometheus must accept the dedicated
+ * static scrape
+ * credentials used by Prometheus itself (a long-lived service identity, not the
+ * human Admin/User
  * JWT system).
  *
- * <p>{@code management.defaults.metrics.export.enabled=true} is set explicitly because
+ * <p>
+ * {@code management.defaults.metrics.export.enabled=true} is set explicitly
+ * because
  * spring-boot-test-autoconfigure disables metrics export by default for every
- * {@code @SpringBootTest} (so tests don't accidentally push metrics to a real backend) — without
- * this override, PrometheusMetricsExportAutoConfiguration never activates in this test's context
- * and the PrometheusScrapeEndpoint bean (and therefore EndpointRequest.to(PrometheusScrapeEndpoint.class)
- * as a security matcher) doesn't exist at all. Production is unaffected; this override is test-only.
+ * {@code @SpringBootTest} (so tests don't accidentally push metrics to a real
+ * backend) without
+ * this override, PrometheusMetricsExportAutoConfiguration never activates in
+ * this test's context
+ * and the PrometheusScrapeEndpoint bean (and therefore
+ * EndpointRequest.to(PrometheusScrapeEndpoint.class)
+ * as a security matcher) doesn't exist at all. Production is unaffected; this
+ * override is test-only.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -98,24 +108,25 @@ class ActuatorSecurityIntegrationTest {
     @Test
     void prometheusEndpointRejectsWrongScrapeCredentials() throws Exception {
         mockMvc.perform(get(CONTEXT_PATH + "/actuator/prometheus").contextPath(CONTEXT_PATH)
-                        .with(httpBasic("test-scraper", "wrong-password")))
+                .with(httpBasic("test-scraper", "wrong-password")))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void prometheusEndpointAcceptsCorrectScrapeCredentials() throws Exception {
         mockMvc.perform(get(CONTEXT_PATH + "/actuator/prometheus").contextPath(CONTEXT_PATH)
-                        .with(httpBasic("test-scraper", "test-scrape-pass")))
+                .with(httpBasic("test-scraper", "test-scrape-pass")))
                 .andExpect(status().isOk());
     }
 
     @Test
     void prometheusScrapeCredentials_doNotGrantAccessToMetricsEndpoint() throws Exception {
-        // ROLE_SCRAPER is scoped to /actuator/prometheus only — Basic auth isn't even the
-        // configured mechanism on the /actuator/metrics chain (that one expects a JWT), so
+        // ROLE_SCRAPER is scoped to /actuator/prometheus only Basic auth isn't even the
+        // configured mechanism on the /actuator/metrics chain (that one expects a JWT),
+        // so
         // scrape credentials sent there must not grant access.
         mockMvc.perform(get(CONTEXT_PATH + "/actuator/metrics").contextPath(CONTEXT_PATH)
-                        .with(httpBasic("test-scraper", "test-scrape-pass")))
+                .with(httpBasic("test-scraper", "test-scrape-pass")))
                 .andExpect(status().isUnauthorized());
     }
 }

@@ -1,6 +1,6 @@
 ## **Backend README (Spring Boot)**
 
-```markdown
+````markdown
 # LamaStudio Backend 🎬
 
 [LamaStudio](src/main/resources/static/og-image.jpg)
@@ -33,6 +33,7 @@ RESTful API backend for LamaStudio streaming platform built with Spring Boot. Ha
 - **Containerization**: Docker
 
 ## 📁 Project Structure
+
 tinniestudio-backend/
 ├── src/
 │ ├── main/
@@ -73,7 +74,8 @@ text
    ```bash
    git clone https://github.com/Tinniestudio/tinniestudio_backend.git
    cd tinniestudio_backend
-Configure the database:
+   Configure the database:
+   ```
 
 sql
 CREATE DATABASE tinniestudio;
@@ -83,22 +85,22 @@ Update application.yml:
 
 yaml
 spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/tinniestudio
-    username: tinniestudio_user
-    password: your_password
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
+datasource:
+url: jdbc:postgresql://localhost:5432/tinniestudio
+username: tinniestudio_user
+password: your_password
+jpa:
+hibernate:
+ddl-auto: update
+show-sql: true
 
 app:
-  jwt:
-    secret: your-jwt-secret-key
-    expiration: 86400000
+jwt:
+secret: your-jwt-secret-key
+expiration: 86400000
 
 file:
-  upload-dir: ./uploads
+upload-dir: ./uploads
 Build and run:
 
 bash
@@ -112,17 +114,17 @@ Once running, access Swagger UI at:
 text
 http://localhost:8080/swagger-ui.html
 Main Endpoints
-Method	Endpoint	Description	Auth Required
-POST	/api/auth/login	User login	No
-POST	/api/auth/register	User registration	No
-GET	/api/movies	Get all movies	Yes
-GET	/api/movies/{id}	Get movie by ID	Yes
-POST	/api/movies	Create movie	Admin
-PUT	/api/movies/{id}	Update movie	Admin
-DELETE	/api/movies/{id}	Delete movie	Admin
-GET	/api/shows	Get all TV shows	Yes
-POST	/api/reviews	Add review	Yes
-GET	/api/users/profile	Get user profile	Yes
+Method Endpoint Description Auth Required
+POST /api/auth/login User login No
+POST /api/auth/register User registration No
+GET /api/movies Get all movies Yes
+GET /api/movies/{id} Get movie by ID Yes
+POST /api/movies Create movie Admin
+PUT /api/movies/{id} Update movie Admin
+DELETE /api/movies/{id} Delete movie Admin
+GET /api/shows Get all TV shows Yes
+POST /api/reviews Add review Yes
+GET /api/users/profile Get user profile Yes
 🐳 Docker Setup
 Run with Docker Compose:
 
@@ -133,36 +135,30 @@ Example docker-compose.yml:
 yaml
 version: '3.8'
 services:
-  postgres:
-    image: postgres:14
-    environment:
-      POSTGRES_DB: tinniestudio
-      POSTGRES_USER: tinniestudio_user
-      POSTGRES_PASSWORD: your_password
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+postgres:
+image: postgres:14
+environment:
+POSTGRES_DB: tinniestudio
+POSTGRES_USER: tinniestudio_user
+POSTGRES_PASSWORD: your_password
+ports: - "5432:5432"
+volumes: - postgres_data:/var/lib/postgresql/data
 
-  redis:
-    image: redis:7
-    ports:
-      - "6379:6379"
+redis:
+image: redis:7
+ports: - "6379:6379"
 
-  app:
-    build: .
-    ports:
-      - "8080:8080"
-    depends_on:
-      - postgres
-      - redis
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tinniestudio
-      SPRING_DATASOURCE_USERNAME: tinniestudio_user
-      SPRING_DATASOURCE_PASSWORD: your_password
+app:
+build: .
+ports: - "8080:8080"
+depends_on: - postgres - redis
+environment:
+SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tinniestudio
+SPRING_DATASOURCE_USERNAME: tinniestudio_user
+SPRING_DATASOURCE_PASSWORD: your_password
 
 volumes:
-  postgres_data:
+postgres_data:
 
 ## Email (Resend) configuration
 
@@ -170,15 +166,15 @@ This project uses Resend (https://resend.com) for sending transactional emails (
 
 Configuration is available via environment variables or the `application.yml` under `app.resend`:
 
-- RESEND_API_KEY — your Resend API key (recommended to set in environment)
-- RESEND_FROM_EMAIL — optional default "from" email address (falls back to `no-reply@tinniestudio.com.com`)
+- RESEND_API_KEY your Resend API key (recommended to set in environment)
+- RESEND_FROM_EMAIL optional default "from" email address (falls back to `no-reply@tinniestudio.com.com`)
 
 In `application.yml` the properties are:
 
 app:
-  resend:
-    api-key: ${RESEND_API_KEY:}
-    from-email: ${RESEND_FROM_EMAIL:no-reply@yourdomain.com}
+resend:
+api-key: ${RESEND_API_KEY:}
+from-email: ${RESEND_FROM_EMAIL:no-reply@yourdomain.com}
 
 If you previously used SMTP (JavaMailSender), that dependency and configuration have been removed: the app now sends mail via the Resend HTTP API. During development you can still stub/mock the email service in tests.
 
@@ -186,15 +182,15 @@ If you previously used SMTP (JavaMailSender), that dependency and configuration 
 Run tests with:
 
 bash
-mvn test                    # Run unit tests
-mvn integration-test        # Run integration tests
-mvn verify                  # Run all tests with coverage
+mvn test # Run unit tests
+mvn integration-test # Run integration tests
+mvn verify # Run all tests with coverage
 🔒 Security Configuration
 java
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
@@ -209,9 +205,10 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
-        
+
         return http.build();
     }
+
 }
 📦 Dependencies (pom.xml)
 Key dependencies include:
@@ -274,7 +271,7 @@ JWT_EXPIRATION
 Deploy the JAR:
 
 bash
-java -jar target/tinniestudio-backend-*.jar
+java -jar target/tinniestudio-backend-\*.jar
 📊 Monitoring
 Actuator endpoints available at /actuator:
 
@@ -318,19 +315,19 @@ All API responses follow a consistent format:
 
 json
 {
-  "success": true,
-  "data": {},
-  "message": "Operation successful",
-  "timestamp": "2024-01-01T12:00:00Z"
+"success": true,
+"data": {},
+"message": "Operation successful",
+"timestamp": "2024-01-01T12:00:00Z"
 }
 Error responses:
 
 json
 {
-  "success": false,
-  "error": "Error message",
-  "status": 400,
-  "timestamp": "2024-01-01T12:00:00Z"
+"success": false,
+"error": "Error message",
+"status": 400,
+"timestamp": "2024-01-01T12:00:00Z"
 }
 🎯 Future Enhancements
 Implement GraphQL API
@@ -370,55 +367,55 @@ These README files provide comprehensive documentation for both projects and inc
 psq
 
 ## DB MIgrateion and Backup
-** Dump
+
+\*\* Dump
 docker exec -t tinniestudio-db pg_dump -U postgres tinniestudio_db > backup.sql
 
-**Restore
+\*\*Restore
 psql -U postgres -d tinniestudio_db < backup.sql
 
 psql -U db_user -h host -d db_name
 
+Client api-service MinIO/S3 media-worker
+| | | |
+|--POST /uploads/sessions -->| | |
+| |--generate presigned PUT --->| |
+|<--{sessionId, uploadUrl}---| | |
+| | | |
+|--PUT raw video bytes-------------------------------------->| |
+|<--200 OK (direct to storage, API never sees the bytes)------| |
+| | | |
+|--POST /uploads/{id}/complete> | |
+| |--HEAD check object exists-->| |
+| |--create VideoAsset(PENDING)-| |
+| |--publish VIDEO_PROCESSING_JOB (RabbitMQ)---------->|
+|<--{videoAssetId}-----------| | |
+| | |<--download original--|
+| | | |--ffprobe (duration/resolution/codec)
+| | | |--ffmpeg: transcode to HLS renditions
+| | | | (1080p/720p/480p/360p, whichever ≤ source height)
+| | | |--generate thumbnail
+| | |<--upload renditions + master.m3u8--|
+| |<--VideoAsset.status = READY-------------------------|
+| |<--notify user (CONTENT_PROCESSED)--------------------|
 
-Client                    api-service                 MinIO/S3              media-worker
-  |                            |                            |                      |
-  |--POST /uploads/sessions -->|                            |                      |
-  |                            |--generate presigned PUT --->|                      |
-  |<--{sessionId, uploadUrl}---|                            |                      |
-  |                            |                            |                      |
-  |--PUT raw video bytes-------------------------------------->|                    |
-  |<--200 OK (direct to storage, API never sees the bytes)------|                    |
-  |                            |                            |                      |
-  |--POST /uploads/{id}/complete>                            |                      |
-  |                            |--HEAD check object exists-->|                      |
-  |                            |--create VideoAsset(PENDING)-|                      |
-  |                            |--publish VIDEO_PROCESSING_JOB (RabbitMQ)---------->|
-  |<--{videoAssetId}-----------|                            |                      |
-  |                            |                            |<--download original--|
-  |                            |                            |                      |--ffprobe (duration/resolution/codec)
-  |                            |                            |                      |--ffmpeg: transcode to HLS renditions
-  |                            |                            |                      |    (1080p/720p/480p/360p, whichever ≤ source height)
-  |                            |                            |                      |--generate thumbnail
-  |                            |                            |<--upload renditions + master.m3u8--|
-  |                            |<--VideoAsset.status = READY-------------------------|
-  |                            |<--notify user (CONTENT_PROCESSED)--------------------|
-
-
-Client                                      api-service
-  |                                              |
-  |--GET /playback/manifest/content/{id}-------->|
-  |                                    checkAccess() — content PUBLISHED? active subscription?
-  |                                    find READY VideoAsset for this content
-  |                                    manifestUrl = CDN_BASE_URL + "/" + asset.manifestUrl
-  |<--{manifestUrl, subtitles[], resumeAt}--------|
-  |
-  |--GET {manifestUrl} (master.m3u8)---------------------------------> CDN / storage bucket
-  |<--master playlist listing all resolution variants------------------|
-  |
-  | HLS player (hls.js / native <video>) picks a variant based on
-  | measured bandwidth, fetches that variant's .m3u8 + .ts segments
-  | directly from CDN/storage, and switches resolution adaptively
-  | as bandwidth changes — mid-stream, no new API calls needed.
-
+Client api-service
+| |
+|--GET /playback/manifest/content/{id}-------->|
+| checkAccess() content PUBLISHED? active subscription?
+| find READY VideoAsset for this content
+| manifestUrl = CDN_BASE_URL + "/" + asset.manifestUrl
+|<--{manifestUrl, subtitles[], resumeAt}--------|
+|
+|--GET {manifestUrl} (master.m3u8)---------------------------------> CDN / storage bucket
+|<--master playlist listing all resolution variants------------------|
+|
+| HLS player (hls.js / native <video>) picks a variant based on
+| measured bandwidth, fetches that variant's .m3u8 + .ts segments
+| directly from CDN/storage, and switches resolution adaptively
+| as bandwidth changes mid-stream, no new API calls needed.
 
 ## Tasks
+
 remove upload load from partner video upload, it should only show the current status, not history
+````

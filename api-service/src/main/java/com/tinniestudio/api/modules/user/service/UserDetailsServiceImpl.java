@@ -47,11 +47,16 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     }
 
     /**
-     * Used ONLY by JwtAuthenticationFilter when the request path is the appeal-submission
-     * endpoint (POST /appeals). A SUSPENDED account otherwise cannot authenticate at all — see
-     * validateAccountActive()/loadUserById() — but suspension appeals exist specifically to
-     * recover from suspension, so that one endpoint must remain reachable. BAN and DELETED
-     * accounts are still rejected here: BAN must "block user from total access" (Batch 14 #2),
+     * Used ONLY by JwtAuthenticationFilter when the request path is the
+     * appeal-submission
+     * endpoint (POST /appeals). A SUSPENDED account otherwise cannot authenticate
+     * at all see
+     * validateAccountActive()/loadUserById() but suspension appeals exist
+     * specifically to
+     * recover from suspension, so that one endpoint must remain reachable. BAN and
+     * DELETED
+     * accounts are still rejected here: BAN must "block user from total access"
+     * (Batch 14 #2),
      * and DELETED has no path back.
      */
     @Transactional(readOnly = true)

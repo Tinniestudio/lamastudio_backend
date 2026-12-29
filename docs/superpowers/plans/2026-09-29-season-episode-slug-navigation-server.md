@@ -4,11 +4,11 @@
 
 **Goal:** Add a `slug` column to `seasons` (computed from `seasonNumber`) and `episodes` (slugified from `title`, scoped per-season) so client-web can build and resolve real season/episode slugs instead of raw UUIDs.
 
-**Architecture:** Both columns are Postgres-trigger-generated, mirroring the existing `set_content_slug()` pattern (`V18__add_contents.sql`) exactly — `seasons` needs no collision loop (uniqueness already guaranteed by the existing `(content_id, season_number)` constraint), `episodes` reuses the shared `slugify()` function plus the same collision-suffix loop, scoped to `season_id` instead of globally. `SeasonResponse`/`EpisodeResponse` gain the `slug` field. No new endpoints — existing list endpoints (`GET /contents/{id}/seasons`, `GET /seasons/{id}/episodes`) already return everything client-web needs once `slug` is added to the response shape.
+**Architecture:** Both columns are Postgres-trigger-generated, mirroring the existing `set_content_slug()` pattern (`V18__add_contents.sql`) exactly `seasons` needs no collision loop (uniqueness already guaranteed by the existing `(content_id, season_number)` constraint), `episodes` reuses the shared `slugify()` function plus the same collision-suffix loop, scoped to `season_id` instead of globally. `SeasonResponse`/`EpisodeResponse` gain the `slug` field. No new endpoints existing list endpoints (`GET /contents/{id}/seasons`, `GET /seasons/{id}/episodes`) already return everything client-web needs once `slug` is added to the response shape.
 
 **Tech Stack:** Spring Boot, JUnit 5 + AssertJ, Testcontainers (Postgres), Flyway.
 
-**Covers spec:** `docs/superpowers/specs/2026-09-29-season-episode-slug-navigation-design.md` — server-repo portions only (§1). Client-web routing/component work is covered by a separate plan in the `tinniestudio-client-web` repo.
+**Covers spec:** `docs/superpowers/specs/2026-09-29-season-episode-slug-navigation-design.md` server-repo portions only (§1). Client-web routing/component work is covered by a separate plan in the `tinniestudio-client-web` repo.
 
 **Depends on:** none. **Blocks:** the client-web plan (needs `slug` on both DTOs to exist first).
 
@@ -17,16 +17,18 @@
 ## File Structure
 
 **Create:**
+
 - `api-service/src/main/resources/db/migration/V57__add_season_slug.sql`
 - `api-service/src/main/resources/db/migration/V58__add_episode_slug.sql`
 - `api-service/src/test/java/com/tinniestudio/api/modules/season/repository/SeasonSlugTriggerTest.java`
 - `api-service/src/test/java/com/tinniestudio/api/modules/episode/repository/EpisodeSlugTriggerTest.java`
 
 **Modify:**
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Season.java` — add `slug` field
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Episode.java` — add `slug` field
-- `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/SeasonResponse.java` — add `slug`
-- `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/EpisodeResponse.java` — add `slug`
+
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Season.java` add `slug` field
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Episode.java` add `slug` field
+- `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/SeasonResponse.java` add `slug`
+- `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/EpisodeResponse.java` add `slug`
 
 ---
 
@@ -65,10 +67,10 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Real-DB regression test for the trg_season_slug Postgres trigger (V57) — a pure Mockito unit
+ * Real-DB regression test for the trg_season_slug Postgres trigger (V57)  a pure Mockito unit
  * test can't verify DB-trigger behavior since mocking SeasonRepository.save() never executes real
  * SQL. Uses @DataJpaTest (JPA slice only) rather than @SpringBootTest so this doesn't depend on
- * beans unrelated to persistence (e.g. StorageService) being wired — same rationale as
+ * beans unrelated to persistence (e.g. StorageService) being wired  same rationale as
  * ContentSpecificationsTest.
  */
 @DataJpaTest
@@ -160,14 +162,14 @@ class SeasonSlugTriggerTest {
 - [ ] **Step 2: Run to verify the new test fails**
 
 Run: `./gradlew :api-service:test --tests SeasonSlugTriggerTest`
-Expected: FAIL to compile — `Season.getSlug()` doesn't exist yet, and the migration hasn't run.
+Expected: FAIL to compile `Season.getSlug()` doesn't exist yet, and the migration hasn't run.
 
 - [ ] **Step 3: Create the migration**
 
 Create `api-service/src/main/resources/db/migration/V57__add_season_slug.sql`:
 
 ```sql
--- Computed from season_number alone — no collision loop needed, since uniqueness is already
+-- Computed from season_number alone  no collision loop needed, since uniqueness is already
 -- guaranteed by the existing (content_id, season_number) unique constraint, and season_number is
 -- the only Season field guaranteed present (title is optional and often blank).
 ALTER TABLE seasons ADD COLUMN slug VARCHAR(50);
@@ -183,7 +185,7 @@ CREATE TRIGGER trg_season_slug
     BEFORE INSERT OR UPDATE OF season_number ON seasons
     FOR EACH ROW EXECUTE FUNCTION set_season_slug();
 
--- Backfill existing rows — the trigger only fires on future INSERT/UPDATE, not retroactively.
+-- Backfill existing rows  the trigger only fires on future INSERT/UPDATE, not retroactively.
 UPDATE seasons SET slug = 'season-' || season_number::text WHERE slug IS NULL;
 
 ALTER TABLE seasons ALTER COLUMN slug SET NOT NULL;
@@ -193,6 +195,7 @@ ALTER TABLE seasons ADD CONSTRAINT uq_seasons_content_slug UNIQUE (content_id, s
 - [ ] **Step 4: Add the field to `Season.java`**
 
 Find:
+
 ```java
   private Integer seasonNumber;
 
@@ -200,10 +203,11 @@ Find:
 ```
 
 Replace with:
+
 ```java
   private Integer seasonNumber;
 
-  /** Trigger-generated (V57, trg_season_slug) — always "season-{seasonNumber}". Never set from Java. */
+  /** Trigger-generated (V57, trg_season_slug)  always "season-{seasonNumber}". Never set from Java. */
   @Column(nullable = false)
   private String slug;
 
@@ -213,6 +217,7 @@ Replace with:
 - [ ] **Step 5: Add the field to `SeasonResponse.java`**
 
 Find:
+
 ```java
 public record SeasonResponse(
     UUID id,
@@ -242,6 +247,7 @@ public record SeasonResponse(
 ```
 
 Replace with:
+
 ```java
 public record SeasonResponse(
     UUID id,
@@ -275,7 +281,7 @@ public record SeasonResponse(
 - [ ] **Step 6: Run the test**
 
 Run: `./gradlew :api-service:test --tests SeasonSlugTriggerTest`
-Expected: PASS — all 3 tests.
+Expected: PASS all 3 tests.
 
 - [ ] **Step 7: Commit**
 
@@ -323,7 +329,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Real-DB regression test for the trg_episode_slug Postgres trigger (V58) — same rationale as
+ * Real-DB regression test for the trg_episode_slug Postgres trigger (V58)  same rationale as
  * SeasonSlugTriggerTest: a pure Mockito unit test can't exercise a DB trigger.
  */
 @DataJpaTest
@@ -406,7 +412,7 @@ class EpisodeSlugTriggerTest {
     @Test
     void differentSeasonsCanReuseTheSameEpisodeTitleWithoutCollision() {
         Season seasonA = newSeason(1);
-        Season seasonB = newSeason(1); // different content, same season number — independent scope
+        Season seasonB = newSeason(1); // different content, same season number  independent scope
 
         Episode episodeA = new Episode();
         episodeA.setSeason(seasonA);
@@ -429,14 +435,14 @@ class EpisodeSlugTriggerTest {
 - [ ] **Step 2: Run to verify the new test fails**
 
 Run: `./gradlew :api-service:test --tests EpisodeSlugTriggerTest`
-Expected: FAIL to compile — `Episode.getSlug()` doesn't exist yet, and the migration hasn't run.
+Expected: FAIL to compile `Episode.getSlug()` doesn't exist yet, and the migration hasn't run.
 
 - [ ] **Step 3: Create the migration**
 
 Create `api-service/src/main/resources/db/migration/V58__add_episode_slug.sql`:
 
 ```sql
--- Slugified from title (required, unlike Season.title), scoped to season_id — two episodes named
+-- Slugified from title (required, unlike Season.title), scoped to season_id  two episodes named
 -- "Pilot" in different seasons/shows can both slug to "pilot" without collision, since the full
 -- URL always carries content+season context alongside the episode slug.
 ALTER TABLE episodes ADD COLUMN slug VARCHAR(280);
@@ -496,6 +502,7 @@ ALTER TABLE episodes ADD CONSTRAINT uq_episodes_season_slug UNIQUE (season_id, s
 - [ ] **Step 4: Add the field to `Episode.java`**
 
 Find:
+
 ```java
   private Integer episodeNumber;
 
@@ -504,10 +511,11 @@ Find:
 ```
 
 Replace with:
+
 ```java
   private Integer episodeNumber;
 
-  /** Trigger-generated (V58, trg_episode_slug) — slugify(title), unique within the season. Never set from Java. */
+  /** Trigger-generated (V58, trg_episode_slug)  slugify(title), unique within the season. Never set from Java. */
   @Column(nullable = false)
   private String slug;
 
@@ -518,6 +526,7 @@ Replace with:
 - [ ] **Step 5: Add the field to `EpisodeResponse.java`**
 
 Find:
+
 ```java
 public record EpisodeResponse(
     UUID id,
@@ -540,6 +549,7 @@ public record EpisodeResponse(
 ```
 
 Replace with:
+
 ```java
 public record EpisodeResponse(
     UUID id,
@@ -565,7 +575,7 @@ public record EpisodeResponse(
 - [ ] **Step 6: Run the test**
 
 Run: `./gradlew :api-service:test --tests EpisodeSlugTriggerTest`
-Expected: PASS — all 3 tests.
+Expected: PASS all 3 tests.
 
 - [ ] **Step 7: Commit**
 
@@ -583,16 +593,16 @@ git commit -m "feat: add trigger-generated slug to episodes, scoped per-season"
 - [ ] **Step 1: Run the full suite**
 
 Run: `./gradlew :api-service:test`
-Expected: `BUILD SUCCESSFUL`, modulo this repo's known pre-existing unrelated Testcontainers/environment failures (a `StorageService` test-bean wiring gap affecting a fixed set of `@SpringBootTest`-based classes — compare against a baseline run on the pre-Task-1 commit if there's any doubt about which failures are pre-existing; `SeasonSlugTriggerTest`/`EpisodeSlugTriggerTest` use `@DataJpaTest`, which doesn't hit this issue).
+Expected: `BUILD SUCCESSFUL`, modulo this repo's known pre-existing unrelated Testcontainers/environment failures (a `StorageService` test-bean wiring gap affecting a fixed set of `@SpringBootTest`-based classes compare against a baseline run on the pre-Task-1 commit if there's any doubt about which failures are pre-existing; `SeasonSlugTriggerTest`/`EpisodeSlugTriggerTest` use `@DataJpaTest`, which doesn't hit this issue).
 
-- [ ] **Step 2: No commit for this task** — verification only, nothing to stage.
+- [ ] **Step 2: No commit for this task** verification only, nothing to stage.
 
 ---
 
 ## Self-Review Notes
 
-- **Spec coverage:** §1 (season slug: computed, no collision loop; episode slug: slugified, collision loop, scoped per-season; DTOs gain `slug`; no new endpoints) — Tasks 1 & 2 cover every bullet.
-- **Placeholder scan:** none — every migration is complete, runnable SQL; every Java find/replace block matches the real current file content read during planning.
-- **Type consistency:** `slug` is a plain `String` on both entities and both DTOs, matching `Content.slug`'s existing type — no task treats it as anything else.
-- **Ordering dependency respected:** Task 2's episode fixtures depend on Task 1's `Season.slug` existing only incidentally (both tasks construct a `Season` as a parent fixture) — no functional dependency between the two trigger implementations themselves; they could be reordered without breaking anything, but are kept in spec order for readability.
+- **Spec coverage:** §1 (season slug: computed, no collision loop; episode slug: slugified, collision loop, scoped per-season; DTOs gain `slug`; no new endpoints) Tasks 1 & 2 cover every bullet.
+- **Placeholder scan:** none every migration is complete, runnable SQL; every Java find/replace block matches the real current file content read during planning.
+- **Type consistency:** `slug` is a plain `String` on both entities and both DTOs, matching `Content.slug`'s existing type no task treats it as anything else.
+- **Ordering dependency respected:** Task 2's episode fixtures depend on Task 1's `Season.slug` existing only incidentally (both tasks construct a `Season` as a parent fixture) no functional dependency between the two trigger implementations themselves; they could be reordered without breaking anything, but are kept in spec order for readability.
 - **Environment note carried over:** this repo has a known, pre-existing `StorageService` bean-wiring gap that fails a fixed set of `@SpringBootTest`-based test classes in the current dev environment (unrelated to this work). Both new test classes here deliberately use `@DataJpaTest` instead, following `ContentSpecificationsTest`'s established precedent, specifically to avoid that issue.

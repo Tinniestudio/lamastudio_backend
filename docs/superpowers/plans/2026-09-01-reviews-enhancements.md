@@ -4,11 +4,12 @@
 
 **Goal:** Show who wrote each review in the public list, and let a client reliably check whether the current user already has a review on a given content (regardless of its moderation status).
 
-**Architecture:** `ReviewResponse` gains a nullable nested `author` field — populated only by `list()` (batch-fetching `User` rows for the page's reviews, same pattern `PlaybackServiceImpl.getContinueWatching()` already uses for content/episode titles), left `null` everywhere else (`create`/`update`/`moderateStatus`), since those operations are always about the caller's own review. A new `GET /contents/{contentId}/reviews/mine` endpoint adds a single derived-query repository method and one service method.
+**Architecture:** `ReviewResponse` gains a nullable nested `author` field populated only by `list()` (batch-fetching `User` rows for the page's reviews, same pattern `PlaybackServiceImpl.getContinueWatching()` already uses for content/episode titles), left `null` everywhere else (`create`/`update`/`moderateStatus`), since those operations are always about the caller's own review. A new `GET /contents/{contentId}/reviews/mine` endpoint adds a single derived-query repository method and one service method.
 
 **Tech Stack:** Spring Boot, Spring Data JPA, JUnit 5 + Mockito + AssertJ.
 
 **Covers specs:**
+
 - `docs/superpowers/specs/2026-09-01-review-author-attribution-design.md`
 - `docs/superpowers/specs/2026-09-01-my-review-lookup-design.md`
 
@@ -17,14 +18,16 @@
 ## File Structure
 
 **Create:**
+
 - `src/main/java/com/tinniestudio/api/modules/reviews/dto/ReviewAuthorResponse.java`
 
 **Modify:**
-- `src/main/java/com/tinniestudio/api/modules/reviews/dto/ReviewResponse.java` — add `author` field + two-arg factory overload
-- `src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewService.java` (interface) — `list()` gains author enrichment internally (no signature change); add `getMine`
+
+- `src/main/java/com/tinniestudio/api/modules/reviews/dto/ReviewResponse.java` add `author` field + two-arg factory overload
+- `src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewService.java` (interface) `list()` gains author enrichment internally (no signature change); add `getMine`
 - `src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewServiceImpl.java`
-- `src/main/java/com/tinniestudio/api/modules/reviews/repository/ReviewRepository.java` — add `findByUserIdAndContentId`
-- `src/main/java/com/tinniestudio/api/modules/reviews/controller/ReviewController.java` — add `GET .../reviews/mine`
+- `src/main/java/com/tinniestudio/api/modules/reviews/repository/ReviewRepository.java` add `findByUserIdAndContentId`
+- `src/main/java/com/tinniestudio/api/modules/reviews/controller/ReviewController.java` add `GET .../reviews/mine`
 - `src/test/java/com/tinniestudio/api/modules/reviews/service/ReviewServiceTest.java`
 - `src/test/java/com/tinniestudio/api/modules/reviews/controller/ReviewControllerTest.java`
 
@@ -33,6 +36,7 @@
 ### Task 1: Review author attribution
 
 **Files:**
+
 - Create: `src/main/java/com/tinniestudio/api/modules/reviews/dto/ReviewAuthorResponse.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/reviews/dto/ReviewResponse.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewServiceImpl.java`
@@ -40,7 +44,7 @@
 
 - [ ] **Step 1: Create `ReviewAuthorResponse`**
 
-Deliberately minimal — no id, no email, nothing beyond what a review list needs to display.
+Deliberately minimal no id, no email, nothing beyond what a review list needs to display.
 
 ```java
 package com.tinniestudio.api.modules.reviews.dto;
@@ -51,7 +55,7 @@ public record ReviewAuthorResponse(String displayName, String avatarUrl) {
     /**
      * Falls back displayName -> firstName -> a generic label, never to email (a review list is
      * semi-public; email would be a privacy leak the fallback in other parts of the app that use
-     * email as a last resort — e.g. UserProfileServiceImpl's notification-greeting fallback — is
+     * email as a last resort  e.g. UserProfileServiceImpl's notification-greeting fallback  is
      * not appropriate to copy here).
      */
     public static ReviewAuthorResponse from(User u) {
@@ -68,6 +72,7 @@ public record ReviewAuthorResponse(String displayName, String avatarUrl) {
 Add to `ReviewServiceTest`, right after the existing `list_returnsApprovedReviews` test. This requires a `UserRepository` mock, added as a new field on the test class:
 
 Find:
+
 ```java
     @Mock
     private ContentRepository contentRepo;
@@ -77,6 +82,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Mock
     private ContentRepository contentRepo;
@@ -89,6 +95,7 @@ Replace with:
 ```
 
 Add the new test:
+
 ```java
     @Test
     @DisplayName("list: populates author displayName/avatarUrl from a batch user lookup")
@@ -145,7 +152,7 @@ Add the new test:
     }
 
     @Test
-    @DisplayName("create: leaves author null — mutation responses are always about the caller's own review")
+    @DisplayName("create: leaves author null  mutation responses are always about the caller's own review")
     void create_leavesAuthorNull() {
         CreateReviewRequest request = new CreateReviewRequest();
         request.setRating((short) 5);
@@ -172,11 +179,12 @@ Add the new test:
 - [ ] **Step 3: Run to verify these fail to compile**
 
 Run: `cd api-service && ./gradlew test --tests ReviewServiceTest`
-Expected: FAIL to compile — `ReviewResponse` has no `author()` accessor yet, `UserRepository` isn't a known field type here without the import resolving (it does resolve — `UserRepository` already exists; the failure is purely about the missing `author` field on `ReviewResponse`).
+Expected: FAIL to compile `ReviewResponse` has no `author()` accessor yet, `UserRepository` isn't a known field type here without the import resolving (it does resolve `UserRepository` already exists; the failure is purely about the missing `author` field on `ReviewResponse`).
 
 - [ ] **Step 4: Add `author` to `ReviewResponse`**
 
 Find:
+
 ```java
 public record ReviewResponse(
     UUID id, UUID contentId, UUID userId,
@@ -194,6 +202,7 @@ public record ReviewResponse(
 ```
 
 Replace with:
+
 ```java
 public record ReviewResponse(
     UUID id, UUID contentId, UUID userId,
@@ -201,7 +210,7 @@ public record ReviewResponse(
     Instant createdAt, Instant updatedAt,
     ReviewAuthorResponse author
 ) {
-    /** Used by create/update/moderateStatus/getMine — author is always null; see the two-arg overload for list(). */
+    /** Used by create/update/moderateStatus/getMine  author is always null; see the two-arg overload for list(). */
     public static ReviewResponse from(ContentReview r) {
         return from(r, null);
     }
@@ -220,6 +229,7 @@ public record ReviewResponse(
 - [ ] **Step 5: Batch-fetch authors in `ReviewServiceImpl.list()`**
 
 Find:
+
 ```java
     @Override
     @Transactional(readOnly = true)
@@ -231,6 +241,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Override
     @Transactional(readOnly = true)
@@ -254,12 +265,14 @@ Replace with:
 Add the constructor dependency:
 
 Find:
+
 ```java
     private final ReviewRepository reviewRepo;
     private final ContentRepository contentRepo;
 ```
 
 Replace with:
+
 ```java
     private final ReviewRepository reviewRepo;
     private final ContentRepository contentRepo;
@@ -267,6 +280,7 @@ Replace with:
 ```
 
 Add the import at the top of the file:
+
 ```java
 import com.tinniestudio.api.modules.reviews.dto.ReviewAuthorResponse;
 ```
@@ -288,6 +302,7 @@ git commit -m "feat: review list responses include author displayName/avatarUrl"
 ### Task 2: My-review lookup
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/reviews/repository/ReviewRepository.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewService.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewServiceImpl.java`
@@ -335,25 +350,28 @@ Add to `ReviewServiceTest`:
 - [ ] **Step 2: Run to verify it fails**
 
 Run: `cd api-service && ./gradlew test --tests ReviewServiceTest`
-Expected: FAIL to compile — `ReviewService.getMine` doesn't exist.
+Expected: FAIL to compile `ReviewService.getMine` doesn't exist.
 
 - [ ] **Step 3: Add the repository method**
 
 Add to `ReviewRepository`:
+
 ```java
     Optional<ContentReview> findByUserIdAndContentId(UUID userId, UUID contentId);
 ```
 
-(Sound as a unique lookup — not paged — because `uq_review_user_content` on `ContentReview` already guarantees at most one row per user+content pair, the same guarantee `existsByUserIdAndContentId` relies on.)
+(Sound as a unique lookup not paged because `uq_review_user_content` on `ContentReview` already guarantees at most one row per user+content pair, the same guarantee `existsByUserIdAndContentId` relies on.)
 
 - [ ] **Step 4: Add `getMine` to the service interface and implementation**
 
 Add to `ReviewService` (interface):
+
 ```java
     ReviewResponse getMine(UUID userId, UUID contentId);
 ```
 
 Add to `ReviewServiceImpl`:
+
 ```java
     @Override
     @Transactional(readOnly = true)
@@ -373,6 +391,7 @@ Expected: PASS
 - [ ] **Step 6: Add the controller endpoint**
 
 Add to `ReviewController`, near the existing `list`:
+
 ```java
     @Operation(summary = "Get the authenticated user's own review for a content item, regardless of moderation status")
     @GetMapping("/contents/{contentId}/reviews/mine")
@@ -420,7 +439,7 @@ Add to `ReviewControllerTest` (mirror whatever `@WebMvcTest` setup pattern the e
     }
 ```
 
-Check the existing `ReviewControllerTest`'s constant/helper names (`USER_ID`, `getWithContext`, `CONTEXT_PATH`) match `PlaybackControllerTest`'s established convention before finalizing — read the file first if it diverges, since this plan's exploration didn't open `ReviewControllerTest.java` directly.
+Check the existing `ReviewControllerTest`'s constant/helper names (`USER_ID`, `getWithContext`, `CONTEXT_PATH`) match `PlaybackControllerTest`'s established convention before finalizing read the file first if it diverges, since this plan's exploration didn't open `ReviewControllerTest.java` directly.
 
 Run: `cd api-service && ./gradlew test --tests ReviewControllerTest`
 Expected: PASS
@@ -434,7 +453,7 @@ Expected: BUILD SUCCESSFUL.
 
 ```bash
 git add api-service/src/main/java/com/tinniestudio/api/modules/reviews/repository/ReviewRepository.java api-service/src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewService.java api-service/src/main/java/com/tinniestudio/api/modules/reviews/service/ReviewServiceImpl.java api-service/src/main/java/com/tinniestudio/api/modules/reviews/controller/ReviewController.java api-service/src/test/java/com/tinniestudio/api/modules/reviews/service/ReviewServiceTest.java api-service/src/test/java/com/tinniestudio/api/modules/reviews/controller/ReviewControllerTest.java
-git commit -m "feat: GET /contents/{contentId}/reviews/mine — status-agnostic review lookup"
+git commit -m "feat: GET /contents/{contentId}/reviews/mine  status-agnostic review lookup"
 ```
 
 ---
@@ -442,5 +461,5 @@ git commit -m "feat: GET /contents/{contentId}/reviews/mine — status-agnostic 
 ## Self-Review Notes
 
 - **Spec coverage:** Author attribution ✓ (Task 1, including the fallback chain and the explicit "mutations stay null" behavior). My-review lookup ✓ (Task 2, any-status lookup + 404 when absent).
-- **Placeholder scan:** `ReviewControllerTest`'s exact helper names are flagged as unverified (that file wasn't opened during planning) rather than guessed — Task 2 Step 7 says to check before finalizing instead of asserting a convention that might not match.
+- **Placeholder scan:** `ReviewControllerTest`'s exact helper names are flagged as unverified (that file wasn't opened during planning) rather than guessed Task 2 Step 7 says to check before finalizing instead of asserting a convention that might not match.
 - **Type consistency:** `ReviewResponse` gains a trailing `author` field consistently across every construction site touched in this plan (`from(r)`, `from(r, author)`, the controller test's manual `new ReviewResponse(...)` call includes the new 9th positional arg).

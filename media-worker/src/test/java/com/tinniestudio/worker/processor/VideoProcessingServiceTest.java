@@ -32,13 +32,20 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class VideoProcessingServiceTest {
 
-    @Mock VideoAssetRepository videoAssetRepo;
-    @Mock VideoVariantRepository videoVariantRepo;
-    @Mock ProcessingJobRepository processingJobRepo;
-    @Mock FFprobeRunner ffprobeRunner;
-    @Mock FFmpegRunner ffmpegRunner;
-    @Mock WorkerStorageService storageService;
-    @Mock RabbitTemplate rabbitTemplate;
+    @Mock
+    VideoAssetRepository videoAssetRepo;
+    @Mock
+    VideoVariantRepository videoVariantRepo;
+    @Mock
+    ProcessingJobRepository processingJobRepo;
+    @Mock
+    FFprobeRunner ffprobeRunner;
+    @Mock
+    FFmpegRunner ffmpegRunner;
+    @Mock
+    WorkerStorageService storageService;
+    @Mock
+    RabbitTemplate rabbitTemplate;
 
     private WorkerProperties workerProperties;
     private VideoProcessingService service;
@@ -49,9 +56,8 @@ class VideoProcessingServiceTest {
         workerProperties.getProcessing().setTempDir("/tmp/tinniestudio-test");
         workerProperties.getProcessing().setMaxDurationSeconds(14400);
         service = new VideoProcessingService(
-            videoAssetRepo, videoVariantRepo, processingJobRepo,
-            ffprobeRunner, ffmpegRunner, storageService, workerProperties, rabbitTemplate
-        );
+                videoAssetRepo, videoVariantRepo, processingJobRepo,
+                ffprobeRunner, ffmpegRunner, storageService, workerProperties, rabbitTemplate);
     }
 
     private MediaProcessingJobPayload buildPayload(UUID assetId) {
@@ -97,14 +103,14 @@ class VideoProcessingServiceTest {
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE"))
-                .thenReturn(false);
+                    .thenReturn(false);
             when(videoAssetRepo.findById(assetId)).thenReturn(Optional.of(asset));
             when(processingJobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(12_345L);
 
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                120, 1920, 1080, "h264", 5_000_000L, true);
+                    120, 1920, 1080, "h264", 5_000_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
@@ -125,13 +131,13 @@ class VideoProcessingServiceTest {
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE"))
-                .thenReturn(false);
+                    .thenReturn(false);
             when(videoAssetRepo.findById(assetId)).thenReturn(Optional.of(asset));
             when(processingJobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(12_345L);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(
-                new FFprobeRunner.VideoMetadata(120, 1920, 1080, "h264", 5_000_000L, true));
+                    new FFprobeRunner.VideoMetadata(120, 1920, 1080, "h264", 5_000_000L, true));
 
             service.process(payload);
 
@@ -149,13 +155,13 @@ class VideoProcessingServiceTest {
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE"))
-                .thenReturn(false);
+                    .thenReturn(false);
             when(videoAssetRepo.findById(assetId)).thenReturn(Optional.of(asset));
             when(processingJobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(12_345L);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(
-                new FFprobeRunner.VideoMetadata(30, 1920, 1080, "h264", 5_000_000L, true));
+                    new FFprobeRunner.VideoMetadata(30, 1920, 1080, "h264", 5_000_000L, true));
 
             service.process(payload);
 
@@ -178,7 +184,7 @@ class VideoProcessingServiceTest {
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(12_345L);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(
-                new FFprobeRunner.VideoMetadata(120, 1920, 1080, "h264", 5_000_000L, true));
+                    new FFprobeRunner.VideoMetadata(120, 1920, 1080, "h264", 5_000_000L, true));
 
             service.process(payload);
 
@@ -198,7 +204,7 @@ class VideoProcessingServiceTest {
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(12_345L);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(
-                new FFprobeRunner.VideoMetadata(30, 1920, 1080, "h264", 5_000_000L, false));
+                    new FFprobeRunner.VideoMetadata(30, 1920, 1080, "h264", 5_000_000L, false));
 
             service.process(payload);
 
@@ -212,7 +218,7 @@ class VideoProcessingServiceTest {
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE"))
-                .thenReturn(false);
+                    .thenReturn(false);
             when(videoAssetRepo.findById(assetId)).thenReturn(Optional.of(asset));
             when(processingJobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -221,7 +227,7 @@ class VideoProcessingServiceTest {
             stubDownloadCreatesFile(expectedBytes);
 
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                30, 640, 360, "h264", 1_000_000L, true);
+                    30, 640, 360, "h264", 1_000_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
@@ -238,7 +244,7 @@ class VideoProcessingServiceTest {
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE"))
-                .thenReturn(true);
+                    .thenReturn(true);
 
             service.process(payload);
 
@@ -259,7 +265,7 @@ class VideoProcessingServiceTest {
             stubDownloadCreatesFile(1_000L);
 
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                60, 1280, 720, "h264", 2_800_000L, true);
+                    60, 1280, 720, "h264", 2_800_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
@@ -282,13 +288,14 @@ class VideoProcessingServiceTest {
 
             // 20-minute (1200s) source: 1200*3=3600s exceeds the 1800s default timeout.
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                1200, 640, 360, "h264", 800_000L, true);
+                    1200, 640, 360, "h264", 800_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
 
             ArgumentCaptor<Long> timeoutCaptor = ArgumentCaptor.forClass(Long.class);
-            verify(ffmpegRunner).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(), timeoutCaptor.capture());
+            verify(ffmpegRunner).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(),
+                    timeoutCaptor.capture());
             assertThat(timeoutCaptor.getValue()).isEqualTo(3600L);
         }
 
@@ -306,13 +313,14 @@ class VideoProcessingServiceTest {
 
             // 30s trailer: 30*3=90s is well under the 1800s default, so the default wins.
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                30, 640, 360, "h264", 800_000L, true);
+                    30, 640, 360, "h264", 800_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
 
             ArgumentCaptor<Long> timeoutCaptor = ArgumentCaptor.forClass(Long.class);
-            verify(ffmpegRunner).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(), timeoutCaptor.capture());
+            verify(ffmpegRunner).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(),
+                    timeoutCaptor.capture());
             assertThat(timeoutCaptor.getValue()).isEqualTo(1800L);
         }
 
@@ -332,7 +340,7 @@ class VideoProcessingServiceTest {
             stubDownloadCreatesFile(1_000L);
             // 5-hour video exceeds the 1-hour max
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                18000, 1920, 1080, "h264", 5_000_000L, true);
+                    18000, 1920, 1080, "h264", 5_000_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
@@ -356,7 +364,7 @@ class VideoProcessingServiceTest {
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(1_000L);
             when(ffprobeRunner.probe(anyString(), anyBoolean()))
-                .thenThrow(new FFprobeRunner.ValidationException("no audio stream found"));
+                    .thenThrow(new FFprobeRunner.ValidationException("no audio stream found"));
 
             service.process(payload);
 
@@ -376,22 +384,24 @@ class VideoProcessingServiceTest {
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE")).thenReturn(false);
-            // 1st findById: initial load at the top of process(). 2nd: the cancellation check
+            // 1st findById: initial load at the top of process(). 2nd: the cancellation
+            // check
             // before the first (and, at 1080p source, only-first-of-four) transcode tier.
             when(videoAssetRepo.findById(assetId))
-                .thenReturn(Optional.of(asset))
-                .thenReturn(Optional.of(cancelledAsset));
+                    .thenReturn(Optional.of(asset))
+                    .thenReturn(Optional.of(cancelledAsset));
             when(processingJobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(1_000L);
 
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                60, 1920, 1080, "h264", 5_000_000L, true);
+                    60, 1920, 1080, "h264", 5_000_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
 
-            verify(ffmpegRunner, never()).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(), anyLong());
+            verify(ffmpegRunner, never()).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(),
+                    anyString(), anyLong());
             verify(storageService, never()).uploadDirectory(anyString(), any(Path.class));
             verify(videoAssetRepo, never()).save(argThat(a -> "READY".equals(a.getProcessingStatus())));
         }
@@ -405,48 +415,50 @@ class VideoProcessingServiceTest {
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE")).thenReturn(false);
-            // 360p source -> exactly 1 tier (see ResolutionLadder), so the in-loop check only
+            // 360p source -> exactly 1 tier (see ResolutionLadder), so the in-loop check
+            // only
             // fires once (not cancelled yet); the pre-upload check is what catches it.
             // 1st findById: initial load. 2nd: in-loop check before the single 360p tier
             // (not cancelled). 3rd: the pre-UPLOADING_OUTPUT check (cancelled).
             when(videoAssetRepo.findById(assetId))
-                .thenReturn(Optional.of(asset))
-                .thenReturn(Optional.of(asset))
-                .thenReturn(Optional.of(cancelledAsset));
+                    .thenReturn(Optional.of(asset))
+                    .thenReturn(Optional.of(asset))
+                    .thenReturn(Optional.of(cancelledAsset));
             when(processingJobRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(1_000L);
 
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                30, 640, 360, "h264", 800_000L, true);
+                    30, 640, 360, "h264", 800_000L, true);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(meta);
 
             service.process(payload);
 
-            verify(ffmpegRunner, times(1)).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(), anyLong());
+            verify(ffmpegRunner, times(1)).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(),
+                    anyString(), anyLong());
             verify(storageService, never()).uploadDirectory(anyString(), any(Path.class));
             verify(videoVariantRepo, never()).save(any(VideoVariant.class));
             verify(videoAssetRepo, never()).save(argThat(a -> "READY".equals(a.getProcessingStatus())));
         }
 
         @Test
-        void reusesExistingProcessingJobRowOnASecondCallWithTheSameJobIdInsteadOfInsertingADuplicate() throws Exception {
+        void reusesExistingProcessingJobRowOnASecondCallWithTheSameJobIdInsteadOfInsertingADuplicate()
+                throws Exception {
             UUID assetId = UUID.randomUUID();
             VideoAsset asset = buildAsset(assetId);
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             // Deliberately stub the terminal-skip guard to false regardless of what gets
-            // written internally — this isolates getOrCreateJob()'s reuse behavior from the
+            // written internally this isolates getOrCreateJob()'s reuse behavior from the
             // separate "don't write FAILED prematurely" fix (a later task), which this test
             // doesn't depend on.
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE")).thenReturn(false);
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "FAILED")).thenReturn(false);
             when(videoAssetRepo.findById(assetId)).thenReturn(Optional.of(asset));
 
-            java.util.concurrent.atomic.AtomicReference<ProcessingJob> savedJob =
-                new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.concurrent.atomic.AtomicReference<ProcessingJob> savedJob = new java.util.concurrent.atomic.AtomicReference<>();
             when(processingJobRepo.findByJobId(payload.getJobId()))
-                .thenAnswer(inv -> Optional.ofNullable(savedJob.get()));
+                    .thenAnswer(inv -> Optional.ofNullable(savedJob.get()));
             when(processingJobRepo.save(any())).thenAnswer(inv -> {
                 ProcessingJob j = inv.getArgument(0);
                 savedJob.set(j);
@@ -455,7 +467,7 @@ class VideoProcessingServiceTest {
             when(videoAssetRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
             stubDownloadCreatesFile(1_000L);
             when(ffprobeRunner.probe(anyString(), anyBoolean())).thenReturn(
-                new FFprobeRunner.VideoMetadata(30, 640, 360, "h264", 800_000L, true));
+                    new FFprobeRunner.VideoMetadata(30, 640, 360, "h264", 800_000L, true));
 
             service.process(payload);
             ProcessingJob jobAfterFirstCall = savedJob.get();
@@ -465,9 +477,9 @@ class VideoProcessingServiceTest {
             ProcessingJob jobAfterSecondCall = savedJob.get();
 
             assertThat(jobAfterSecondCall)
-                .as("the second call must reuse the same ProcessingJob entity, not construct a new one "
-                    + "(which would violate the DB-level unique constraint on jobId)")
-                .isSameAs(jobAfterFirstCall);
+                    .as("the second call must reuse the same ProcessingJob entity, not construct a new one "
+                            + "(which would violate the DB-level unique constraint on jobId)")
+                    .isSameAs(jobAfterFirstCall);
             assertThat(jobAfterSecondCall.getAttempt()).isEqualTo(2);
         }
 
@@ -477,17 +489,19 @@ class VideoProcessingServiceTest {
             VideoAsset asset = buildAsset(assetId);
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
-            // With the fix, a retryable failure never writes job.status="FAILED", so this guard
-            // must keep returning false across both attempts — reproducing the original bug would
-            // require it to flip true after attempt 1, which is exactly what the fix prevents.
+            // With the fix, a retryable failure never writes job.status="FAILED", so this
+            // guard
+            // must keep returning false across both attempts reproducing the original bug
+            // would
+            // require it to flip true after attempt 1, which is exactly what the fix
+            // prevents.
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE")).thenReturn(false);
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "FAILED")).thenReturn(false);
             when(videoAssetRepo.findById(assetId)).thenReturn(Optional.of(asset));
 
-            java.util.concurrent.atomic.AtomicReference<ProcessingJob> savedJob =
-                new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.concurrent.atomic.AtomicReference<ProcessingJob> savedJob = new java.util.concurrent.atomic.AtomicReference<>();
             when(processingJobRepo.findByJobId(payload.getJobId()))
-                .thenAnswer(inv -> Optional.ofNullable(savedJob.get()));
+                    .thenAnswer(inv -> Optional.ofNullable(savedJob.get()));
             when(processingJobRepo.save(any())).thenAnswer(inv -> {
                 ProcessingJob j = inv.getArgument(0);
                 savedJob.set(j);
@@ -497,30 +511,31 @@ class VideoProcessingServiceTest {
             stubDownloadCreatesFile(1_000L);
 
             FFprobeRunner.VideoMetadata meta = new FFprobeRunner.VideoMetadata(
-                60, 1280, 720, "h264", 2_800_000L, true);
-            // Attempt 1: ffprobe throws a retryable error. Attempt 2 (same jobId): succeeds.
+                    60, 1280, 720, "h264", 2_800_000L, true);
+            // Attempt 1: ffprobe throws a retryable error. Attempt 2 (same jobId):
+            // succeeds.
             when(ffprobeRunner.probe(anyString(), anyBoolean()))
-                .thenThrow(new RuntimeException("transient ffprobe failure"))
-                .thenReturn(meta);
+                    .thenThrow(new RuntimeException("transient ffprobe failure"))
+                    .thenReturn(meta);
 
             // Attempt 1
             assertThatThrownBy(() -> service.process(payload))
-                .isInstanceOf(VideoProcessingService.RetryableProcessingException.class);
+                    .isInstanceOf(VideoProcessingService.RetryableProcessingException.class);
 
             assertThat(savedJob.get().getStatus())
-                .as("a retryable failure must not write a terminal job status")
-                .isNotEqualTo("FAILED");
+                    .as("a retryable failure must not write a terminal job status")
+                    .isNotEqualTo("FAILED");
             assertThat(savedJob.get().getErrorMessage()).contains("transient ffprobe failure");
             verify(videoAssetRepo, never()).save(argThat(a -> "FAILED".equals(a.getProcessingStatus())));
             ProcessingJob jobAfterAttempt1 = savedJob.get();
 
-            // Attempt 2 — must actually re-run ffprobe/transcode, not be silently skipped.
+            // Attempt 2 must actually re-run ffprobe/transcode, not be silently skipped.
             service.process(payload);
 
             verify(ffprobeRunner, times(2)).probe(anyString(), anyBoolean());
             assertThat(savedJob.get())
-                .as("attempt 2 must reuse the same ProcessingJob row, not insert a duplicate")
-                .isSameAs(jobAfterAttempt1);
+                    .as("attempt 2 must reuse the same ProcessingJob row, not insert a duplicate")
+                    .isSameAs(jobAfterAttempt1);
             assertThat(savedJob.get().getStatus()).isEqualTo("DONE");
             assertThat(savedJob.get().getAttempt()).isEqualTo(2);
             verify(videoAssetRepo, atLeastOnce()).save(argThat(a -> "READY".equals(a.getProcessingStatus())));

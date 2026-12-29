@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gradle × Spring Boot — TinnieStudio Deep Dive</title>
+  <title>Gradle × Spring Boot  TinnieStudio Deep Dive</title>
 </head>
 <body>
 <style>
@@ -424,7 +424,7 @@ ol.steps li .step-desc  { font-size: 13px; color: var(--text-2); }
 <div class="hero">
   <div class="hero-eyebrow">Developer Education · TinnieStudio Project</div>
   <h1>Gradle × Spring Boot<br><em>How It All Actually Works</em></h1>
-  <p class="hero-sub">From source file to running API — every stage explained, anchored in the real code you're building.</p>
+  <p class="hero-sub">From source file to running API  every stage explained, anchored in the real code you're building.</p>
 
   <div class="pipeline">
     <div class="pipeline-title">Full build & runtime pipeline</div>
@@ -499,15 +499,15 @@ ol.steps li .step-desc  { font-size: 13px; color: var(--text-2); }
   <div class="layers">
     <div class="layer" data-num="1">
       <div class="layer-name">🔨 Gradle</div>
-      <div class="layer-desc">Build tool — manages dependencies, compiles code, runs tests, packages the JAR. Knows nothing about Spring.</div>
+      <div class="layer-desc">Build tool  manages dependencies, compiles code, runs tests, packages the JAR. Knows nothing about Spring.</div>
     </div>
     <div class="layer" data-num="2">
       <div class="layer-name">☕ JVM</div>
-      <div class="layer-desc">Runtime — loads `.class` bytecode, manages memory (heap/GC), runs threads. Knows nothing about Gradle or Spring.</div>
+      <div class="layer-desc">Runtime  loads `.class` bytecode, manages memory (heap/GC), runs threads. Knows nothing about Gradle or Spring.</div>
     </div>
     <div class="layer" data-num="3" class="highlight">
       <div class="layer-name">🌱 Spring Boot</div>
-      <div class="layer-desc">Application framework — scans your code for annotations, wires beans together, starts an embedded web server. Runs inside the JVM.</div>
+      <div class="layer-desc">Application framework  scans your code for annotations, wires beans together, starts an embedded web server. Runs inside the JVM.</div>
     </div>
   </div>
 
@@ -526,11 +526,11 @@ ol.steps li .step-desc  { font-size: 13px; color: var(--text-2); }
   <div class="pre-label">Directory tree</div>
   <pre><span class="cmt"># Root</span>
 tinniestudio/
-├── build.gradle          <span class="cmt"># Root build — shared config for ALL modules</span>
+├── build.gradle          <span class="cmt"># Root build  shared config for ALL modules</span>
 ├── settings.gradle       <span class="cmt"># Declares which modules exist</span>
 ├── gradle/wrapper/       <span class="cmt"># Pinned Gradle version (8.8)</span>
 │
-├── api-service/          <span class="cmt"># Module 1 — REST API on port 8080</span>
+├── api-service/          <span class="cmt"># Module 1  REST API on port 8080</span>
 │   ├── build.gradle      <span class="cmt"># api-service specific deps (JPA, RabbitMQ, etc)</span>
 │   └── src/main/
 │       ├── java/         <span class="cmt"># All .java source files</span>
@@ -538,11 +538,11 @@ tinniestudio/
 │           ├── application.yml   <span class="cmt"># Spring config</span>
 │           └── db/migration/     <span class="cmt"># Flyway SQL scripts</span>
 │
-└── media-worker/         <span class="cmt"># Module 2 — Video processing worker</span>
+└── media-worker/         <span class="cmt"># Module 2  Video processing worker</span>
     ├── build.gradle
     └── src/main/java/</pre>
 
-  <div class="pre-label">settings.gradle — root module registry</div>
+  <div class="pre-label">settings.gradle  root module registry</div>
   <pre><span class="fn">rootProject</span>.name = <span class="str">'tinniestudio'</span>
 <span class="fn">include</span>(<span class="str">'api-service'</span>, <span class="str">'media-worker'</span>)</pre>
 
@@ -557,14 +557,14 @@ tinniestudio/
   <h2 class="section-title">What is Gradle?</h2>
   <p>Gradle is a <strong>build automation tool</strong>. It's a program that runs <em>on your machine</em> (not in production) and performs the steps needed to turn your source code into a running program.</p>
 
-  <h3 class="sub-title">build.gradle — the build script</h3>
+  <h3 class="sub-title">build.gradle  the build script</h3>
   <p>This is a Groovy (or Kotlin) script that Gradle executes to understand your project.</p>
 
-  <div class="pre-label">api-service/build.gradle — annotated</div>
+  <div class="pre-label">api-service/build.gradle  annotated</div>
   <pre><span class="ann">plugins</span> {
     <span class="cmt">// Adds Spring Boot tasks: bootRun, bootJar, bootBuildImage</span>
     id <span class="str">'org.springframework.boot'</span> version <span class="str">'3.3.5'</span>
-    <span class="cmt">// Imports Spring's BOM — pins all dep versions so you don't specify them</span>
+    <span class="cmt">// Imports Spring's BOM  pins all dep versions so you don't specify them</span>
     id <span class="str">'io.spring.dependency-management'</span> version <span class="str">'1.1.4'</span>
     id <span class="str">'java'</span>           <span class="cmt">// Adds: compileJava, test, jar tasks</span>
 }
@@ -595,8 +595,8 @@ java {
 <!-- ─── TASK GRAPH ──────────────────────────────────────────── -->
 <div class="section" id="gradle-tasks">
   <div class="section-badge">Gradle</div>
-  <h2 class="section-title">Task Graph — How Builds Actually Run</h2>
-  <p>Gradle doesn't run steps linearly — it builds a <strong>directed acyclic graph (DAG)</strong> of tasks and runs them in dependency order. When you run <code>bootRun</code>, Gradle figures out everything that must happen first.</p>
+  <h2 class="section-title">Task Graph  How Builds Actually Run</h2>
+  <p>Gradle doesn't run steps linearly  it builds a <strong>directed acyclic graph (DAG)</strong> of tasks and runs them in dependency order. When you run <code>bootRun</code>, Gradle figures out everything that must happen first.</p>
 
   <h3 class="sub-title">The bootRun dependency chain</h3>
 
@@ -618,17 +618,17 @@ java {
     </div>
     <div class="flow-row" style="grid-template-columns: 1fr 1fr 1fr">
       <div class="flow-cell"><h4>classes</h4></div>
-      <div class="flow-cell"><p>Lifecycle task — depends on both above. Running it guarantees both are done.</p></div>
+      <div class="flow-cell"><p>Lifecycle task  depends on both above. Running it guarantees both are done.</p></div>
       <div class="flow-cell"><p>(no new files)</p></div>
     </div>
     <div class="flow-row" style="grid-template-columns: 1fr 1fr 1fr" style="background:var(--accent-bg)">
       <div class="flow-cell"><h4 style="color:var(--accent)">bootRun</h4></div>
-      <div class="flow-cell"><p>Starts the JVM with the compiled classes + resources + all dependency JARs on the classpath. No JAR is built — runs directly from the build folder.</p></div>
+      <div class="flow-cell"><p>Starts the JVM with the compiled classes + resources + all dependency JARs on the classpath. No JAR is built  runs directly from the build folder.</p></div>
       <div class="flow-cell"><p>Running process on port 8080</p></div>
     </div>
   </div>
 
-  <h3 class="sub-title">Incremental compilation — why rebuilds are fast</h3>
+  <h3 class="sub-title">Incremental compilation  why rebuilds are fast</h3>
   <p>Gradle tracks the <em>inputs and outputs</em> of every task. If <code>AuthController.java</code> hasn't changed since last run, <code>compileJava</code> shows <code>UP-TO-DATE</code> and is skipped entirely. This is why a second <code>./gradlew test</code> runs in 3 seconds when the first took 2 minutes.</p>
 
   <div class="pre-label">UP-TO-DATE output you saw earlier</div>
@@ -644,7 +644,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <div class="section" id="gradle-deps">
   <div class="section-badge">Gradle</div>
   <h2 class="section-title">Dependency Resolution</h2>
-  <p>When you declare <code>implementation 'org.springframework.boot:spring-boot-starter-web'</code>, Gradle needs to download that JAR — plus every JAR <em>it</em> depends on, recursively. This is the <strong>dependency graph</strong>.</p>
+  <p>When you declare <code>implementation 'org.springframework.boot:spring-boot-starter-web'</code>, Gradle needs to download that JAR  plus every JAR <em>it</em> depends on, recursively. This is the <strong>dependency graph</strong>.</p>
 
   <div class="pre-label">What spring-boot-starter-web actually pulls in</div>
   <pre>spring-boot-starter-web
@@ -679,12 +679,12 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
         <tr><td><code>bootRun</code></td><td>Runs app directly from build output. No JAR produced.</td><td>Local development</td></tr>
         <tr><td><code>bootJar</code></td><td>Packages everything into one <em>executable</em> fat JAR with all dependencies inside.</td><td>Deploying to a server</td></tr>
         <tr><td><code>bootBuildImage</code></td><td>Uses Cloud Native Buildpacks to create a Docker image without a Dockerfile.</td><td>Container deployments</td></tr>
-        <tr><td><code>bootTestRun</code></td><td>Like <code>bootRun</code> but with test-scope classpath — includes test utilities.</td><td>Integration testing</td></tr>
+        <tr><td><code>bootTestRun</code></td><td>Like <code>bootRun</code> but with test-scope classpath  includes test utilities.</td><td>Integration testing</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3 class="sub-title">The fat JAR — how it works</h3>
+  <h3 class="sub-title">The fat JAR  how it works</h3>
   <p>A standard JAR only contains your code. A Spring Boot fat JAR (built by <code>bootJar</code>) contains:</p>
 
   <div class="pre-label">Inside api-service.jar</div>
@@ -709,7 +709,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <div class="section" id="java-source">
   <div class="section-badge">Java Compilation</div>
   <h2 class="section-title">Source → Bytecode</h2>
-  <p>Java is a <strong>compiled language</strong>. Your <code>.java</code> source files are not executed directly — they're translated into an intermediate form called <strong>bytecode</strong> first.</p>
+  <p>Java is a <strong>compiled language</strong>. Your <code>.java</code> source files are not executed directly  they're translated into an intermediate form called <strong>bytecode</strong> first.</p>
 
   <ol class="steps">
     <li>
@@ -727,7 +727,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
     <li>
       <div class="step-body">
         <div class="step-title">Output: NotificationController.class</div>
-        <div class="step-desc">A binary file containing JVM instructions — not machine code, but a portable intermediate format. One <code>.java</code> file → one or more <code>.class</code> files (inner classes get their own files).</div>
+        <div class="step-desc">A binary file containing JVM instructions  not machine code, but a portable intermediate format. One <code>.java</code> file → one or more <code>.class</code> files (inner classes get their own files).</div>
       </div>
     </li>
     <li>
@@ -738,7 +738,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
     </li>
   </ol>
 
-  <div class="pre-label">Annotation processing — what Lombok actually generates</div>
+  <div class="pre-label">Annotation processing  what Lombok actually generates</div>
   <pre><span class="cmt">// What you write:</span>
 <span class="ann">@Getter</span> <span class="ann">@RequiredArgsConstructor</span>
 <span class="kw">public class</span> <span class="typ">NotificationService</span> {
@@ -761,7 +761,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <div class="section" id="java-jvm">
   <div class="section-badge">Java Compilation</div>
   <h2 class="section-title">JVM & Class Loading</h2>
-  <p>The JVM is a virtual machine — it executes bytecode the same way regardless of the underlying OS or hardware. Class loading is how bytecode gets from the JAR file into executable memory.</p>
+  <p>The JVM is a virtual machine  it executes bytecode the same way regardless of the underlying OS or hardware. Class loading is how bytecode gets from the JAR file into executable memory.</p>
 
   <h3 class="sub-title">The ClassLoader hierarchy</h3>
   <div class="layers">
@@ -784,13 +784,13 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
   </div>
 
   <h3 class="sub-title">Lazy loading</h3>
-  <p>Classes are not loaded at startup — they're loaded the <em>first time</em> they're referenced. This is why Spring's context initialization log shows classes being scanned: Spring forces each bean class to load so it can inspect its annotations.</p>
+  <p>Classes are not loaded at startup  they're loaded the <em>first time</em> they're referenced. This is why Spring's context initialization log shows classes being scanned: Spring forces each bean class to load so it can inspect its annotations.</p>
 </div>
 
 <!-- ─── JIT ───────────────────────────────────────────────── -->
 <div class="section" id="java-jit">
   <div class="section-badge">Java Compilation</div>
-  <h2 class="section-title">JIT — Why Java Gets Faster Over Time</h2>
+  <h2 class="section-title">JIT  Why Java Gets Faster Over Time</h2>
   <p>The JVM starts by <em>interpreting</em> bytecode (slow), but watches which methods are called most often. Hot methods get <strong>Just-in-Time compiled</strong> by the JIT compiler to native machine code (fast). This is why Java apps sometimes feel slow for the first few requests.</p>
 
   <div class="flow-grid">
@@ -822,7 +822,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 
   <div class="callout tip">
     <div class="callout-head">For TinnieStudio</div>
-    <p>Your endpoints like <code>GET /contents</code> that receive many requests will JIT-compile quickly. Rarely-called admin endpoints like <code>DELETE /admin/notification-templates/{id}</code> may stay interpreted — and that's fine, since they're not in the hot path.</p>
+    <p>Your endpoints like <code>GET /contents</code> that receive many requests will JIT-compile quickly. Rarely-called admin endpoints like <code>DELETE /admin/notification-templates/{id}</code> may stay interpreted  and that's fine, since they're not in the hot path.</p>
   </div>
 </div>
 
@@ -831,20 +831,20 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <!-- ─── SPRING BOOT ────────────────────────────────────────── -->
 <div class="section" id="spring-boot">
   <div class="section-badge">Spring Boot</div>
-  <h2 class="section-title">The Boot Process — What Happens in 12 Seconds</h2>
+  <h2 class="section-title">The Boot Process  What Happens in 12 Seconds</h2>
   <p>When <code>./gradlew :api-service:bootRun</code> starts, Spring Boot runs through a fixed startup sequence before your first request can be served.</p>
 
   <ol class="steps">
     <li>
       <div class="step-body">
-        <div class="step-title">JVM starts — main() called</div>
+        <div class="step-title">JVM starts  main() called</div>
         <div class="step-desc"><code>ApiServiceApplication.main()</code> calls <code>SpringApplication.run()</code>. This is the single entry point into Spring.</div>
       </div>
     </li>
     <li>
       <div class="step-body">
         <div class="step-title">ApplicationContext created</div>
-        <div class="step-desc">Spring creates a <code>AnnotationConfigServletWebServerApplicationContext</code> — the container that will hold every bean. Think of it as a giant Map of name → bean instance.</div>
+        <div class="step-desc">Spring creates a <code>AnnotationConfigServletWebServerApplicationContext</code>  the container that will hold every bean. Think of it as a giant Map of name → bean instance.</div>
       </div>
     </li>
     <li>
@@ -862,7 +862,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
     <li>
       <div class="step-body">
         <div class="step-title">Beans instantiated and wired</div>
-        <div class="step-desc">Spring creates one instance of each bean. Constructor arguments are resolved by type — this is dependency injection. <code>@RequiredArgsConstructor</code> + Lombok = Spring injects via the generated constructor.</div>
+        <div class="step-desc">Spring creates one instance of each bean. Constructor arguments are resolved by type  this is dependency injection. <code>@RequiredArgsConstructor</code> + Lombok = Spring injects via the generated constructor.</div>
       </div>
     </li>
     <li>
@@ -896,7 +896,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <!-- ─── AUTO-CONFIG ───────────────────────────────────────── -->
 <div class="section" id="spring-autoconfig">
   <div class="section-badge">Spring Boot</div>
-  <h2 class="section-title">Auto-Configuration — The "Magic"</h2>
+  <h2 class="section-title">Auto-Configuration  The "Magic"</h2>
   <p>Auto-configuration is how Spring Boot avoids pages of XML config. It's based on a simple idea: <em>if a class exists on the classpath, configure a bean for it automatically.</em></p>
 
   <p>The mechanism is <code>@ConditionalOn*</code> annotations on auto-config classes:</p>
@@ -936,16 +936,16 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <!-- ─── BEAN LIFECYCLE ───────────────────────────────────── -->
 <div class="section" id="spring-beans">
   <div class="section-badge">Spring Boot</div>
-  <h2 class="section-title">Bean Lifecycle — Dependency Injection</h2>
+  <h2 class="section-title">Bean Lifecycle  Dependency Injection</h2>
   <p>A <strong>bean</strong> is an object whose lifecycle is managed by Spring. Spring creates it, injects its dependencies, and (if needed) destroys it on shutdown.</p>
 
-  <div class="pre-label">How NotificationServiceImpl gets wired — traced end to end</div>
+  <div class="pre-label">How NotificationServiceImpl gets wired  traced end to end</div>
   <pre><span class="cmt">// 1. You declare the class as a @Service component</span>
 <span class="ann">@Service</span>
 <span class="ann">@RequiredArgsConstructor</span>
 <span class="kw">public class</span> <span class="typ">NotificationServiceImpl</span> <span class="kw">implements</span> <span class="typ">NotificationService</span> {
 
-    <span class="cmt">// 2. Spring sees these final fields — it needs to provide them</span>
+    <span class="cmt">// 2. Spring sees these final fields  it needs to provide them</span>
     <span class="kw">private final</span> <span class="typ">NotificationRepository</span>       notifRepo;
     <span class="kw">private final</span> <span class="typ">NotificationTemplateRepository</span> templateRepo;
     <span class="kw">private final</span> <span class="typ">NotificationPreferenceRepository</span> prefRepo;
@@ -955,7 +955,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <span class="kw">public interface</span> <span class="typ">NotificationRepository</span>
     <span class="kw">extends</span> <span class="typ">JpaRepository</span>&lt;<span class="typ">Notification</span>, <span class="typ">UUID</span>&gt; { }
 <span class="cmt">// Spring Data JPA auto-generates a proxy class implementing this interface
-// and registers it as a bean — no @Repository annotation needed</span>
+// and registers it as a bean  no @Repository annotation needed</span>
 
 <span class="cmt">// 4. When Spring creates NotificationServiceImpl, Lombok's generated
 //    constructor is called with the resolved beans:</span>
@@ -971,14 +971,14 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 
   <div class="callout info">
     <div class="callout-head">Interface, not implementation</div>
-    <p><code>NotificationController</code> depends on <code>NotificationService</code> (the interface), not <code>NotificationServiceImpl</code>. Spring looks for a bean that implements that interface and injects it. This is why tests can inject a <code>@MockBean NotificationService</code> — the mock also implements the interface.</p>
+    <p><code>NotificationController</code> depends on <code>NotificationService</code> (the interface), not <code>NotificationServiceImpl</code>. Spring looks for a bean that implements that interface and injects it. This is why tests can inject a <code>@MockBean NotificationService</code>  the mock also implements the interface.</p>
   </div>
 </div>
 
 <!-- ─── WEB LAYER ─────────────────────────────────────────── -->
 <div class="section" id="spring-web">
   <div class="section-badge">Spring Boot</div>
-  <h2 class="section-title">Web Layer — From HTTP Request to Response</h2>
+  <h2 class="section-title">Web Layer  From HTTP Request to Response</h2>
   <p>Every HTTP request passes through a chain of components before reaching your controller method.</p>
 
   <div class="layers">
@@ -988,7 +988,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
     </div>
     <div class="layer" data-num="2">
       <div class="layer-name">SecurityFilterChain</div>
-      <div class="layer-desc">Your <code>JwtAuthenticationFilter</code> runs here — extracts JWT from header, validates it, sets <code>SecurityContextHolder</code> with the user's identity. If invalid: returns 401 before hitting any controller.</div>
+      <div class="layer-desc">Your <code>JwtAuthenticationFilter</code> runs here  extracts JWT from header, validates it, sets <code>SecurityContextHolder</code> with the user's identity. If invalid: returns 401 before hitting any controller.</div>
     </div>
     <div class="layer" data-num="3">
       <div class="layer-name">RateLimitAspect</div>
@@ -1035,7 +1035,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <!-- ─── SECURITY ──────────────────────────────────────────── -->
 <div class="section" id="layer-security">
   <div class="section-badge">TinnieStudio Layer</div>
-  <h2 class="section-title">Security — How Auth Works</h2>
+  <h2 class="section-title">Security  How Auth Works</h2>
 
   <div class="badge-row">
     <span class="badge badge-amber">JWT</span>
@@ -1053,7 +1053,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
     <span class="kw">if</span> (token != <span class="kw">null</span> &amp;&amp; jwtProvider.<span class="fn">isValid</span>(token)) {
         <span class="typ">UUID</span> userId = jwtProvider.<span class="fn">getUserId</span>(token);
         <span class="typ">UserDetails</span> user = userDetailsService.<span class="fn">loadUserById</span>(userId);
-        <span class="cmt">// Puts identity into SecurityContext — available for the whole request</span>
+        <span class="cmt">// Puts identity into SecurityContext  available for the whole request</span>
         <span class="typ">SecurityContextHolder</span>.<span class="fn">getContext</span>().<span class="fn">setAuthentication</span>(
             <span class="kw">new</span> <span class="typ">UsernamePasswordAuthenticationToken</span>(user, <span class="kw">null</span>, user.<span class="fn">getAuthorities</span>())
         );
@@ -1067,7 +1067,7 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
 <!-- ─── JPA + FLYWAY ──────────────────────────────────────── -->
 <div class="section" id="layer-db">
   <div class="section-badge">TinnieStudio Layer</div>
-  <h2 class="section-title">JPA + Flyway — Database Layer</h2>
+  <h2 class="section-title">JPA + Flyway  Database Layer</h2>
 
   <div class="badge-row">
     <span class="badge badge-blue">Flyway</span>
@@ -1089,11 +1089,11 @@ BUILD SUCCESSFUL in <span class="num">3s</span>    <span class="cmt"># vs 2m 7s 
     </div>
     <div class="flow-row" style="grid-template-columns: 1fr 2fr">
       <div class="flow-cell"><h4>Hibernate/JPA</h4></div>
-      <div class="flow-cell"><p>Object-Relational Mapper. Translates between your <code>@Entity</code> Java objects and SQL rows. Generates <code>SELECT</code>/<code>INSERT</code>/<code>UPDATE</code> statements from JPQL or method names like <code>findByUserId</code>. <code>ddl-auto: none</code> means Hibernate does <em>not</em> touch the schema — Flyway owns it.</p></div>
+      <div class="flow-cell"><p>Object-Relational Mapper. Translates between your <code>@Entity</code> Java objects and SQL rows. Generates <code>SELECT</code>/<code>INSERT</code>/<code>UPDATE</code> statements from JPQL or method names like <code>findByUserId</code>. <code>ddl-auto: none</code> means Hibernate does <em>not</em> touch the schema  Flyway owns it.</p></div>
     </div>
     <div class="flow-row" style="grid-template-columns: 1fr 2fr">
       <div class="flow-cell"><h4>Spring Data JPA</h4></div>
-      <div class="flow-cell"><p>Interface magic. You write <code>interface NotificationRepository extends JpaRepository&lt;Notification, UUID&gt;</code>. Spring Data generates a proxy class at startup that implements every method — no boilerplate SQL needed.</p></div>
+      <div class="flow-cell"><p>Interface magic. You write <code>interface NotificationRepository extends JpaRepository&lt;Notification, UUID&gt;</code>. Spring Data generates a proxy class at startup that implements every method  no boilerplate SQL needed.</p></div>
     </div>
   </div>
 
@@ -1111,7 +1111,7 @@ LIMIT ? OFFSET ?</span></pre>
 <!-- ─── RABBITMQ ───────────────────────────────────────────── -->
 <div class="section" id="layer-rabbit">
   <div class="section-badge">TinnieStudio Layer</div>
-  <h2 class="section-title">RabbitMQ — Async Messaging</h2>
+  <h2 class="section-title">RabbitMQ  Async Messaging</h2>
 
   <div class="badge-row">
     <span class="badge badge-amber">Publisher</span>
@@ -1119,9 +1119,9 @@ LIMIT ? OFFSET ?</span></pre>
     <span class="badge badge-blue">AMQP</span>
   </div>
 
-  <p>RabbitMQ decouples producers from consumers. The <strong>media-worker</strong> publishes a message when video processing completes. The <strong>api-service</strong> receives it independently — no direct call between the two services.</p>
+  <p>RabbitMQ decouples producers from consumers. The <strong>media-worker</strong> publishes a message when video processing completes. The <strong>api-service</strong> receives it independently  no direct call between the two services.</p>
 
-  <div class="pre-label">Message flow — video processing completes</div>
+  <div class="pre-label">Message flow  video processing completes</div>
   <pre><span class="cmt">// media-worker/VideoProcessingService.java (publisher)</span>
 rabbitTemplate.<span class="fn">convertAndSend</span>(
     <span class="str">"tinniestudio.direct"</span>,      <span class="cmt">// exchange</span>
@@ -1147,21 +1147,21 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
 
   <div class="callout info">
     <div class="callout-head">Why the RabbitMQ errors on local bootRun?</div>
-    <p>Spring AMQP's listener containers start immediately and try to connect to <code>localhost:5672</code>. Without a broker running locally, they log <code>Connection refused</code> and retry every 30 seconds. The app still starts and serves HTTP — RabbitMQ is only needed for async message processing, not for the API itself.</p>
+    <p>Spring AMQP's listener containers start immediately and try to connect to <code>localhost:5672</code>. Without a broker running locally, they log <code>Connection refused</code> and retry every 30 seconds. The app still starts and serves HTTP  RabbitMQ is only needed for async message processing, not for the API itself.</p>
   </div>
 </div>
 
 <!-- ─── REDIS ─────────────────────────────────────────────── -->
 <div class="section" id="layer-redis">
   <div class="section-badge">TinnieStudio Layer</div>
-  <h2 class="section-title">Redis — Caching & Rate Limiting</h2>
+  <h2 class="section-title">Redis  Caching & Rate Limiting</h2>
 
   <p>Redis is used for two distinct purposes in TinnieStudio, both backed by the same Redis server:</p>
 
   <div class="flow-grid">
     <div class="flow-row" style="grid-template-columns: 1fr 2fr">
       <div class="flow-cell"><h4>Response Caching</h4></div>
-      <div class="flow-cell"><p>Spring's <code>@Cacheable</code> annotation stores method return values in Redis with a TTL. Next call with same args → return from Redis, skip DB query. Used for category lists, subscription plans — data that changes rarely.</p></div>
+      <div class="flow-cell"><p>Spring's <code>@Cacheable</code> annotation stores method return values in Redis with a TTL. Next call with same args → return from Redis, skip DB query. Used for category lists, subscription plans  data that changes rarely.</p></div>
     </div>
     <div class="flow-row" style="grid-template-columns: 1fr 2fr">
       <div class="flow-cell"><h4>Rate Limiting</h4></div>
@@ -1169,7 +1169,7 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
     </div>
   </div>
 
-  <div class="pre-label">Rate limit check — behind the @RateLimit annotation</div>
+  <div class="pre-label">Rate limit check  behind the @RateLimit annotation</div>
   <pre><span class="cmt">// RateLimitAspect intercepts methods annotated with @RateLimit
 // Before the method runs:</span>
 <span class="typ">String</span> key = <span class="str">"ratelimit:"</span> + strategy + <span class="str">":"</span> + identifier + <span class="str">":"</span> + endpoint;
@@ -1186,9 +1186,9 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
 <!-- ─── SCHEDULED JOBS ─────────────────────────────────────── -->
 <div class="section" id="layer-jobs">
   <div class="section-badge">TinnieStudio Layer</div>
-  <h2 class="section-title">Scheduled Jobs — ShedLock</h2>
+  <h2 class="section-title">Scheduled Jobs  ShedLock</h2>
 
-  <p>Spring's <code>@Scheduled</code> fires a method on a timer. But in a multi-instance deployment, all instances fire at the same time — causing duplicate runs. <strong>ShedLock</strong> prevents this using a database lock.</p>
+  <p>Spring's <code>@Scheduled</code> fires a method on a timer. But in a multi-instance deployment, all instances fire at the same time  causing duplicate runs. <strong>ShedLock</strong> prevents this using a database lock.</p>
 
   <div class="pre-label">How ShedLock prevents duplicate job runs</div>
   <pre><span class="ann">@Scheduled</span>(cron = <span class="str">"0 0 2 * * *"</span>)       <span class="cmt">// Fire at 02:00 UTC daily</span>
@@ -1215,10 +1215,10 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
   <h2 class="section-title">Testing Architecture</h2>
   <p>TinnieStudio uses two testing patterns, each loading a different slice of the application.</p>
 
-  <h3 class="sub-title">@WebMvcTest — controller layer only</h3>
+  <h3 class="sub-title">@WebMvcTest  controller layer only</h3>
   <p>Loads only the web layer: your controller, Spring MVC config, and Jackson. No database, no real services.</p>
 
-  <div class="pre-label">NotificationControllerTest.java — annotated</div>
+  <div class="pre-label">NotificationControllerTest.java  annotated</div>
   <pre><span class="ann">@WebMvcTest</span>(controllers = <span class="typ">NotificationController</span>.<span class="kw">class</span>)
 <span class="cmt">// ↑ Loads ONLY NotificationController and MVC infrastructure.
 //   Does NOT start the full Spring context, Flyway, or DB.</span>
@@ -1227,7 +1227,7 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
 <span class="kw">class</span> <span class="typ">NotificationControllerTest</span> {
 
     <span class="ann">@Autowired</span> <span class="typ">MockMvc</span> mockMvc;
-    <span class="cmt">// ↑ Fake HTTP client — fires requests directly into the DispatcherServlet
+    <span class="cmt">// ↑ Fake HTTP client  fires requests directly into the DispatcherServlet
     //   without a real network connection or Tomcat</span>
 
     <span class="ann">@MockBean</span> <span class="typ">NotificationService</span> notificationService;
@@ -1249,12 +1249,12 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
         mockMvc.<span class="fn">perform</span>(<span class="fn">get</span>(<span class="str">"/notifications/unread-count"</span>))
             .<span class="fn">andExpect</span>(<span class="fn">status</span>().<span class="fn">isOk</span>())
             .<span class="fn">andExpect</span>(<span class="fn">jsonPath</span>(<span class="str">"$.data.count"</span>).<span class="fn">value</span>(<span class="num">3</span>));
-        <span class="cmt">// ↑ $.data.count — because SuccessResponseWrapper wraps: {success, data, message}</span>
+        <span class="cmt">// ↑ $.data.count  because SuccessResponseWrapper wraps: {success, data, message}</span>
     }
 }</pre>
 
-  <h3 class="sub-title">@ExtendWith(MockitoExtension) — pure unit test</h3>
-  <p>No Spring at all. Just Mockito. Tests one class in complete isolation — fastest possible tests.</p>
+  <h3 class="sub-title">@ExtendWith(MockitoExtension)  pure unit test</h3>
+  <p>No Spring at all. Just Mockito. Tests one class in complete isolation  fastest possible tests.</p>
 
   <div class="pre-label">AnalyticsConsumerTest.java</div>
   <pre><span class="ann">@ExtendWith</span>(<span class="typ">MockitoExtension</span>.<span class="kw">class</span>)
@@ -1263,10 +1263,10 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
 
     <span class="ann">@Mock</span> <span class="typ">ContentRepository</span> contentRepo;
     <span class="ann">@Mock</span> <span class="typ">ContentAnalyticsDailyRepository</span> dailyRepo;
-    <span class="cmt">// ↑ Pure Mockito mocks — no Spring proxy, no DB connection</span>
+    <span class="cmt">// ↑ Pure Mockito mocks  no Spring proxy, no DB connection</span>
 
     <span class="ann">@InjectMocks</span> <span class="typ">AnalyticsConsumer</span> consumer;
-    <span class="cmt">// ↑ Creates new AnalyticsConsumer(contentRepo, dailyRepo) — real class, mock deps</span>
+    <span class="cmt">// ↑ Creates new AnalyticsConsumer(contentRepo, dailyRepo)  real class, mock deps</span>
 
     <span class="ann">@Test</span>
     <span class="kw">void</span> <span class="fn">handleViewEvent_incrementsViewCountAndUpsertsDailyRow</span>() {
@@ -1330,7 +1330,7 @@ rabbitTemplate.<span class="fn">convertAndSend</span>(
     <table>
       <thead><tr><th>Command</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>./gradlew :api-service:compileJava</code></td><td>Compile only — fast sanity check, no tests</td></tr>
+        <tr><td><code>./gradlew :api-service:compileJava</code></td><td>Compile only  fast sanity check, no tests</td></tr>
         <tr><td><code>./gradlew :api-service:bootJar</code></td><td>Build deployable fat JAR (skips tests)</td></tr>
         <tr><td><code>./gradlew :api-service:build</code></td><td>Full build: compile + test + jar</td></tr>
         <tr><td><code>./gradlew :api-service:build -x test</code></td><td>Build JAR, skip tests</td></tr>

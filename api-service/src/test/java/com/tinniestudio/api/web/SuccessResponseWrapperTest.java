@@ -37,14 +37,20 @@ class SuccessResponseWrapperTest {
 
     @SkipResponseWrapper
     static class SkippedController {
-        public Object doSomething() { return null; }
+        public Object doSomething() {
+            return null;
+        }
     }
 
     static class NormalController {
-        public Object doSomething() { return null; }
-        public ApiResponse<Object> doAlreadyWrapped() { return null; }
-    }
+        public Object doSomething() {
+            return null;
+        }
 
+        public ApiResponse<Object> doAlreadyWrapped() {
+            return null;
+        }
+    }
 
     // ── Setup ──────────────────────────────────────────────────────────────────
 
@@ -88,7 +94,7 @@ class SuccessResponseWrapperTest {
     }
 
     @Test
-    @DisplayName("supports: non-Jackson converter (ByteArray) → false — prevents api-docs cast error")
+    @DisplayName("supports: non-Jackson converter (ByteArray) → false  prevents api-docs cast error")
     void supports_byteArrayConverter_returnsFalse() {
         var param = paramFor(NormalController.class, "doSomething");
         assertThat(wrapper.supports(param, ByteArrayHttpMessageConverter.class)).isFalse();

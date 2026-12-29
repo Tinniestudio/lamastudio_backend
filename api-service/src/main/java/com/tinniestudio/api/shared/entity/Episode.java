@@ -27,8 +27,11 @@ public class Episode extends BaseEntity {
   @Column(nullable = false)
   private Integer episodeNumber;
 
-  /** Trigger-generated (V58, trg_episode_slug) — slugify(title), unique within the season. Never set from Java. */
-  @Generated(event = {EventType.INSERT, EventType.UPDATE})
+  /**
+   * Trigger-generated (V58, trg_episode_slug) slugify(title), unique within the
+   * season. Never set from Java.
+   */
+  @Generated(event = { EventType.INSERT, EventType.UPDATE })
   @Column(nullable = false, insertable = false, updatable = false)
   private String slug;
 

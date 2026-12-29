@@ -50,8 +50,10 @@ import static org.mockito.Mockito.*;
 @DisplayName("MinioStorageService")
 class MinioStorageServiceTest {
 
-    @Mock private S3Client s3Client;
-    @Mock private S3Presigner presigner;
+    @Mock
+    private S3Client s3Client;
+    @Mock
+    private S3Presigner presigner;
 
     private StorageProperties props;
     private MinioStorageService service;
@@ -76,13 +78,13 @@ class MinioStorageServiceTest {
         @DisplayName("returns presigned PUT URL with correct storage key and expiry")
         void returnsPresignedPutUrl() throws MalformedURLException {
             PresignedPutObjectRequest presignedRequest = mock(PresignedPutObjectRequest.class);
-            when(presignedRequest.url()).thenReturn(new URL("http://localhost:9000/tinniestudio/raw/abc/original.mp4?sig=test"));
+            when(presignedRequest.url())
+                    .thenReturn(new URL("http://localhost:9000/tinniestudio/raw/abc/original.mp4?sig=test"));
             when(presignedRequest.expiration()).thenReturn(Instant.now().plusSeconds(3600));
             when(presigner.presignPutObject(any(PutObjectPresignRequest.class))).thenReturn(presignedRequest);
 
             PresignedUploadResult result = service.generateUploadUrl(
-                "raw/abc/original.mp4", "video/mp4", 1024L * 1024 * 1024, Duration.ofHours(1)
-            );
+                    "raw/abc/original.mp4", "video/mp4", 1024L * 1024 * 1024, Duration.ofHours(1));
 
             assertThat(result.uploadUrl()).contains("raw/abc/original.mp4");
             assertThat(result.storageKey()).isEqualTo("raw/abc/original.mp4");
@@ -111,33 +113,36 @@ class MinioStorageServiceTest {
         @DisplayName("wraps SdkException as StorageException")
         void wrapsPresignException() {
             when(presigner.presignPutObject(any(PutObjectPresignRequest.class)))
-                .thenThrow(SdkException.builder().message("connection refused").build());
+                    .thenThrow(SdkException.builder().message("connection refused").build());
 
-            assertThatThrownBy(() ->
-                service.generateUploadUrl("raw/abc/original.mp4", "video/mp4", 1024L, Duration.ofHours(1))
-            ).isInstanceOf(StorageException.class)
-             .hasMessageContaining("raw/abc/original.mp4");
+            assertThatThrownBy(
+                    () -> service.generateUploadUrl("raw/abc/original.mp4", "video/mp4", 1024L, Duration.ofHours(1)))
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/abc/original.mp4");
         }
 
         @Test
-        @DisplayName("returns the presigner's URL verbatim — never rewritten post-signing")
+        @DisplayName("returns the presigner's URL verbatim  never rewritten post-signing")
         void returnsPresignerUrlUnmodified() throws MalformedURLException {
-            // AWS SigV4 signs the Host header into a presigned URL's signature, so the URL must
-            // come back exactly as the presigner produced it. The internal-vs-public endpoint
-            // split (see StorageServiceConfig.storageS3Presigner) is handled by configuring the
-            // S3Presigner itself against the public endpoint — not by rewriting its output here.
+            // AWS SigV4 signs the Host header into a presigned URL's signature, so the URL
+            // must
+            // come back exactly as the presigner produced it. The internal-vs-public
+            // endpoint
+            // split (see StorageServiceConfig.storageS3Presigner) is handled by configuring
+            // the
+            // S3Presigner itself against the public endpoint not by rewriting its output
+            // here.
             PresignedPutObjectRequest presignedRequest = mock(PresignedPutObjectRequest.class);
             when(presignedRequest.url()).thenReturn(
-                new URL("http://localhost:9000/tinniestudio/raw/abc/original.mp4?X-Amz-Signature=sig123"));
+                    new URL("http://localhost:9000/tinniestudio/raw/abc/original.mp4?X-Amz-Signature=sig123"));
             when(presignedRequest.expiration()).thenReturn(Instant.now().plusSeconds(3600));
             when(presigner.presignPutObject(any(PutObjectPresignRequest.class))).thenReturn(presignedRequest);
 
             PresignedUploadResult result = service.generateUploadUrl(
-                "raw/abc/original.mp4", "video/mp4", 1024L, Duration.ofHours(1)
-            );
+                    "raw/abc/original.mp4", "video/mp4", 1024L, Duration.ofHours(1));
 
             assertThat(result.uploadUrl())
-                .isEqualTo("http://localhost:9000/tinniestudio/raw/abc/original.mp4?X-Amz-Signature=sig123");
+                    .isEqualTo("http://localhost:9000/tinniestudio/raw/abc/original.mp4?X-Amz-Signature=sig123");
         }
     }
 
@@ -149,7 +154,8 @@ class MinioStorageServiceTest {
         @DisplayName("returns presigned GET URL string")
         void returnsPresignedGetUrl() throws MalformedURLException {
             PresignedGetObjectRequest presignedRequest = mock(PresignedGetObjectRequest.class);
-            when(presignedRequest.url()).thenReturn(new URL("http://localhost:9000/tinniestudio/processed/abc/master.m3u8?sig=test"));
+            when(presignedRequest.url())
+                    .thenReturn(new URL("http://localhost:9000/tinniestudio/processed/abc/master.m3u8?sig=test"));
             when(presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenReturn(presignedRequest);
 
             String url = service.generateDownloadUrl("processed/abc/master.m3u8", Duration.ofMinutes(5));
@@ -161,7 +167,8 @@ class MinioStorageServiceTest {
         @DisplayName("passes correct bucket and key to presigner")
         void passesCorrectBucketAndKey() throws MalformedURLException {
             PresignedGetObjectRequest presignedRequest = mock(PresignedGetObjectRequest.class);
-            when(presignedRequest.url()).thenReturn(new URL("http://localhost:9000/tinniestudio/processed/abc/master.m3u8?sig=test"));
+            when(presignedRequest.url())
+                    .thenReturn(new URL("http://localhost:9000/tinniestudio/processed/abc/master.m3u8?sig=test"));
             when(presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenReturn(presignedRequest);
 
             service.generateDownloadUrl("processed/abc/master.m3u8", Duration.ofMinutes(5));
@@ -182,7 +189,7 @@ class MinioStorageServiceTest {
         @DisplayName("returns true when object found and passes correct bucket and key")
         void returnsTrueWhenFound() {
             when(s3Client.headObject(any(HeadObjectRequest.class)))
-                .thenReturn(HeadObjectResponse.builder().build());
+                    .thenReturn(HeadObjectResponse.builder().build());
 
             assertThat(service.objectExists("some/key.mp4")).isTrue();
 
@@ -196,7 +203,7 @@ class MinioStorageServiceTest {
         @DisplayName("returns false when object not found (NoSuchKeyException)")
         void returnsFalseWhenNotFound() {
             when(s3Client.headObject(any(HeadObjectRequest.class)))
-                .thenThrow(NoSuchKeyException.builder().build());
+                    .thenThrow(NoSuchKeyException.builder().build());
 
             assertThat(service.objectExists("missing/key.mp4")).isFalse();
         }
@@ -205,7 +212,7 @@ class MinioStorageServiceTest {
         @DisplayName("returns false when MinIO returns 403 (ACL-based not-found)")
         void returnsFalseOnForbidden() {
             when(s3Client.headObject(any(HeadObjectRequest.class)))
-                .thenThrow(S3Exception.builder().statusCode(403).build());
+                    .thenThrow(S3Exception.builder().statusCode(403).build());
 
             assertThat(service.objectExists("some/key.mp4")).isFalse();
         }
@@ -214,11 +221,11 @@ class MinioStorageServiceTest {
         @DisplayName("wraps non-403 S3Exception as StorageException")
         void wrapsS3ExceptionAsStorageException() {
             when(s3Client.headObject(any(HeadObjectRequest.class)))
-                .thenThrow(S3Exception.builder().statusCode(500).build());
+                    .thenThrow(S3Exception.builder().statusCode(500).build());
 
             assertThatThrownBy(() -> service.objectExists("some/key.mp4"))
-                .isInstanceOf(StorageException.class)
-                .hasMessageContaining("some/key.mp4");
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("some/key.mp4");
         }
     }
 
@@ -230,7 +237,7 @@ class MinioStorageServiceTest {
         @DisplayName("returns the server-measured content length, not a caller-supplied value")
         void returnsContentLength() {
             when(s3Client.headObject(any(HeadObjectRequest.class)))
-                .thenReturn(HeadObjectResponse.builder().contentLength(123_456L).build());
+                    .thenReturn(HeadObjectResponse.builder().contentLength(123_456L).build());
 
             long size = service.getObjectSize("raw/abc/original.mp4");
 
@@ -245,11 +252,11 @@ class MinioStorageServiceTest {
         @DisplayName("wraps SdkException as StorageException")
         void wrapsHeadObjectException() {
             when(s3Client.headObject(any(HeadObjectRequest.class)))
-                .thenThrow(SdkException.builder().message("timeout").build());
+                    .thenThrow(SdkException.builder().message("timeout").build());
 
             assertThatThrownBy(() -> service.getObjectSize("raw/abc/original.mp4"))
-                .isInstanceOf(StorageException.class)
-                .hasMessageContaining("raw/abc/original.mp4");
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/abc/original.mp4");
         }
     }
 
@@ -273,11 +280,11 @@ class MinioStorageServiceTest {
         @DisplayName("wraps SdkException as StorageException")
         void wrapsDeleteException() {
             doThrow(SdkException.builder().message("timeout").build())
-                .when(s3Client).deleteObject(any(DeleteObjectRequest.class));
+                    .when(s3Client).deleteObject(any(DeleteObjectRequest.class));
 
             assertThatThrownBy(() -> service.deleteObject("raw/abc/original.mp4"))
-                .isInstanceOf(StorageException.class)
-                .hasMessageContaining("raw/abc/original.mp4");
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/abc/original.mp4");
         }
     }
 
@@ -288,7 +295,7 @@ class MinioStorageServiceTest {
         @Test
         @DisplayName("uploads bytes and returns public URL with correct bucket and key")
         void returnsPublicUrl() {
-            String url = service.uploadFile("posters/categories/action.jpg", new byte[]{1, 2, 3}, "image/jpeg");
+            String url = service.uploadFile("posters/categories/action.jpg", new byte[] { 1, 2, 3 }, "image/jpeg");
 
             assertThat(url).isEqualTo("http://localhost:9000/tinniestudio/posters/categories/action.jpg");
 
@@ -304,12 +311,12 @@ class MinioStorageServiceTest {
         @DisplayName("wraps SdkException as StorageException on upload failure")
         void wrapsUploadException() {
             doThrow(SdkException.builder().message("timeout").build())
-                .when(s3Client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+                    .when(s3Client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
 
-            assertThatThrownBy(() ->
-                service.uploadFile("posters/categories/action.jpg", new byte[]{1}, "image/jpeg")
-            ).isInstanceOf(StorageException.class)
-             .hasMessageContaining("posters/categories/action.jpg");
+            assertThatThrownBy(
+                    () -> service.uploadFile("posters/categories/action.jpg", new byte[] { 1 }, "image/jpeg"))
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("posters/categories/action.jpg");
         }
 
         @Test
@@ -319,7 +326,7 @@ class MinioStorageServiceTest {
             props.setPublicEndpoint("http://localhost:9000");
             MinioStorageService svc = new MinioStorageService(s3Client, presigner, props);
 
-            String url = svc.uploadFile("partner-logos/abc/logo.png", new byte[]{1, 2, 3}, "image/png");
+            String url = svc.uploadFile("partner-logos/abc/logo.png", new byte[] { 1, 2, 3 }, "image/png");
 
             assertThat(url).isEqualTo("http://localhost:9000/tinniestudio/partner-logos/abc/logo.png");
         }
@@ -333,7 +340,7 @@ class MinioStorageServiceTest {
         @DisplayName("initiateMultipartUpload returns the uploadId from S3's response")
         void initiatesMultipartUpload() {
             when(s3Client.createMultipartUpload(any(CreateMultipartUploadRequest.class)))
-                .thenReturn(CreateMultipartUploadResponse.builder().uploadId("upload-123").build());
+                    .thenReturn(CreateMultipartUploadResponse.builder().uploadId("upload-123").build());
 
             MultipartUploadHandle handle = service.initiateMultipartUpload("raw/uuid/original.mp4", "video/mp4");
 
@@ -344,11 +351,11 @@ class MinioStorageServiceTest {
         @DisplayName("initiateMultipartUpload wraps SdkException as StorageException")
         void wrapsInitiateException() {
             when(s3Client.createMultipartUpload(any(CreateMultipartUploadRequest.class)))
-                .thenThrow(SdkException.builder().message("timeout").build());
+                    .thenThrow(SdkException.builder().message("timeout").build());
 
             assertThatThrownBy(() -> service.initiateMultipartUpload("raw/uuid/original.mp4", "video/mp4"))
-                .isInstanceOf(StorageException.class)
-                .hasMessageContaining("raw/uuid/original.mp4");
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/uuid/original.mp4");
         }
 
         @Test
@@ -358,7 +365,8 @@ class MinioStorageServiceTest {
             when(presigned.url()).thenReturn(new URL("https://minio/part-url"));
             when(presigner.presignUploadPart(any(UploadPartPresignRequest.class))).thenReturn(presigned);
 
-            String url = service.generatePartUploadUrl("raw/uuid/original.mp4", "upload-123", 3, Duration.ofMinutes(30));
+            String url = service.generatePartUploadUrl("raw/uuid/original.mp4", "upload-123", 3,
+                    Duration.ofMinutes(30));
 
             assertThat(url).isEqualTo("https://minio/part-url");
         }
@@ -384,12 +392,11 @@ class MinioStorageServiceTest {
         @DisplayName("generatePartUploadUrl wraps SdkException as StorageException")
         void wrapsGeneratePartUploadUrlException() {
             when(presigner.presignUploadPart(any(UploadPartPresignRequest.class)))
-                .thenThrow(SdkException.builder().message("timeout").build());
+                    .thenThrow(SdkException.builder().message("timeout").build());
 
-            assertThatThrownBy(() ->
-                service.generatePartUploadUrl("raw/uuid/original.mp4", "upload-123", 3, Duration.ofMinutes(30))
-            ).isInstanceOf(StorageException.class)
-             .hasMessageContaining("raw/uuid/original.mp4");
+            assertThatThrownBy(() -> service.generatePartUploadUrl("raw/uuid/original.mp4", "upload-123", 3,
+                    Duration.ofMinutes(30))).isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/uuid/original.mp4");
         }
 
         @Test
@@ -398,65 +405,64 @@ class MinioStorageServiceTest {
             Part part1 = Part.builder().partNumber(1).eTag("etag-1").size(1000L).build();
             Part part2 = Part.builder().partNumber(2).eTag("etag-2").size(2000L).build();
             when(s3Client.listParts(any(ListPartsRequest.class)))
-                .thenReturn(ListPartsResponse.builder().parts(part1, part2).build());
+                    .thenReturn(ListPartsResponse.builder().parts(part1, part2).build());
 
             List<UploadedPart> result = service.listUploadedParts("raw/uuid/original.mp4", "upload-123");
 
             assertThat(result).containsExactly(
-                new UploadedPart(1, "etag-1", 1000L),
-                new UploadedPart(2, "etag-2", 2000L)
-            );
+                    new UploadedPart(1, "etag-1", 1000L),
+                    new UploadedPart(2, "etag-2", 2000L));
         }
 
         @Test
         @DisplayName("listUploadedParts wraps SdkException as StorageException")
         void wrapsListUploadedPartsException() {
             when(s3Client.listParts(any(ListPartsRequest.class)))
-                .thenThrow(SdkException.builder().message("timeout").build());
+                    .thenThrow(SdkException.builder().message("timeout").build());
 
             assertThatThrownBy(() -> service.listUploadedParts("raw/uuid/original.mp4", "upload-123"))
-                .isInstanceOf(StorageException.class)
-                .hasMessageContaining("raw/uuid/original.mp4");
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/uuid/original.mp4");
         }
 
         @Test
         @DisplayName("completeMultipartUpload sends S3 the parts in the order given")
         void completesMultipartUpload() {
             service.completeMultipartUpload("raw/uuid/original.mp4", "upload-123",
-                List.of(new CompletedPartInfo(1, "etag-1"), new CompletedPartInfo(2, "etag-2")));
+                    List.of(new CompletedPartInfo(1, "etag-1"), new CompletedPartInfo(2, "etag-2")));
 
-            ArgumentCaptor<CompleteMultipartUploadRequest> captor = ArgumentCaptor.forClass(CompleteMultipartUploadRequest.class);
+            ArgumentCaptor<CompleteMultipartUploadRequest> captor = ArgumentCaptor
+                    .forClass(CompleteMultipartUploadRequest.class);
             verify(s3Client).completeMultipartUpload(captor.capture());
             assertThat(captor.getValue().bucket()).isEqualTo("tinniestudio");
             assertThat(captor.getValue().key()).isEqualTo("raw/uuid/original.mp4");
             assertThat(captor.getValue().uploadId()).isEqualTo("upload-123");
             assertThat(captor.getValue().multipartUpload().parts()).extracting("partNumber", "eTag")
-                .containsExactly(tuple(1, "etag-1"), tuple(2, "etag-2"));
+                    .containsExactly(tuple(1, "etag-1"), tuple(2, "etag-2"));
         }
 
         @Test
         @DisplayName("completeMultipartUpload sorts parts by partNumber regardless of input order")
         void completeMultipartUploadSortsPartsByNumber() {
             service.completeMultipartUpload("raw/uuid/original.mp4", "upload-123",
-                List.of(new CompletedPartInfo(2, "etag-2"), new CompletedPartInfo(1, "etag-1")));
+                    List.of(new CompletedPartInfo(2, "etag-2"), new CompletedPartInfo(1, "etag-1")));
 
-            ArgumentCaptor<CompleteMultipartUploadRequest> captor = ArgumentCaptor.forClass(CompleteMultipartUploadRequest.class);
+            ArgumentCaptor<CompleteMultipartUploadRequest> captor = ArgumentCaptor
+                    .forClass(CompleteMultipartUploadRequest.class);
             verify(s3Client).completeMultipartUpload(captor.capture());
             assertThat(captor.getValue().multipartUpload().parts()).extracting("partNumber", "eTag")
-                .containsExactly(tuple(1, "etag-1"), tuple(2, "etag-2"));
+                    .containsExactly(tuple(1, "etag-1"), tuple(2, "etag-2"));
         }
 
         @Test
         @DisplayName("completeMultipartUpload wraps SdkException as StorageException")
         void wrapsCompleteMultipartUploadException() {
             doThrow(SdkException.builder().message("timeout").build())
-                .when(s3Client).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
+                    .when(s3Client).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
 
-            assertThatThrownBy(() ->
-                service.completeMultipartUpload("raw/uuid/original.mp4", "upload-123",
-                    List.of(new CompletedPartInfo(1, "etag-1")))
-            ).isInstanceOf(StorageException.class)
-             .hasMessageContaining("raw/uuid/original.mp4");
+            assertThatThrownBy(() -> service.completeMultipartUpload("raw/uuid/original.mp4", "upload-123",
+                    List.of(new CompletedPartInfo(1, "etag-1")))).isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/uuid/original.mp4");
         }
 
         @Test
@@ -464,7 +470,8 @@ class MinioStorageServiceTest {
         void abortsMultipartUpload() {
             service.abortMultipartUpload("raw/uuid/original.mp4", "upload-123");
 
-            ArgumentCaptor<AbortMultipartUploadRequest> captor = ArgumentCaptor.forClass(AbortMultipartUploadRequest.class);
+            ArgumentCaptor<AbortMultipartUploadRequest> captor = ArgumentCaptor
+                    .forClass(AbortMultipartUploadRequest.class);
             verify(s3Client).abortMultipartUpload(captor.capture());
             assertThat(captor.getValue().bucket()).isEqualTo("tinniestudio");
             assertThat(captor.getValue().key()).isEqualTo("raw/uuid/original.mp4");
@@ -475,11 +482,11 @@ class MinioStorageServiceTest {
         @DisplayName("abortMultipartUpload wraps SdkException as StorageException")
         void wrapsAbortMultipartUploadException() {
             doThrow(SdkException.builder().message("timeout").build())
-                .when(s3Client).abortMultipartUpload(any(AbortMultipartUploadRequest.class));
+                    .when(s3Client).abortMultipartUpload(any(AbortMultipartUploadRequest.class));
 
             assertThatThrownBy(() -> service.abortMultipartUpload("raw/uuid/original.mp4", "upload-123"))
-                .isInstanceOf(StorageException.class)
-                .hasMessageContaining("raw/uuid/original.mp4");
+                    .isInstanceOf(StorageException.class)
+                    .hasMessageContaining("raw/uuid/original.mp4");
         }
     }
 }

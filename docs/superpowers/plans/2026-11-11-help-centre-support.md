@@ -6,20 +6,20 @@
 
 **Architecture:** Part A/B (client-web only) are small, independent cleanup/embed tasks. Part C is the substantial new build: new `SupportTicket`/`TicketMessage` entities and a new `SUPPORT` admin role on the backend, a user-facing `/tickets` API (ownership-scoped) and an admin-facing `/admin/tickets` API (role-gated, any admin role), reusing the existing presign/upload/confirm storage pattern for attachments and the existing `sendNotification()`/RabbitMQ notification pipeline for reply alerts. Client-web gets a ticket submission form plus a "My Tickets" list/thread UI; admin-web gets a new Tickets nav section with a filterable list and a reply/status-change detail page.
 
-**Tech Stack:** Spring Boot / Java / JPA / Flyway / RabbitMQ (server), Next.js / React / TypeScript / React Query (tinniestudio-client-web, tinniestudio-admin-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (both frontends — no test framework in either).
+**Tech Stack:** Spring Boot / Java / JPA / Flyway / RabbitMQ (server), Next.js / React / TypeScript / React Query (tinniestudio-client-web, tinniestudio-admin-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (both frontends no test framework in either).
 
 **Spec:** `docs/superpowers/specs/2026-11-11-help-centre-support-design.md`
 
 ---
 
-## Part 1 — Server: roles, entities, migration, plumbing
+## Part 1 Server: roles, entities, migration, plumbing
 
 ### Task 1: `SUPPORT` admin role
 
 **Files:**
 
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/admin/entity/AdminRoleName.java`
-- Modify: `server/api-service/src/test/java/com/tinniestudio/api/auth/service/AdminAuthServiceTest.java` (if it tests role assignment exhaustively — check first)
+- Modify: `server/api-service/src/test/java/com/tinniestudio/api/auth/service/AdminAuthServiceTest.java` (if it tests role assignment exhaustively check first)
 
 - [ ] **Step 1: Add the enum value**
 
@@ -48,11 +48,11 @@ public enum AdminRoleName {
 
 - [ ] **Step 2: Confirm no whitelist blocks the new value**
 
-`AdminAuthService.java` has explicit `AdminRoleName.SUPER_ADMIN`-specific checks (preventing more than one SUPER_ADMIN, preventing self-demotion) but no enumerated whitelist that would reject `SUPPORT` as an invalid role when creating a sub-admin — confirm this by reading `AdminAuthService.java`'s sub-admin creation method (search for `createSubAdmin` or similar) and the DTO it binds (`@NotNull private AdminRoleName role;`-style field). If you find a whitelist/switch that enumerates `SUPER_ADMIN`/`MODERATOR` exhaustively and would reject `SUPPORT`, report it and fix it as part of this task (add `SUPPORT` to that list/switch too). If no such whitelist exists (expected), no further code change is needed here — a `SUPPORT` admin becomes assignable through the existing sub-admin creation flow automatically.
+`AdminAuthService.java` has explicit `AdminRoleName.SUPER_ADMIN`-specific checks (preventing more than one SUPER_ADMIN, preventing self-demotion) but no enumerated whitelist that would reject `SUPPORT` as an invalid role when creating a sub-admin confirm this by reading `AdminAuthService.java`'s sub-admin creation method (search for `createSubAdmin` or similar) and the DTO it binds (`@NotNull private AdminRoleName role;`-style field). If you find a whitelist/switch that enumerates `SUPER_ADMIN`/`MODERATOR` exhaustively and would reject `SUPPORT`, report it and fix it as part of this task (add `SUPPORT` to that list/switch too). If no such whitelist exists (expected), no further code change is needed here a `SUPPORT` admin becomes assignable through the existing sub-admin creation flow automatically.
 
 - [ ] **Step 3: Confirm `hasRole('ADMIN')` already covers `SUPPORT`**
 
-Read `AdminUserDetailsServiceImpl.java` — confirm it grants the Spring Security authority `ROLE_ADMIN` to every admin unconditionally, regardless of which specific `AdminRoleName` they hold (this is already true today for `SUPER_ADMIN`/`MODERATOR`; adding `SUPPORT` to the enum doesn't change this grant, since it isn't keyed on the specific role value). This confirms that `AdminPartnerApplicationController`-style endpoints gated with `@PreAuthorize("hasRole('ADMIN')")` already permit `SUPPORT` admins with zero further backend changes — the new ticket controllers in Task 6 can use this exact same class-level annotation to satisfy the spec's "any admin role" requirement, with no need for `hasAnyRole('SUPER_ADMIN','MODERATOR','SUPPORT')` anywhere.
+Read `AdminUserDetailsServiceImpl.java` confirm it grants the Spring Security authority `ROLE_ADMIN` to every admin unconditionally, regardless of which specific `AdminRoleName` they hold (this is already true today for `SUPER_ADMIN`/`MODERATOR`; adding `SUPPORT` to the enum doesn't change this grant, since it isn't keyed on the specific role value). This confirms that `AdminPartnerApplicationController`-style endpoints gated with `@PreAuthorize("hasRole('ADMIN')")` already permit `SUPPORT` admins with zero further backend changes the new ticket controllers in Task 6 can use this exact same class-level annotation to satisfy the spec's "any admin role" requirement, with no need for `hasAnyRole('SUPER_ADMIN','MODERATOR','SUPPORT')` anywhere.
 
 - [ ] **Step 4: Type-check**
 
@@ -61,7 +61,7 @@ cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 ./gradlew :api-service:compileJava
 ```
 
-Expected: `BUILD SUCCESSFUL` (adding an enum constant can't break compilation on its own; this just confirms nothing exhaustively pattern-matches the old two-value enum via a `switch` without a `default` — Java requires `default` or full coverage on enum switches used as expressions, so a compile failure here would mean exactly that).
+Expected: `BUILD SUCCESSFUL` (adding an enum constant can't break compilation on its own; this just confirms nothing exhaustively pattern-matches the old two-value enum via a `switch` without a `default` Java requires `default` or full coverage on enum switches used as expressions, so a compile failure here would mean exactly that).
 
 - [ ] **Step 5: Run the full test suite to confirm nothing broke**
 
@@ -69,7 +69,7 @@ Expected: `BUILD SUCCESSFUL` (adding an enum constant can't break compilation on
 ./gradlew :api-service:test
 ```
 
-Expected: same accepted baseline as always — only `ActuatorSecurityIntegrationTest.healthEndpointIsPubliclyAccessible`, `SubscriptionServiceTest$ProcessRenewal...anchorsNewPeriodToNowNotStaleRenewalDate`, and intermittently `PartnerApplicationAuthIntegrationTest`'s rate-limiter flake may fail. Anything else failing needs investigation.
+Expected: same accepted baseline as always only `ActuatorSecurityIntegrationTest.healthEndpointIsPubliclyAccessible`, `SubscriptionServiceTest$ProcessRenewal...anchorsNewPeriodToNowNotStaleRenewalDate`, and intermittently `PartnerApplicationAuthIntegrationTest`'s rate-limiter flake may fail. Anything else failing needs investigation.
 
 - [ ] **Step 6: Commit**
 
@@ -402,7 +402,7 @@ class SupportTicketRepositoryTest {
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.ticket.repository.SupportTicketRepositoryTest"
 ```
 
-Run as a plain foreground blocking command. Expected: `BUILD SUCCESSFUL`, 3/3 tests pass. If Flyway fails to apply `V62` (e.g. a syntax error), the error will show here — fix the migration and re-run before proceeding.
+Run as a plain foreground blocking command. Expected: `BUILD SUCCESSFUL`, 3/3 tests pass. If Flyway fails to apply `V62` (e.g. a syntax error), the error will show here fix the migration and re-run before proceeding.
 
 - [ ] **Step 8: Commit**
 
@@ -485,7 +485,7 @@ cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.ticket.util.TicketNumberGeneratorTest"
 ```
 
-Expected: compile error — `TicketNumberGenerator` doesn't exist yet.
+Expected: compile error `TicketNumberGenerator` doesn't exist yet.
 
 - [ ] **Step 3: Implement**
 
@@ -500,7 +500,7 @@ import java.security.SecureRandom;
 
 /**
  * Generates a short, human-friendly ticket reference (e.g. "TKT-7F3K9Q") shown to the user as
- * their confirmation number. Cosmetic only — never used for internal lookups, which always go
+ * their confirmation number. Cosmetic only  never used for internal lookups, which always go
  * through the ticket's real UUID id. The alphabet deliberately excludes 0/O/1/I to avoid
  * ambiguity when a user reads the code aloud over the phone or re-types it from an email.
  */
@@ -564,7 +564,7 @@ git commit -m "feat: add collision-checked ticket number generator"
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/notification/consumer/NotificationConsumer.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/notification/consumer/NotificationConsumerTest.java`
-- Create: `server/api-service/src/test/java/com/tinniestudio/api/auth/service/EmailServiceTest.java` (only if one doesn't already exist covering `EmailService` — check first; if `EmailServiceTest.java` already exists, add to it instead of creating a new file)
+- Create: `server/api-service/src/test/java/com/tinniestudio/api/auth/service/EmailServiceTest.java` (only if one doesn't already exist covering `EmailService` check first; if `EmailServiceTest.java` already exists, add to it instead of creating a new file)
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -667,7 +667,7 @@ Add this new test to `NotificationConsumerTest.java` (follow the existing file's
 ./gradlew :api-service:test --tests "com.tinniestudio.api.auth.service.EmailServiceTest" --tests "com.tinniestudio.api.modules.notification.consumer.NotificationConsumerTest"
 ```
 
-Run as a plain foreground blocking command. Expected: compile errors — `AppProperties.Support`, `EmailService.sendNewTicketAlert`, `DomainEnums.NotificationEventType.TICKET_REPLIED`, and the `TICKET_REPLIED` switch case don't exist yet.
+Run as a plain foreground blocking command. Expected: compile errors `AppProperties.Support`, `EmailService.sendNewTicketAlert`, `DomainEnums.NotificationEventType.TICKET_REPLIED`, and the `TICKET_REPLIED` switch case don't exist yet.
 
 - [ ] **Step 3: Add the `Support` properties group**
 
@@ -703,7 +703,7 @@ Add this method anywhere among the other `@Async` methods in `EmailService.java`
     public void sendNewTicketAlert(String ticketNumber, String subject, String submitterEmail) {
         String recipient = appProperties.getSupport().getAlertRecipientEmail();
         if (!StringUtils.hasText(recipient)) {
-            log.warn("No support alert recipient configured (app.support.alert-recipient-email) — " +
+            log.warn("No support alert recipient configured (app.support.alert-recipient-email)  " +
                     "skipping new ticket alert for {}", ticketNumber);
             return;
         }
@@ -774,7 +774,7 @@ In `NotificationConsumer.java`, add a case to the switch in `handleNotificationE
 Add the new handler method after `handleDeviceLoggedOut` (same single-target style, no broadcast/dedup machinery):
 
 ```java
-    // Single-target, same style as handleDeviceLoggedOut — the ticket reply itself is the only
+    // Single-target, same style as handleDeviceLoggedOut  the ticket reply itself is the only
     // event that can ever fire this for a given (ticketId, replyAt) occurrence, so no dedup lock
     // is needed.
     private void handleTicketReplied(Map<String, Object> message) {
@@ -826,7 +826,7 @@ git commit -m "feat: add new-ticket alert email and TICKET_REPLIED notification 
 
 ---
 
-## Part 2 — Server: user-facing ticket API
+## Part 2 Server: user-facing ticket API
 
 ### Task 5: DTOs + `TicketService` + `TicketController`
 
@@ -843,7 +843,7 @@ git commit -m "feat: add new-ticket alert email and TICKET_REPLIED notification 
 - Create: `server/api-service/src/test/java/com/tinniestudio/api/modules/ticket/service/TicketServiceImplTest.java`
 - Create: `server/api-service/src/test/java/com/tinniestudio/api/modules/ticket/controller/TicketControllerTest.java`
 
-- [ ] **Step 1: Write the DTOs (no tests needed — plain data carriers)**
+- [ ] **Step 1: Write the DTOs (no tests needed plain data carriers)**
 
 ```java
 package com.tinniestudio.api.modules.ticket.dto;
@@ -1178,11 +1178,11 @@ cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.ticket.service.TicketServiceImplTest"
 ```
 
-Expected: compile error — `TicketService`/`TicketServiceImpl` don't exist yet.
+Expected: compile error `TicketService`/`TicketServiceImpl` don't exist yet.
 
 - [ ] **Step 4: Implement `TicketService` interface**
 
-Attachment upload (`initiateAttachmentUpload`) is deliberately NOT part of this interface yet — Task 7 adds it there, together with its DTOs and implementation, once attachments are wired up. Adding it here now would forward-reference DTOs that don't exist until Task 7.
+Attachment upload (`initiateAttachmentUpload`) is deliberately NOT part of this interface yet Task 7 adds it there, together with its DTOs and implementation, once attachments are wired up. Adding it here now would forward-reference DTOs that don't exist until Task 7.
 
 ```java
 package com.tinniestudio.api.modules.ticket.service;
@@ -1275,7 +1275,7 @@ public class TicketServiceImpl implements TicketService {
         message.setAttachmentUrl(attachmentUrl);
         messageRepository.save(message);
 
-        // Best-effort — a mail-provider failure must never block ticket submission.
+        // Best-effort  a mail-provider failure must never block ticket submission.
         try {
             emailService.sendNewTicketAlert(ticket.getTicketNumber(), ticket.getSubject(), user.getEmail());
         } catch (Exception ex) {
@@ -1348,7 +1348,7 @@ public class TicketServiceImpl implements TicketService {
 }
 ```
 
-Note on `resolveAttachmentUrl`: it returns the raw `storageKey` as the stored "URL" for now (consistent with how the eventual CDN-URL-building happens elsewhere) — Task 7 will update this one method to build the real CDN URL via `appProperties.getCdn().getBaseUrl() + "/" + storageKey`, once `AppProperties` is injected for that purpose; this task only needs `storageService.objectExists(...)` to validate the upload landed, since attachment upload itself isn't wired until Task 7 and no real storage key will ever be submitted through this code path until then.
+Note on `resolveAttachmentUrl`: it returns the raw `storageKey` as the stored "URL" for now (consistent with how the eventual CDN-URL-building happens elsewhere) Task 7 will update this one method to build the real CDN URL via `appProperties.getCdn().getBaseUrl() + "/" + storageKey`, once `AppProperties` is injected for that purpose; this task only needs `storageService.objectExists(...)` to validate the upload landed, since attachment upload itself isn't wired until Task 7 and no real storage key will ever be submitted through this code path until then.
 
 - [ ] **Step 6: Implement `TicketController`**
 
@@ -1559,7 +1559,7 @@ git commit -m "feat: add user-facing ticket submission, listing, and reply API"
 
 ---
 
-## Part 3 — Server: admin-facing ticket API
+## Part 3 Server: admin-facing ticket API
 
 ### Task 6: `UpdateTicketStatusRequest` + `AdminTicketService` + `AdminTicketController`
 
@@ -1751,7 +1751,7 @@ class AdminTicketServiceImplTest {
     }
 
     @Test
-    @DisplayName("updateStatus rejects OPEN and IN_PROGRESS as manual targets — those are system-managed transitions")
+    @DisplayName("updateStatus rejects OPEN and IN_PROGRESS as manual targets  those are system-managed transitions")
     void updateStatus_openOrInProgress_rejected() {
         UUID userId = UUID.randomUUID();
         SupportTicket ticket = savedTicket(userId, TicketStatus.RESOLVED);
@@ -1775,7 +1775,7 @@ cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.ticket.service.AdminTicketServiceImplTest"
 ```
 
-Expected: compile error — `AdminTicketService`/`AdminTicketServiceImpl` don't exist yet.
+Expected: compile error `AdminTicketService`/`AdminTicketServiceImpl` don't exist yet.
 
 - [ ] **Step 4: Implement `AdminTicketService` interface**
 
@@ -1872,10 +1872,10 @@ public class AdminTicketServiceImpl implements AdminTicketService {
     public TicketDetailResponse replyToTicket(UUID adminId, UUID ticketId, ReplyTicketRequest request) {
         SupportTicket ticket = findTicket(ticketId);
 
-        // Closed tickets reject new replies from either side — admins re-open explicitly via
+        // Closed tickets reject new replies from either side  admins re-open explicitly via
         // updateStatus() before continuing a conversation, same rule as the user-facing endpoint
         // for consistency (the spec only specifies this for user replies, but there's no
-        // "half-closed" state — a closed ticket should behave uniformly for both senders).
+        // "half-closed" state  a closed ticket should behave uniformly for both senders).
         if (ticket.getStatus() == TicketStatus.CLOSED) {
             throw new BadRequestException("This ticket is closed.");
         }
@@ -1905,7 +1905,7 @@ public class AdminTicketServiceImpl implements AdminTicketService {
 
         if (!MANUAL_STATUS_TARGETS.contains(request.getStatus())) {
             throw new BadRequestException(
-                    "Status can only be manually set to RESOLVED or CLOSED — OPEN/IN_PROGRESS are system-managed.");
+                    "Status can only be manually set to RESOLVED or CLOSED  OPEN/IN_PROGRESS are system-managed.");
         }
 
         ticket.setStatus(request.getStatus());
@@ -1925,7 +1925,7 @@ public class AdminTicketServiceImpl implements AdminTicketService {
     }
 
     // Best-effort, same non-critical-failure handling as every other broadcast/publish helper in
-    // this codebase — a failed notification publish must never block the admin's reply itself.
+    // this codebase  a failed notification publish must never block the admin's reply itself.
     private void publishTicketRepliedNotification(SupportTicket ticket) {
         try {
             rabbitTemplate.convertAndSend(RabbitConfig.QUEUE_NOTIFICATIONS, Map.of(
@@ -1972,7 +1972,7 @@ import java.util.UUID;
 @RequestMapping("/admin/tickets")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
-@Tag(name = "Admin Support Tickets", description = "Any admin (SUPER_ADMIN, MODERATOR, or SUPPORT) can view and reply to any ticket — no per-agent assignment.")
+@Tag(name = "Admin Support Tickets", description = "Any admin (SUPER_ADMIN, MODERATOR, or SUPPORT) can view and reply to any ticket  no per-agent assignment.")
 public class AdminTicketController {
 
     private final AdminTicketService adminTicketService;
@@ -2079,7 +2079,7 @@ class AdminTicketControllerTest {
     void list_noAuthentication_returns401Or403() throws Exception {
         // addFilters = false bypasses the real security filter chain, so this test can only
         // prove the endpoint exists and is wired to @PreAuthorize at the annotation level, not
-        // that an anonymous caller is truly rejected end-to-end — that end-to-end guarantee is
+        // that an anonymous caller is truly rejected end-to-end  that end-to-end guarantee is
         // covered by the real filter chain in production and by AdminAuthIntegrationTest-style
         // tests elsewhere in this module for other admin endpoints. This slice test intentionally
         // does not assert a specific status code for the unauthenticated case.
@@ -2133,9 +2133,9 @@ git commit -m "feat: add admin-facing ticket list/reply/status API, gated to any
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/ticket/service/TicketServiceImplTest.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/ticket/service/AdminTicketServiceImplTest.java`
 
-This task extracts attachment validation into one shared `TicketAttachmentResolver` component, used by both `TicketServiceImpl` (user submit/reply) and `AdminTicketServiceImpl` (admin reply) — avoiding duplicating the mime/size-validation logic or the CDN-URL-building logic in two places.
+This task extracts attachment validation into one shared `TicketAttachmentResolver` component, used by both `TicketServiceImpl` (user submit/reply) and `AdminTicketServiceImpl` (admin reply) avoiding duplicating the mime/size-validation logic or the CDN-URL-building logic in two places.
 
-**IDOR note (amended after Task 5's implementation surfaced this during review):** `TicketServiceImpl.resolveAttachmentUrl` originally only checked `storageService.objectExists(storageKey)`, with no check that the calling user actually owns that key — any authenticated user could reference another user's existing storage object (e.g. their avatar) and have it accepted as their own ticket attachment. That was fixed directly on `TicketServiceImpl` ahead of this task: `resolveAttachmentUrl` now takes a `UUID userId` and requires `storageKey.startsWith("tickets/" + userId + "/")`, rejecting `".."` traversal too. `TicketAttachmentResolver.resolveAttachmentUrl` below is written to take that same ownership-scoping from day one, so this task does not reintroduce the gap when it takes over from `TicketServiceImpl`'s private method.
+**IDOR note (amended after Task 5's implementation surfaced this during review):** `TicketServiceImpl.resolveAttachmentUrl` originally only checked `storageService.objectExists(storageKey)`, with no check that the calling user actually owns that key any authenticated user could reference another user's existing storage object (e.g. their avatar) and have it accepted as their own ticket attachment. That was fixed directly on `TicketServiceImpl` ahead of this task: `resolveAttachmentUrl` now takes a `UUID userId` and requires `storageKey.startsWith("tickets/" + userId + "/")`, rejecting `".."` traversal too. `TicketAttachmentResolver.resolveAttachmentUrl` below is written to take that same ownership-scoping from day one, so this task does not reintroduce the gap when it takes over from `TicketServiceImpl`'s private method.
 
 - [ ] **Step 1: Write the DTOs**
 
@@ -2316,7 +2316,7 @@ class TicketAttachmentResolverTest {
 }
 ```
 
-`PresignedUploadResult` is a record (`record PresignedUploadResult(String uploadUrl, String storageKey, Instant expiresAt) {}`), confirmed via `com.tinniestudio.api.shared.storage.PresignedUploadResult` — the constructor call above matches it exactly.
+`PresignedUploadResult` is a record (`record PresignedUploadResult(String uploadUrl, String storageKey, Instant expiresAt) {}`), confirmed via `com.tinniestudio.api.shared.storage.PresignedUploadResult` the constructor call above matches it exactly.
 
 - [ ] **Step 3: Run to verify it fails**
 
@@ -2325,7 +2325,7 @@ cd /home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.ticket.service.TicketAttachmentResolverTest"
 ```
 
-Expected: compile error — `TicketAttachmentResolver` doesn't exist yet.
+Expected: compile error `TicketAttachmentResolver` doesn't exist yet.
 
 - [ ] **Step 4: Implement `TicketAttachmentResolver`**
 
@@ -2347,7 +2347,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Shared attachment validation/URL-resolution for ticket messages — used by both the
+ * Shared attachment validation/URL-resolution for ticket messages  used by both the
  * user-facing and admin-facing reply paths so the mime/size rules and CDN-URL-building logic
  * exist in exactly one place, mirroring the presign/upload/confirm pattern already established
  * by {@code UserProfileServiceImpl}'s avatar upload flow.
@@ -2384,7 +2384,7 @@ public class TicketAttachmentResolver {
     /**
      * @param ownerId the id whose own {@code tickets/{ownerId}/} prefix {@code storageKey} must
      * fall under. For the user-facing path this is the caller's own id; for the admin-facing
-     * path (no separate admin upload flow exists) this is the ticket's owning user id — see
+     * path (no separate admin upload flow exists) this is the ticket's owning user id  see
      * {@code AdminTicketServiceImpl.replyToTicket} in Task 7 Step 7.
      * @return the final CDN URL if {@code storageKey} is non-blank and the upload really landed
      * in storage, or {@code null} if no key was provided (no attachment on this message).
@@ -2397,7 +2397,7 @@ public class TicketAttachmentResolver {
         }
         // Without this ownership-scoping check, any caller could pass ANY storage key that
         // happens to exist in the bucket (e.g. another user's avatar) and have it falsely
-        // accepted as this ticket message's attachment — objectExists() alone only proves
+        // accepted as this ticket message's attachment  objectExists() alone only proves
         // *something* is there, not that ownerId is the one who put it there.
         String requiredPrefix = "tickets/" + ownerId + "/";
         if (storageKey.contains("..") || !storageKey.startsWith(requiredPrefix)) {
@@ -2461,7 +2461,7 @@ public interface TicketService {
 }
 ```
 
-In `TicketServiceImpl.java`: add a `TicketAttachmentResolver attachmentResolver` field to the constructor-injected field list (via Lombok `@RequiredArgsConstructor`, so just add the field — no manual constructor edit), remove the now-redundant private `resolveAttachmentUrl(UUID, String)` method entirely (the ownership-scoping check it already does — see the IDOR note at the top of this task — moves into `TicketAttachmentResolver.resolveAttachmentUrl`, which takes the same `ownerId, storageKey` shape, so this is a straight swap, not a security regression), and replace its two call sites with `attachmentResolver.resolveAttachmentUrl(userId, ...)`:
+In `TicketServiceImpl.java`: add a `TicketAttachmentResolver attachmentResolver` field to the constructor-injected field list (via Lombok `@RequiredArgsConstructor`, so just add the field no manual constructor edit), remove the now-redundant private `resolveAttachmentUrl(UUID, String)` method entirely (the ownership-scoping check it already does see the IDOR note at the top of this task moves into `TicketAttachmentResolver.resolveAttachmentUrl`, which takes the same `ownerId, storageKey` shape, so this is a straight swap, not a security regression), and replace its two call sites with `attachmentResolver.resolveAttachmentUrl(userId, ...)`:
 
 ```java
     private final TicketAttachmentResolver attachmentResolver;
@@ -2512,13 +2512,13 @@ with:
         message.setAttachmentUrl(attachmentResolver.resolveAttachmentUrl(ticket.getUserId(), request.getAttachmentStorageKey()));
 ```
 
-`ticket.getUserId()` (the ticket's owner), not `adminId`: there is no separate admin upload/presign flow anywhere in this plan (admin-web's reply UI — Task 19 — never calls a presign endpoint or sets `attachmentStorageKey`), so the only identity a storage key could legitimately be scoped under here is the ticket owner's own `tickets/{userId}/` prefix — i.e. an admin can reference an attachment the end user already uploaded, but can't smuggle in an arbitrary other-user's object. If an admin-side upload flow is added later, this will need its own presign endpoint and a decision on what prefix _that_ uses.
+`ticket.getUserId()` (the ticket's owner), not `adminId`: there is no separate admin upload/presign flow anywhere in this plan (admin-web's reply UI Task 19 never calls a presign endpoint or sets `attachmentStorageKey`), so the only identity a storage key could legitimately be scoped under here is the ticket owner's own `tickets/{userId}/` prefix i.e. an admin can reference an attachment the end user already uploaded, but can't smuggle in an arbitrary other-user's object. If an admin-side upload flow is added later, this will need its own presign endpoint and a decision on what prefix _that_ uses.
 
 - [ ] **Step 8: Update the Task 5/6 test files' constructors for the new dependency**
 
-In `TicketServiceImplTest.java`, add `@Mock private TicketAttachmentResolver attachmentResolver;` to the mock field list, and add `attachmentResolver` as the last argument to the `new TicketServiceImpl(...)` call in `setUp()`. No existing test needs new stubbing — `attachmentResolver.resolveAttachmentUrl(...)` is called with `null` in every existing test (none of them set an `attachmentStorageKey`), and Mockito's default unstubbed-method behavior already returns `null` for an object-returning method, which is exactly the expected "no attachment" outcome.
+In `TicketServiceImplTest.java`, add `@Mock private TicketAttachmentResolver attachmentResolver;` to the mock field list, and add `attachmentResolver` as the last argument to the `new TicketServiceImpl(...)` call in `setUp()`. No existing test needs new stubbing `attachmentResolver.resolveAttachmentUrl(...)` is called with `null` in every existing test (none of them set an `attachmentStorageKey`), and Mockito's default unstubbed-method behavior already returns `null` for an object-returning method, which is exactly the expected "no attachment" outcome.
 
-In `AdminTicketServiceImplTest.java`, add `@Mock private TicketAttachmentResolver attachmentResolver;` and add it as the last constructor argument in `setUp()`, same reasoning — no new stubbing needed for the existing tests.
+In `AdminTicketServiceImplTest.java`, add `@Mock private TicketAttachmentResolver attachmentResolver;` and add it as the last constructor argument in `setUp()`, same reasoning no new stubbing needed for the existing tests.
 
 - [ ] **Step 9: Add the presign endpoint to `TicketController`**
 
@@ -2569,16 +2569,16 @@ git commit -m "feat: add ticket attachment presign/upload/validate flow, shared 
 
 ---
 
-## Part 4 — Client-web: contact fixes + live chat
+## Part 4 Client-web: contact fixes + live chat
 
-### Task 8: Part A — Help Centre contact info fixes
+### Task 8: Part A Help Centre contact info fixes
 
 **Files:**
 
 - Modify: `tinniestudio-client-web/src/features/legals/components/ContactUsClient.tsx`
 - Modify: `tinniestudio-client-web/src/components/@layout/Footer.tsx`
 
-No test framework exists in this repo — verification is `tsc --noEmit` + `eslint` + manual/visual check.
+No test framework exists in this repo verification is `tsc --noEmit` + `eslint` + manual/visual check.
 
 - [ ] **Step 1: Read current state first**
 
@@ -2611,7 +2611,7 @@ const DEPARTMENTS = [
 ];
 ```
 
-with (all three departments route to the one confirmed-monitored inbox — `support@tinniestudio.com` is the address the Footer already relies on and presents as the real contact address; `tech@`/`business@` have no evidence of being live/monitored, so they must not be shown per CLAUDE.md):
+with (all three departments route to the one confirmed-monitored inbox `support@tinniestudio.com` is the address the Footer already relies on and presents as the real contact address; `tech@`/`business@` have no evidence of being live/monitored, so they must not be shown per CLAUDE.md):
 
 ```tsx
 const DEPARTMENTS = [
@@ -2636,7 +2636,7 @@ const DEPARTMENTS = [
 ];
 ```
 
-Delete the `SOCIALS` array and its render loop entirely — these are dead `href: '#'` links with no real destination and no `onClick`/`href` ever wired to the rendered `Button`:
+Delete the `SOCIALS` array and its render loop entirely these are dead `href: '#'` links with no real destination and no `onClick`/`href` ever wired to the rendered `Button`:
 
 ```tsx
 const SOCIALS = [
@@ -2664,7 +2664,7 @@ and the block rendering them:
 }
 ```
 
-Remove the now-unused `Facebook`/`Instagram`/`Youtube`/`Twitter` icon imports if they're not used anywhere else in the file (check first — if any are still referenced elsewhere, keep only those still in use).
+Remove the now-unused `Facebook`/`Instagram`/`Youtube`/`Twitter` icon imports if they're not used anywhere else in the file (check first if any are still referenced elsewhere, keep only those still in use).
 
 Delete the dead "Open Knowledge Base" button entirely (no `onClick`/`href`, and no knowledge base page exists anywhere in this app):
 
@@ -2676,7 +2676,7 @@ Delete the dead "Open Knowledge Base" button entirely (no `onClick`/`href`, and 
 
 Remove the now-unused `ArrowUpRight` icon import if it's not used elsewhere in the file.
 
-Fix the mangled-encoding bug on the same page (found during research — unrelated to the task list above, but a one-line content fix on a file already being edited for cleanup):
+Fix the mangled-encoding bug on the same page (found during research unrelated to the task list above, but a one-line content fix on a file already being edited for cleanup):
 
 Find:
 
@@ -2690,7 +2690,7 @@ Replace with:
 We'd love to hear from you.
 ```
 
-No phone number is added — none exists, and the spec's acceptance criterion ("if one is available") is satisfied by omitting it entirely, not by a placeholder.
+No phone number is added none exists, and the spec's acceptance criterion ("if one is available") is satisfied by omitting it entirely, not by a placeholder.
 
 - [ ] **Step 3: Fix the dead `/help-center` Footer link**
 
@@ -2708,7 +2708,7 @@ In `Footer.tsx`, find:
 },
 ```
 
-The new ticket submission form and live-chat entry point both live on the existing Contact Us page (Task 13/9) — there's no separate Help Centre page, so "Help Center" and "Contact Us" would otherwise be two links to the same destination. Remove the redundant "Help Center" entry rather than pointing it at a duplicate of "Contact Us":
+The new ticket submission form and live-chat entry point both live on the existing Contact Us page (Task 13/9) there's no separate Help Centre page, so "Help Center" and "Contact Us" would otherwise be two links to the same destination. Remove the redundant "Help Center" entry rather than pointing it at a duplicate of "Contact Us":
 
 ```tsx
 {
@@ -2729,7 +2729,7 @@ npx tsc --noEmit
 npx eslint src/features/legals/components/ContactUsClient.tsx src/components/@layout/Footer.tsx
 ```
 
-Expected: no new errors (an unused-import lint error here would mean Step 2's icon-import cleanup was incomplete — fix it if so).
+Expected: no new errors (an unused-import lint error here would mean Step 2's icon-import cleanup was incomplete fix it if so).
 
 - [ ] **Step 5: Manual verification**
 
@@ -2737,7 +2737,7 @@ Expected: no new errors (an unused-import lint error here would mean Step 2's ic
 npm run dev
 ```
 
-Visit `/contact-us` — confirm all three department cards show `support@tinniestudio.com`, the knowledge-base button and social icon row are gone, and the "We'd love to hear from you" copy reads correctly. Visit the footer on any page — confirm the Support group now shows FAQs/Contact Us/About Us with no "Help Center" entry, and that `/contact-us` still works.
+Visit `/contact-us` confirm all three department cards show `support@tinniestudio.com`, the knowledge-base button and social icon row are gone, and the "We'd love to hear from you" copy reads correctly. Visit the footer on any page confirm the Support group now shows FAQs/Contact Us/About Us with no "Help Center" entry, and that `/contact-us` still works.
 
 - [ ] **Step 6: Commit**
 
@@ -2748,12 +2748,12 @@ git commit -m "fix: show only the verified support email, remove dead KB/social 
 
 ---
 
-### Task 9: Part B — Tawk.to live chat embed
+### Task 9: Part B Tawk.to live chat embed
 
 **Files:**
 
 - Modify: `tinniestudio-client-web/src/app/layout.tsx`
-- Modify: `tinniestudio-client-web/.env.example` (if one exists — check first; if not, skip this file)
+- Modify: `tinniestudio-client-web/.env.example` (if one exists check first; if not, skip this file)
 
 - [ ] **Step 1: Read current state first**
 
@@ -2789,9 +2789,9 @@ Add the embed script right before the closing `</body>` tag (after the existing 
       </body>
 ```
 
-(This replaces just the final `</body>` line — everything else in the file stays unchanged.) The embed is site-wide (inside the root layout, outside any route-specific tree) per the spec's "or the root layout if it should be available site-wide" option — live chat being reachable from anywhere, not just the Contact page, is the more useful default and still satisfies "Live Chat is accessible and routes to the support team" regardless of which page the user is on.
+(This replaces just the final `</body>` line everything else in the file stays unchanged.) The embed is site-wide (inside the root layout, outside any route-specific tree) per the spec's "or the root layout if it should be available site-wide" option live chat being reachable from anywhere, not just the Contact page, is the more useful default and still satisfies "Live Chat is accessible and routes to the support team" regardless of which page the user is on.
 
-The widget is conditionally rendered on `NEXT_PUBLIC_TAWKTO_WIDGET_ID` being set, so local/CI environments without a real Tawk.to account configured don't attempt to load a script that would 404. The real widget ID itself is NOT generated by this plan — it must be supplied by whoever has access to the Tawk.to account dashboard, as an environment variable.
+The widget is conditionally rendered on `NEXT_PUBLIC_TAWKTO_WIDGET_ID` being set, so local/CI environments without a real Tawk.to account configured don't attempt to load a script that would 404. The real widget ID itself is NOT generated by this plan it must be supplied by whoever has access to the Tawk.to account dashboard, as an environment variable.
 
 - [ ] **Step 3: Document the new env var**
 
@@ -2801,7 +2801,7 @@ Check whether `tinniestudio-client-web/.env.example` exists. If it does, read it
 NEXT_PUBLIC_TAWKTO_WIDGET_ID=
 ```
 
-If `.env.example` doesn't exist in this repo, skip this step — don't create a new file just for one variable.
+If `.env.example` doesn't exist in this repo, skip this step don't create a new file just for one variable.
 
 - [ ] **Step 4: Type-check and lint**
 
@@ -2830,7 +2830,7 @@ git commit -m "feat: add Tawk.to live chat embed, site-wide, gated on NEXT_PUBLI
 
 ---
 
-## Part 5 — Client-web: ticket types, BFF routes, hooks
+## Part 5 Client-web: ticket types, BFF routes, hooks
 
 ### Task 10: Ticket types + constants + BFF routes
 
@@ -2900,7 +2900,7 @@ export interface TicketAttachmentUploadResponse {
 }
 ```
 
-Add `export * from './ticket.type';` to `src/types/index.ts`'s barrel export block, alongside the other `export * from './X.type'` lines (match whatever ordering convention is already there — e.g. alphabetical, if that's the existing pattern).
+Add `export * from './ticket.type';` to `src/types/index.ts`'s barrel export block, alongside the other `export * from './X.type'` lines (match whatever ordering convention is already there e.g. alphabetical, if that's the existing pattern).
 
 - [ ] **Step 3: Add the constants**
 
@@ -3266,7 +3266,7 @@ export type NotificationEventType =
 
 - [ ] **Step 3: Update `event-types.ts`'s exhaustive label map**
 
-This file has a `NOTIFICATION_EVENT_TYPE_LABELS: Record<NotificationEventType, string>` that TypeScript requires to cover every union member — add the missing entry or the build fails. Read the file first to see its current exact structure (the `NOTIFICATION_EVENT_TYPES` array and the `Record` both need the new entry), then add:
+This file has a `NOTIFICATION_EVENT_TYPE_LABELS: Record<NotificationEventType, string>` that TypeScript requires to cover every union member add the missing entry or the build fails. Read the file first to see its current exact structure (the `NOTIFICATION_EVENT_TYPES` array and the `Record` both need the new entry), then add:
 
 In `NOTIFICATION_EVENT_TYPE_LABELS`:
 
@@ -3274,7 +3274,7 @@ In `NOTIFICATION_EVENT_TYPE_LABELS`:
   TICKET_REPLIED: 'Support ticket reply',
 ```
 
-In `NOTIFICATION_EVENT_TYPES` (whatever shape that array takes — check its actual element type first; it's a label list alongside the `Record`), add the corresponding entry for `TICKET_REPLIED` following that array's existing element shape exactly.
+In `NOTIFICATION_EVENT_TYPES` (whatever shape that array takes check its actual element type first; it's a label list alongside the `Record`), add the corresponding entry for `TICKET_REPLIED` following that array's existing element shape exactly.
 
 - [ ] **Step 4: Add the `TICKET` case to `resolveHref`**
 
@@ -3327,7 +3327,7 @@ npx eslint src/types/notification.type.ts src/features/notifications/constant/ev
   src/features/notifications/components/NotificationBell.tsx
 ```
 
-Expected: no new errors — if `event-types.ts`'s `Record` is missing the new key, `tsc` fails here with a clear "Property 'TICKET_REPLIED' is missing" error; that's the signal Step 3 wasn't done correctly.
+Expected: no new errors if `event-types.ts`'s `Record` is missing the new key, `tsc` fails here with a clear "Property 'TICKET_REPLIED' is missing" error; that's the signal Step 3 wasn't done correctly.
 
 - [ ] **Step 6: Commit**
 
@@ -3339,7 +3339,7 @@ git commit -m "feat: add TICKET_REPLIED notification type and bell deep-link"
 
 ---
 
-## Part 6 — Client-web: ticket submission + My Tickets UI
+## Part 6 Client-web: ticket submission + My Tickets UI
 
 ### Task 13: Ticket submission form on the Contact page
 
@@ -3604,7 +3604,7 @@ In `ContactUsClient.tsx`, add the import:
 import { TicketSubmissionForm } from "@/features/tickets/components/TicketSubmissionForm";
 ```
 
-Add a new section rendering `<TicketSubmissionForm />` — place it wherever fits best given the page's actual current layout after Task 8's edits (e.g. as a new card/section near the department cards, with a heading like "Submit a Support Ticket"). Since the exact surrounding JSX structure depends on Task 8's final state, read the file first and insert a section such as:
+Add a new section rendering `<TicketSubmissionForm />` place it wherever fits best given the page's actual current layout after Task 8's edits (e.g. as a new card/section near the department cards, with a heading like "Submit a Support Ticket"). Since the exact surrounding JSX structure depends on Task 8's final state, read the file first and insert a section such as:
 
 ```tsx
 <div className="mt-12">
@@ -3617,7 +3617,7 @@ Add a new section rendering `<TicketSubmissionForm />` — place it wherever fit
 </div>
 ```
 
-placed after the existing department-cards section and before (or after) the "Direct Support" card, whichever reads better given the final page flow — use your judgment on exact placement, the only hard requirement is that it's present somewhere on this page.
+placed after the existing department-cards section and before (or after) the "Direct Support" card, whichever reads better given the final page flow use your judgment on exact placement, the only hard requirement is that it's present somewhere on this page.
 
 - [ ] **Step 5: Type-check and lint**
 
@@ -3636,7 +3636,7 @@ Expected: no new errors.
 npm run dev
 ```
 
-Visit `/contact-us`, fill in the form, submit without an attachment — confirm the confirmation screen shows a `TKT-XXXXXX`-shaped reference number (requires the backend running locally with Part 1-3 of this plan already deployed; if the backend isn't reachable, confirm at minimum that the form renders, client-side validation fires on empty fields, and the file-type/size guard rejects an oversized or wrong-type file before any network call).
+Visit `/contact-us`, fill in the form, submit without an attachment confirm the confirmation screen shows a `TKT-XXXXXX`-shaped reference number (requires the backend running locally with Part 1-3 of this plan already deployed; if the backend isn't reachable, confirm at minimum that the form renders, client-side validation fires on empty fields, and the file-type/size guard rejects an oversized or wrong-type file before any network call).
 
 - [ ] **Step 7: Commit**
 
@@ -3690,7 +3690,7 @@ export function TicketStatusBadge({ status }: { status: TicketStatus }) {
 }
 ```
 
-`@/components/ui/badge`'s real `variant` prop accepts `default | secondary | destructive | outline | ghost | link` — the four used above are a valid subset, confirmed against the component's actual `cva` definition.
+`@/components/ui/badge`'s real `variant` prop accepts `default | secondary | destructive | outline | ghost | link` the four used above are a valid subset, confirmed against the component's actual `cva` definition.
 
 - [ ] **Step 3: Create the SSR page**
 
@@ -3839,7 +3839,7 @@ Expected: no new errors.
 npm run dev
 ```
 
-Log in, visit `/account/tickets` — confirm the page renders (empty state if no tickets exist yet, or a list with status badges if some do from Task 13's manual testing). Confirm "Submit a new ticket" links back to `/contact-us`.
+Log in, visit `/account/tickets` confirm the page renders (empty state if no tickets exist yet, or a list with status badges if some do from Task 13's manual testing). Confirm "Submit a new ticket" links back to `/contact-us`.
 
 - [ ] **Step 7: Commit**
 
@@ -4162,7 +4162,7 @@ git commit -m "feat: add ticket thread/detail page with reply and attachment upl
 
 ---
 
-## Part 7 — Admin-web: RBAC, types, BFF routes, hooks
+## Part 7 Admin-web: RBAC, types, BFF routes, hooks
 
 ### Task 16: `SUPPORT` permission + Tickets nav link
 
@@ -4196,11 +4196,11 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
 };
 ```
 
-(`SUPER_ADMIN`'s `"*"` wildcard already covers tickets — no change needed there. `MODERATOR` needs `tickets:manage` added explicitly so existing staff aren't locked out of a capability CLAUDE.md says they should have. `SUPPORT` is new, scoped to only this one permission.)
+(`SUPER_ADMIN`'s `"*"` wildcard already covers tickets no change needed there. `MODERATOR` needs `tickets:manage` added explicitly so existing staff aren't locked out of a capability CLAUDE.md says they should have. `SUPPORT` is new, scoped to only this one permission.)
 
 - [ ] **Step 3: Add a permission-gated Tickets nav link**
 
-In `Header.tsx`, this component currently has no precedent for conditionally hiding a nav link by permission — both existing links (`Dashboard`, `Categories`) are visible to any authenticated user. Add the import and the gated link:
+In `Header.tsx`, this component currently has no precedent for conditionally hiding a nav link by permission both existing links (`Dashboard`, `Categories`) are visible to any authenticated user. Add the import and the gated link:
 
 ```tsx
 import { canAccess } from "@/lib/auth/rbac";
@@ -4224,7 +4224,7 @@ export function Header() {
   const [isSigningOut, setIsSigningOut] = useState(false);
 ```
 
-(`useAuth()` already exposes `roles` on its context value per `AuthProvider.tsx` — this just destructures the field that was already there but previously unused in this component.)
+(`useAuth()` already exposes `roles` on its context value per `AuthProvider.tsx` this just destructures the field that was already there but previously unused in this component.)
 
 Change:
 
@@ -4611,7 +4611,7 @@ git commit -m "feat: add ticket types, endpoint constants, BFF routes, and hooks
 
 ---
 
-## Part 8 — Admin-web: Tickets list and detail/reply UI
+## Part 8 Admin-web: Tickets list and detail/reply UI
 
 ### Task 18: Tickets list page with status filter and badges
 
@@ -4621,7 +4621,7 @@ git commit -m "feat: add ticket types, endpoint constants, BFF routes, and hooks
 - Create: `tinniestudio-admin-web/src/app/(app)/tickets/TicketsPageClient.tsx`
 - Create: `tinniestudio-admin-web/src/features/tickets/components/TicketsTable.tsx`
 
-This mirrors `src/app/(app)/categories/page.tsx` + `CategoriesPageClient.tsx` + `CategoriesTable.tsx`'s exact `getCurrentUserRoles()` → `AuthGuard` → DAL-fetched `initialData` structure. There is no existing status-filter-dropdown or badge precedent in this app (confirmed during research) — this introduces the first use of `select.tsx`/`badge.tsx` in this codebase, built from those existing-but-unused primitives.
+This mirrors `src/app/(app)/categories/page.tsx` + `CategoriesPageClient.tsx` + `CategoriesTable.tsx`'s exact `getCurrentUserRoles()` → `AuthGuard` → DAL-fetched `initialData` structure. There is no existing status-filter-dropdown or badge precedent in this app (confirmed during research) this introduces the first use of `select.tsx`/`badge.tsx` in this codebase, built from those existing-but-unused primitives.
 
 - [ ] **Step 1: Read current state first**
 
@@ -4813,7 +4813,7 @@ Expected: no new errors.
 npm run dev
 ```
 
-Log in as an admin, visit `/tickets` — confirm the list renders, the status filter dropdown changes which tickets are shown, and clicking a ticket number navigates toward `/tickets/[id]` (built in Task 19).
+Log in as an admin, visit `/tickets` confirm the list renders, the status filter dropdown changes which tickets are shown, and clicking a ticket number navigates toward `/tickets/[id]` (built in Task 19).
 
 - [ ] **Step 7: Commit**
 
@@ -4832,7 +4832,7 @@ git commit -m "feat: add admin tickets list page with status filter and badges"
 - Create: `tinniestudio-admin-web/src/app/(app)/tickets/[id]/page.tsx`
 - Create: `tinniestudio-admin-web/src/app/(app)/tickets/[id]/TicketDetailClient.tsx`
 
-This is the LAST task of the plan. There is no existing chat/thread UI precedent in this app (confirmed during research) — the message list below is a new pattern, built from `Textarea`/`Badge`/`Select` primitives.
+This is the LAST task of the plan. There is no existing chat/thread UI precedent in this app (confirmed during research) the message list below is a new pattern, built from `Textarea`/`Badge`/`Select` primitives.
 
 - [ ] **Step 1: Read current state first**
 
@@ -5031,7 +5031,7 @@ export function TicketDetailClient({
 }
 ```
 
-(`Select`'s `value`/`onValueChange` is bound directly to `current.status`/`handleStatusChange` — selecting "Resolved" or "Closed" immediately fires the mutation; there's no separate "Apply" button, matching the spec's "a status control" wording without over-building a multi-step confirmation flow for what is a reversible, low-risk admin action.)
+(`Select`'s `value`/`onValueChange` is bound directly to `current.status`/`handleStatusChange` selecting "Resolved" or "Closed" immediately fires the mutation; there's no separate "Apply" button, matching the spec's "a status control" wording without over-building a multi-step confirmation flow for what is a reversible, low-risk admin action.)
 
 - [ ] **Step 4: Type-check and lint**
 
@@ -5064,18 +5064,18 @@ git commit -m "feat: add admin ticket detail page with reply and status control"
 
 **Spec coverage:**
 
-- Part A (contact info fixes) — Task 8.
-- Part B (Tawk.to live chat) — Task 9.
-- Part C entities/status lifecycle/assignment model — Tasks 2, 5, 6.
-- Part C access control (new `SUPPORT` role) — Tasks 1 (server), 16 (admin-web RBAC/nav).
-- Part C attachments (presign/upload/confirm, mime/size validation) — Task 7 (server), 13 & 15 (client-web upload flow).
-- Part C company-email alert — Task 4.
-- Part C user-facing reply notification (`TICKET_REPLIED`, `NotificationBell` extension) — Tasks 4, 6, 12.
-- Part C client-web UI (submission form, My Tickets list + thread) — Tasks 13, 14, 15.
-- Part C admin-web UI (Tickets nav, list filterable by status, detail/reply + status control) — Tasks 16, 18, 19.
-- Error handling & edge cases (server-side mime/size validation, ownership checks, CLOSED rejection, email-alert failure non-blocking) — Tasks 5, 6, 7 (all covered by the service-layer tests in those tasks).
-- Testing section's backend requirements (ticket creation + ownership, status transitions, role-gating, email-alert-failure-doesn't-block, `TICKET_REPLIED` fires) — Tasks 5, 6 test suites. Frontend requirements (submit/list/notification/reply/reopen/closed-rejection on client-web; list/reply/status-change/role-gating on admin-web) — covered by the manual verification steps in Tasks 13-15 and 18-19.
+- Part A (contact info fixes) Task 8.
+- Part B (Tawk.to live chat) Task 9.
+- Part C entities/status lifecycle/assignment model Tasks 2, 5, 6.
+- Part C access control (new `SUPPORT` role) Tasks 1 (server), 16 (admin-web RBAC/nav).
+- Part C attachments (presign/upload/confirm, mime/size validation) Task 7 (server), 13 & 15 (client-web upload flow).
+- Part C company-email alert Task 4.
+- Part C user-facing reply notification (`TICKET_REPLIED`, `NotificationBell` extension) Tasks 4, 6, 12.
+- Part C client-web UI (submission form, My Tickets list + thread) Tasks 13, 14, 15.
+- Part C admin-web UI (Tickets nav, list filterable by status, detail/reply + status control) Tasks 16, 18, 19.
+- Error handling & edge cases (server-side mime/size validation, ownership checks, CLOSED rejection, email-alert failure non-blocking) Tasks 5, 6, 7 (all covered by the service-layer tests in those tasks).
+- Testing section's backend requirements (ticket creation + ownership, status transitions, role-gating, email-alert-failure-doesn't-block, `TICKET_REPLIED` fires) Tasks 5, 6 test suites. Frontend requirements (submit/list/notification/reply/reopen/closed-rejection on client-web; list/reply/status-change/role-gating on admin-web) covered by the manual verification steps in Tasks 13-15 and 18-19.
 
-**Placeholder scan:** no "TBD"/"implement later"/"add appropriate X" phrases remain in any task — every step shows complete code. Two early placeholder-style false starts (an interface shown twice with a "Correction" aside in Task 5, and hedge notes about unverified method signatures in Task 7/14) were caught during self-review and replaced with single, confirmed-correct versions.
+**Placeholder scan:** no "TBD"/"implement later"/"add appropriate X" phrases remain in any task every step shows complete code. Two early placeholder-style false starts (an interface shown twice with a "Correction" aside in Task 5, and hedge notes about unverified method signatures in Task 7/14) were caught during self-review and replaced with single, confirmed-correct versions.
 
 **Type consistency:** `TicketResponse`/`TicketDetailResponse`/`TicketMessageResponse` (server, Task 5) match `Ticket`/`TicketDetail`/`TicketMessage` (client-web, Task 10, and admin-web, Task 17) field-for-field, including the `submitterEmail: string | null` field present-but-usually-null on the user-facing path and populated on the admin-facing path. `CreateTicketRequest`/`ReplyTicketRequest`/`UpdateTicketStatusRequest` match across all three repos exactly (`subject`/`body`/`attachmentStorageKey`, `status: 'RESOLVED' | 'CLOSED'`). The `Page<TicketResponse>` → `{data: T[], meta: ApiResponseMeta}` unwrapping (confirmed against the real `SuccessResponseWrapper.java`) is consistently assumed in both frontends' list hooks and both backend controller tests (corrected mid-planning from an initial incorrect `data.content` assumption).

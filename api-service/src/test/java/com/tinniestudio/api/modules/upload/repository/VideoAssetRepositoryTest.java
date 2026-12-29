@@ -30,16 +30,22 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression test for Bug 1: StaleVideoAssetJob used to recover stuck PROCESSING
- * VideoAssets via a read-then-save loop with no @Version and no conditional update.
- * Between the SELECT and the save, the media-processing worker could legitimately
- * transition the same asset to READY/FAILED, and the job's blind overwrite would
+ * Regression test for Bug 1: StaleVideoAssetJob used to recover stuck
+ * PROCESSING
+ * VideoAssets via a read-then-save loop with no @Version and no conditional
+ * update.
+ * Between the SELECT and the save, the media-processing worker could
+ * legitimately
+ * transition the same asset to READY/FAILED, and the job's blind overwrite
+ * would
  * clobber that real update.
  *
- * <p>The fix (VideoAssetRepository#transitionStaleProcessingAssets) is a single
- * atomic conditional UPDATE guarded by "WHERE processing_status = PROCESSING" at
+ * <p>
+ * The fix (VideoAssetRepository#transitionStaleProcessingAssets) is a single
+ * atomic conditional UPDATE guarded by "WHERE processing_status = PROCESSING"
+ * at
  * write time. This test proves that guard: two rows share the same stale
- * updatedAt, but only the one still in PROCESSING is touched — a row that has
+ * updatedAt, but only the one still in PROCESSING is touched a row that has
  * already moved to READY is left completely alone, exactly as if a concurrent
  * worker had won the race.
  */
@@ -66,9 +72,12 @@ class VideoAssetRepositoryTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private VideoAssetRepository videoAssetRepository;
-    @Autowired private TestEntityManager entityManager;
-    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private VideoAssetRepository videoAssetRepository;
+    @Autowired
+    private TestEntityManager entityManager;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private UUID uploaderId;
 
@@ -110,7 +119,7 @@ class VideoAssetRepositoryTest {
         backdateUpdatedAt(stillProcessing.getId(), staleTimestamp);
 
         // Simulates the worker having legitimately finished processing this asset
-        // between the job's read and write — it must NOT be clobbered back to FAILED.
+        // between the job's read and write it must NOT be clobbered back to FAILED.
         VideoAsset alreadyCompleted = seedAsset(ProcessingStatus.READY);
         backdateUpdatedAt(alreadyCompleted.getId(), staleTimestamp);
 
@@ -145,10 +154,14 @@ class VideoAssetRepositoryTest {
     }
 
     /**
-     * Regression test: VideoVariant used to map to storageKey/manifestUrl, columns that don't
-     * exist in video_variants (only manifest_key does, plus no storage_key at all). Since
-     * ddl-auto is none, that mismatch was invisible until something actually persisted a
-     * VideoVariant. This proves the fixed entity (manifestKey/segmentCount) round-trips against
+     * Regression test: VideoVariant used to map to storageKey/manifestUrl, columns
+     * that don't
+     * exist in video_variants (only manifest_key does, plus no storage_key at all).
+     * Since
+     * ddl-auto is none, that mismatch was invisible until something actually
+     * persisted a
+     * VideoVariant. This proves the fixed entity (manifestKey/segmentCount)
+     * round-trips against
      * the real schema.
      */
     @Test

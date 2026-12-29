@@ -33,10 +33,14 @@ public class AppProperties {
     private Subscription subscription = new Subscription();
 
     /**
-     * Static Basic-auth credentials for the Prometheus scraper hitting /actuator/prometheus.
-     * Deliberately separate from the Admin/User JWT system — a scraper is a long-lived service
-     * identity, not a human session, so it can't rely on short-lived JWTs. Left blank by default
-     * (no local-dev friction); if either value is blank, ScrapeAuthenticationProvider rejects the
+     * Static Basic-auth credentials for the Prometheus scraper hitting
+     * /actuator/prometheus.
+     * Deliberately separate from the Admin/User JWT system a scraper is a
+     * long-lived service
+     * identity, not a human session, so it can't rely on short-lived JWTs. Left
+     * blank by default
+     * (no local-dev friction); if either value is blank,
+     * ScrapeAuthenticationProvider rejects the
      * request rather than silently accepting an empty credential.
      */
     @Getter
@@ -130,30 +134,66 @@ public class AppProperties {
     @Setter
     public static class Cdn {
         private String baseUrl = "http://localhost:3000";
-        // When false (the default — correct for local/dev, which has no real CloudFront to
-        // validate a signed cookie against), video manifest/segment URLs are plain CDN links,
+        // When false (the default correct for local/dev, which has no real CloudFront
+        // to
+        // validate a signed cookie against), video manifest/segment URLs are plain CDN
+        // links,
         // identical to images. Only ever true in production.
         private boolean signingEnabled = false;
         private String cloudfrontKeyPairId;
-        // PEM-encoded PKCS#8 private key, injected via secret/env — never committed. See
-        // CloudFrontSigningService for the PEM parsing and the one-time AWS setup this depends on.
+        // PEM-encoded PKCS#8 private key, injected via secret/env never committed. See
+        // CloudFrontSigningService for the PEM parsing and the one-time AWS setup this
+        // depends on.
         private String cloudfrontPrivateKey;
         private long signedCookieTtlSeconds = 21_600L; // 6h
-        // Empty means a host-only cookie (fine for same-host local testing). Production sets this
-        // to ".tinniestudio.com" so the cookie set by the API's own domain is also sent on requests
+        // Empty means a host-only cookie (fine for same-host local testing). Production
+        // sets this
+        // to ".tinniestudio.com" so the cookie set by the API's own domain is also sent
+        // on requests
         // to cdn.tinniestudio.com.
         private String cookieDomain = "";
     }
 
     /**
-     * Configurable via app.subscription.renewal-period-days (env: SUBSCRIPTION_RENEWAL_PERIOD_DAYS)
-     * so the period can be shortened for manual payment-flow testing without editing source —
-     * a previous manual test hardcoded 3 days directly in SubscriptionServiceImpl and was never
-     * reverted, silently shipping a 3-day renewal period to staging for over a month.
+     * Configurable via app.subscription.renewal-period-days (env:
+     * SUBSCRIPTION_RENEWAL_PERIOD_DAYS)
+     * so the period can be shortened for manual payment-flow testing without
+     * editing source
+     * a previous manual test hardcoded 3 days directly in SubscriptionServiceImpl
+     * and was never
+     * reverted, silently shipping a 3-day renewal period to staging for over a
+     * month.
+     *
+     * Restricted to an allow-list ({@link #ALLOWED_RENEWAL_PERIOD_DAYS}) rather
+     * than accepting
+     * any int: this value controls how long a paid period lasts and when the next
+     * charge fires,
+     * so an arbitrary env var would let anyone with deploy/env access grant
+     * themselves free
+     * extended access (e.g. a huge value) or force rapid re-billing (e.g.
+     * 0/negative) an
+     * unintended payment-manipulation backdoor. Any value outside the allow-list
+     * silently falls
+     * back to the 30-day default instead of being applied.
      */
     @Getter
-    @Setter
     public static class Subscription {
-        private int renewalPeriodDays = 30;
+        private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Subscription.class);
+        private static final int DEFAULT_RENEWAL_PERIOD_DAYS = 30;
+        private static final java.util.Set<Integer> ALLOWED_RENEWAL_PERIOD_DAYS = java.util.Set.of(3,
+                DEFAULT_RENEWAL_PERIOD_DAYS);
+
+        private int renewalPeriodDays = DEFAULT_RENEWAL_PERIOD_DAYS;
+
+        public void setRenewalPeriodDays(int renewalPeriodDays) {
+            if (!ALLOWED_RENEWAL_PERIOD_DAYS.contains(renewalPeriodDays)) {
+                log.warn("Invalid app.subscription.renewal-period-days={} (allowed: {})  "
+                        + "falling back to {}",
+                        renewalPeriodDays, ALLOWED_RENEWAL_PERIOD_DAYS, DEFAULT_RENEWAL_PERIOD_DAYS);
+                this.renewalPeriodDays = DEFAULT_RENEWAL_PERIOD_DAYS;
+                return;
+            }
+            this.renewalPeriodDays = renewalPeriodDays;
+        }
     }
 }

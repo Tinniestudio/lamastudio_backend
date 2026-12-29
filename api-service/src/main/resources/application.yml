@@ -57,7 +57,7 @@ spring:
           max-active: 10
           max-idle: 5
           min-idle: 1
-          max-wait: 1000ms          # don't block forever waiting for connection
+          max-wait: 1000ms # don't block forever waiting for connection
 
   security:
     oauth2:
@@ -114,16 +114,16 @@ app:
   jwt:
     access-token:
       secret: ${JWT_ACCESS_SECRET}
-      expiration-ms: ${JWT_ACCESS_EXPIRATION_MS}        # 15 minutes
+      expiration-ms: ${JWT_ACCESS_EXPIRATION_MS} # 15 minutes
     refresh-token:
       secret: ${JWT_REFRESH_SECRET}
-      expiration-ms: ${JWT_REFRESH_EXPIRATION_MS}    # 7 days
+      expiration-ms: ${JWT_REFRESH_EXPIRATION_MS} # 7 days
     issuer: tinniestudio
 
   admin-jwt:
     access-token:
       secret: ${JWT_ADMIN_ACCESS_SECRET}
-      expiration-ms: ${JWT_ADMIN_ACCESS_EXPIRATION_MS:900000}   # 15 minutes
+      expiration-ms: ${JWT_ADMIN_ACCESS_EXPIRATION_MS:900000} # 15 minutes
     refresh-token:
       secret: ${JWT_ADMIN_REFRESH_SECRET}
       expiration-ms: ${JWT_ADMIN_REFRESH_EXPIRATION_MS:604800000} # 7 days
@@ -155,24 +155,24 @@ app:
 
   storage:
     # No fallback default: MINIO (local dev / any S3-compatible endpoint) or S3 (production) are
-    # the only valid values — both wire the identical AWS-SDK client (StorageServiceConfig). If
+    # the only valid values  both wire the identical AWS-SDK client (StorageServiceConfig). If
     # STORAGE_PROVIDER is unset or misspelled, no StorageService bean exists and the app refuses
     # to start, rather than silently accepting uploads that go nowhere.
     provider: ${STORAGE_PROVIDER:}
     bucket: ${STORAGE_BUCKET:tinniestudio}
     region: ${STORAGE_REGION:us-east-1}
-    # `endpoint` is what THIS SERVER uses to reach storage — in Docker, override it to an
+    # `endpoint` is what THIS SERVER uses to reach storage  in Docker, override it to an
     # internal-only hostname (e.g. host.docker.internal) via STORAGE_ENDPOINT. `public-endpoint`
     # is what gets baked into URLs handed back to callers (browsers, other services); it defaults
     # to matching `endpoint`, but MUST be overridden separately whenever the API's own network
-    # view of storage differs from its callers' (the Docker case above being the common one) — see
+    # view of storage differs from its callers' (the Docker case above being the common one)  see
     # StorageProperties.getEffectivePublicEndpoint().
     endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
     public-endpoint: ${STORAGE_PUBLIC_ENDPOINT:http://localhost:9000}
     access-key: ${STORAGE_ACCESS_KEY:minioadmin}
     secret-key: ${STORAGE_SECRET_KEY:minioadmin}
     presigned-url-ttl-seconds: ${STORAGE_PRESIGNED_TTL:3600}
-    # true for MinIO/path-based setups; real AWS S3 typically wants virtual-hosted style (false) —
+    # true for MinIO/path-based setups; real AWS S3 typically wants virtual-hosted style (false)
     # see StorageProperties.pathStyleAccess.
     path-style-access: ${STORAGE_PATH_STYLE_ACCESS:true}
 
@@ -195,7 +195,7 @@ server:
 
 # Per-environment logger levels live entirely in logback-spring.xml's <springProfile> blocks,
 # not here. logging.level.* properties are applied by Spring Boot *after* logback-spring.xml
-# loads, so any logger named in this file would silently override — not merge with — whatever
+# loads, so any logger named in this file would silently override  not merge with  whatever
 # level the active profile set, defeating the dev/prod split (this previously forced TRACE-level
 # SQL bind-parameter logging, which prints raw passwords/tokens, to stay active in prod).
 
@@ -225,7 +225,7 @@ management:
   # main application so that SecurityConfig's filter chains (and the explicit ADMIN-only
   # matchers for /actuator/metrics and /actuator/prometheus) actually apply to it. A separate
   # management port runs actuator in its own child web application context that Spring
-  # Security's filter chains never see — the only "protection" would then be infra-level port
+  # Security's filter chains never see  the only "protection" would then be infra-level port
   # binding, which disappears outside of docker-compose (see Batch 18 #2).
   endpoints:
     web:

@@ -51,10 +51,10 @@ app:
     bucket: ${STORAGE_BUCKET:tinniestudio}
     region: ${STORAGE_REGION:us-east-1}
     # Same STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY var names as api-service (see
-    # api-service/src/main/resources/application.yml) — one set of storage credentials in .env
+    # api-service/src/main/resources/application.yml)  one set of storage credentials in .env
     # covers both services. Previously named AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY here only,
     # so setting STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY (the name api-service actually reads) had
-    # no effect on the worker — it silently fell back to the minioadmin/minioadmin default and
+    # no effect on the worker  it silently fell back to the minioadmin/minioadmin default and
     # failed against any MinIO instance using different root credentials.
     access-key: ${STORAGE_ACCESS_KEY:minioadmin}
     # MinIO requires path-style URLs; real AWS S3 generally does not want this.

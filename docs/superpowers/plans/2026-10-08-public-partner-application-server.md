@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make `POST /partners/applications` reachable without a session — an anonymous caller creates a real account inline (reusing `/auth/register`'s logic) and the applicant can self-check their application status, which also fixes a latent duplicate-row bug in today's apply flow.
+**Goal:** Make `POST /partners/applications` reachable without a session an anonymous caller creates a real account inline (reusing `/auth/register`'s logic) and the applicant can self-check their application status, which also fixes a latent duplicate-row bug in today's apply flow.
 
-**Architecture:** `PartnerController.apply` branches on whether `@AuthenticationPrincipal` resolved a principal (session present) or not (anonymous) — the JWT filter already runs on this path regardless of the new public allowlist entry, so this falls out of existing infrastructure. `PartnerApplicationServiceImpl.apply` switches from a blind insert to an upsert via the already-existing (but previously unused) `findByUserId`. A new `GET /partners/applications/me` closes the documented "no self-service status check" gap.
+**Architecture:** `PartnerController.apply` branches on whether `@AuthenticationPrincipal` resolved a principal (session present) or not (anonymous) the JWT filter already runs on this path regardless of the new public allowlist entry, so this falls out of existing infrastructure. `PartnerApplicationServiceImpl.apply` switches from a blind insert to an upsert via the already-existing (but previously unused) `findByUserId`. A new `GET /partners/applications/me` closes the documented "no self-service status check" gap.
 
 **Tech Stack:** Spring Boot, Spring Security (method + URL-level `@PreAuthorize`/`PUBLIC_ENDPOINTS`), Spring Data JPA, JUnit 5, Mockito, AssertJ, Testcontainers (Postgres).
 
@@ -12,9 +12,10 @@
 
 ---
 
-### Task 1: Open the endpoint — `@PreAuthorize` + `PUBLIC_ENDPOINTS`
+### Task 1: Open the endpoint `@PreAuthorize` + `PUBLIC_ENDPOINTS`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/partner/controller/PartnerController.java:38-48`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/partner/controller/PartnerControllerTest.java`
@@ -22,7 +23,7 @@
 
 - [ ] **Step 1: Write the failing real-filter-chain integration test**
 
-This is the only way to prove the endpoint is actually unauthenticated-reachable — `PartnerControllerTest` uses `@WebMvcTest` + `addFilters=false`, which bypasses real Spring Security and can't catch a missing `PUBLIC_ENDPOINTS` entry (this exact gap bit the trailer-resilience work last week). Mirrors `AdminBusinessEndpointAuthIntegrationTest`'s pattern.
+This is the only way to prove the endpoint is actually unauthenticated-reachable `PartnerControllerTest` uses `@WebMvcTest` + `addFilters=false`, which bypasses real Spring Security and can't catch a missing `PUBLIC_ENDPOINTS` entry (this exact gap bit the trailer-resilience work last week). Mirrors `AdminBusinessEndpointAuthIntegrationTest`'s pattern.
 
 ```java
 package com.tinniestudio.api.integration;
@@ -49,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Regression test: a new "public" endpoint can be coded with no @AuthenticationPrincipal
  * requirement and still 401 in the real app if SecurityConfig.PUBLIC_ENDPOINTS doesn't list it
  * (the filter chain's trailing .anyRequest().authenticated() catches it first). WebMvcTest-based
- * controller tests use addFilters=false and can't catch this — only a real filter chain can.
+ * controller tests use addFilters=false and can't catch this  only a real filter chain can.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -93,11 +94,12 @@ class PartnerApplicationAuthIntegrationTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.integration.PartnerApplicationAuthIntegrationTest"`
-Expected: FAIL with 401 — the endpoint isn't public yet, and the controller doesn't yet accept the anonymous request body shape (compile will actually succeed since `PartnerApplicationRequest` doesn't have `email`/`password`/`firstName`/`lastName` yet — Jackson will just ignore the unknown fields unless `FAIL_ON_UNKNOWN_PROPERTIES` is on; check this doesn't itself cause a 400 before worrying about the 401 — if it does, that's still "not 201", consistent with the expected failure here). The real blocker is the 401.
+Expected: FAIL with 401 the endpoint isn't public yet, and the controller doesn't yet accept the anonymous request body shape (compile will actually succeed since `PartnerApplicationRequest` doesn't have `email`/`password`/`firstName`/`lastName` yet Jackson will just ignore the unknown fields unless `FAIL_ON_UNKNOWN_PROPERTIES` is on; check this doesn't itself cause a 400 before worrying about the 401 if it does, that's still "not 201", consistent with the expected failure here). The real blocker is the 401.
 
 - [ ] **Step 3: Change the method-level `@PreAuthorize` on `apply`**
 
 In `PartnerController.java`, change:
+
 ```diff
     @Operation(summary = "Apply to become a partner")
 -   @PreAuthorize("isAuthenticated()")
@@ -107,7 +109,7 @@ In `PartnerController.java`, change:
     @PostMapping("/applications")
 ```
 
-(Leave the rest of `apply`'s signature alone for now — Task 2 changes it to take `HttpServletResponse` and branch on a nullable principal. This task is purely about opening the gate.)
+(Leave the rest of `apply`'s signature alone for now Task 2 changes it to take `HttpServletResponse` and branch on a nullable principal. This task is purely about opening the gate.)
 
 - [ ] **Step 4: Add the `PUBLIC_ENDPOINTS` entries**
 
@@ -124,11 +126,11 @@ In `SecurityConfig.java`, add to the `PUBLIC_ENDPOINTS` array (anywhere in the l
 - [ ] **Step 5: Run the integration test again to verify it now gets past the 401**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.integration.PartnerApplicationAuthIntegrationTest"`
-Expected: still FAIL, but now with a 400 (validation failure, since `PartnerApplicationRequest` doesn't accept the account fields yet) rather than 401 — confirms the auth gate is open; Task 2 makes the request body itself valid.
+Expected: still FAIL, but now with a 400 (validation failure, since `PartnerApplicationRequest` doesn't accept the account fields yet) rather than 401 confirms the auth gate is open; Task 2 makes the request body itself valid.
 
 - [ ] **Step 6: Update the existing `PartnerControllerTest.apply_returns201` stub**
 
-This test isn't broken by this step alone (the service signature hasn't changed yet), so no edit needed here — it's updated in Task 2 once the signature changes.
+This test isn't broken by this step alone (the service signature hasn't changed yet), so no edit needed here it's updated in Task 2 once the signature changes.
 
 - [ ] **Step 7: Commit**
 
@@ -139,9 +141,10 @@ git commit -m "feat: open the partner application endpoint to unauthenticated ca
 
 ---
 
-### Task 2: Anonymous branch — create a real account via `AuthService.register`
+### Task 2: Anonymous branch create a real account via `AuthService.register`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerApplicationRequest.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/partner/controller/PartnerController.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/admin/service/PartnerApplicationService.java`
@@ -164,7 +167,7 @@ git commit -m "feat: open the partner application endpoint to unauthenticated ca
      @Size(max = 500)
      private String websiteUrl;
 +
-+    // Required only when the caller is anonymous — enforced in
++    // Required only when the caller is anonymous  enforced in
 +    // PartnerApplicationServiceImpl.apply, not via @NotNull, since these must stay
 +    // absent/ignored for an authenticated caller applying with their existing account.
 +    @Email
@@ -343,12 +346,12 @@ Add this helper near `makePendingApp` in the same test class:
     }
 ```
 
-Add `import static org.mockito.Mockito.lenient;` and `import static org.mockito.Mockito.mock;` and `import static org.mockito.ArgumentMatchers.argThat;` to the existing static imports if not already covered by the `import static org.mockito.Mockito.*;` wildcard (it is — `mock`/`lenient` are both `Mockito.*` static methods, already covered; `argThat` is `ArgumentMatchers.*`, already covered by the existing wildcard too — no new import lines actually needed, the wildcards already in the file cover all of this).
+Add `import static org.mockito.Mockito.lenient;` and `import static org.mockito.Mockito.mock;` and `import static org.mockito.ArgumentMatchers.argThat;` to the existing static imports if not already covered by the `import static org.mockito.Mockito.*;` wildcard (it is `mock`/`lenient` are both `Mockito.*` static methods, already covered; `argThat` is `ArgumentMatchers.*`, already covered by the existing wildcard too no new import lines actually needed, the wildcards already in the file cover all of this).
 
 - [ ] **Step 3: Run the tests to verify they fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.admin.service.PartnerApplicationServiceTest"`
-Expected: compilation failure — `apply(UserDetails, PartnerApplicationRequest, HttpServletResponse)` doesn't exist yet (current signature is `apply(UUID, PartnerApplicationRequest)`), `authService` field doesn't exist on the service yet.
+Expected: compilation failure `apply(UserDetails, PartnerApplicationRequest, HttpServletResponse)` doesn't exist yet (current signature is `apply(UUID, PartnerApplicationRequest)`), `authService` field doesn't exist on the service yet.
 
 - [ ] **Step 4: Update the `PartnerApplicationService` interface**
 
@@ -366,7 +369,7 @@ Expected: compilation failure — `apply(UserDetails, PartnerApplicationRequest,
  }
 ```
 
-(`getByUserId` is added here too, for Task 3 — declaring it now avoids a second interface-edit task.)
+(`getByUserId` is added here too, for Task 3 declaring it now avoids a second interface-edit task.)
 
 - [ ] **Step 5: Rewrite `apply` in `PartnerApplicationServiceImpl`**
 
@@ -469,7 +472,7 @@ Add the new constructor dependency (Lombok `@RequiredArgsConstructor` picks this
      }
 ```
 
-Add `import jakarta.servlet.http.HttpServletResponse;` to `PartnerController.java`'s imports. (`CurrentUser` is no longer used directly in this method, but is likely still used elsewhere in the file for the other endpoints — leave the import alone; don't remove it.)
+Add `import jakarta.servlet.http.HttpServletResponse;` to `PartnerController.java`'s imports. (`CurrentUser` is no longer used directly in this method, but is likely still used elsewhere in the file for the other endpoints leave the import alone; don't remove it.)
 
 - [ ] **Step 7: Update `PartnerControllerTest.apply_returns201` for the new service call shape**
 
@@ -503,7 +506,7 @@ Add `import jakarta.servlet.http.HttpServletResponse;` to `PartnerController.jav
 +
 +        when(applicationService.apply(any(), any(), any())).thenReturn(sampleApplication());
 +
-+        // Deliberately no @WithMockUser — proves this endpoint's controller layer doesn't
++        // Deliberately no @WithMockUser  proves this endpoint's controller layer doesn't
 +        // require a populated principal to execute.
 +        mockMvc.perform(post("/partners/applications")
 +                .contentType(MediaType.APPLICATION_JSON)
@@ -516,12 +519,12 @@ Add `import jakarta.servlet.http.HttpServletResponse;` to `PartnerController.jav
 - [ ] **Step 8: Run both test files to verify they pass**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.admin.service.PartnerApplicationServiceTest" --tests "com.tinniestudio.api.modules.partner.controller.PartnerControllerTest"`
-Expected: PASS — all tests green (7 in the service test: the original 5 unrelated to `apply` — `approve_*`/`reject_*` — plus the 6 new/updated `apply_*` ones described above; 9 in the controller test: the original 8 plus the new `apply_anonymous_returns201`).
+Expected: PASS all tests green (7 in the service test: the original 5 unrelated to `apply` `approve_*`/`reject_*` plus the 6 new/updated `apply_*` ones described above; 9 in the controller test: the original 8 plus the new `apply_anonymous_returns201`).
 
 - [ ] **Step 9: Run the integration test from Task 1 again**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.integration.PartnerApplicationAuthIntegrationTest"`
-Expected: PASS — 201 Created, no auth required, a real account actually created against Testcontainers Postgres.
+Expected: PASS 201 Created, no auth required, a real account actually created against Testcontainers Postgres.
 
 - [ ] **Step 10: Commit**
 
@@ -532,11 +535,12 @@ git commit -m "feat: anonymous partner applications create a real account via Au
 
 ---
 
-### Task 3: Reuse-one-row upsert is already in place — add the repository regression test
+### Task 3: Reuse-one-row upsert is already in place add the repository regression test
 
 Task 2 already implemented the upsert logic (it had to, to write a coherent `apply` method). This task adds a repository-level regression test proving `findByUserId` really does return the single existing row rather than Spring Data silently picking "first of many" if duplicates ever exist from before this fix shipped.
 
 **Files:**
+
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/partner/repository/PartnerApplicationRepositoryTest.java` (new)
 
 - [ ] **Step 1: Write the test**
@@ -572,7 +576,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Regression test for PartnerApplicationServiceImpl.apply's upsert logic: findByUserId must
  * resolve to exactly one row per user once the reuse-the-same-row fix is in place (previously
- * apply() blindly inserted, so a user could accumulate multiple rows — this proves the new
+ * apply() blindly inserted, so a user could accumulate multiple rows  this proves the new
  * single-row-per-user invariant holds at the repository layer, independent of the service's
  * own logic being correct).
  */
@@ -647,12 +651,12 @@ class PartnerApplicationRepositoryTest {
 }
 ```
 
-(`ContentRepository`/`ContentTypeRepository` imports listed above aren't actually used by this test — remove them if your IDE/compiler flags them; they were included by mistake when drafting against the trailer-resilience test file as a template and aren't needed here, since `PartnerApplication` has no content relationship.)
+(`ContentRepository`/`ContentTypeRepository` imports listed above aren't actually used by this test remove them if your IDE/compiler flags them; they were included by mistake when drafting against the trailer-resilience test file as a template and aren't needed here, since `PartnerApplication` has no content relationship.)
 
 - [ ] **Step 2: Run the test to verify it fails to compile first, then passes**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.partner.repository.PartnerApplicationRepositoryTest"`
-Expected: PASS (2 tests) once any import issues from the note above are cleaned up — this is a straightforward repository test against already-existing, unmodified `findByUserId`/`saveAndFlush` methods, so there's no "make it fail first" step with new production code — the behavior under test already exists.
+Expected: PASS (2 tests) once any import issues from the note above are cleaned up this is a straightforward repository test against already-existing, unmodified `findByUserId`/`saveAndFlush` methods, so there's no "make it fail first" step with new production code the behavior under test already exists.
 
 - [ ] **Step 3: Commit**
 
@@ -666,6 +670,7 @@ git commit -m "test: add repository-level regression coverage for one-applicatio
 ### Task 4: Self-service status endpoint
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/admin/service/PartnerApplicationServiceImpl.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/partner/controller/PartnerController.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/admin/service/PartnerApplicationServiceTest.java`
@@ -716,7 +721,7 @@ Add to `PartnerApplicationServiceTest.java`:
 - [ ] **Step 2: Run the tests to verify they fail to compile**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.admin.service.PartnerApplicationServiceTest"`
-Expected: compilation failure — `getByUserId` doesn't exist on `PartnerApplicationServiceImpl` yet (it's already declared on the interface from Task 2 Step 4).
+Expected: compilation failure `getByUserId` doesn't exist on `PartnerApplicationServiceImpl` yet (it's already declared on the interface from Task 2 Step 4).
 
 - [ ] **Step 3: Implement `getByUserId`**
 
@@ -753,12 +758,12 @@ Add to `PartnerControllerTest.java`:
     }
 ```
 
-(Note `roles = "USER"`, not `"PARTNER"` — this endpoint is for a non-partner applicant checking their status, which is the entire point.)
+(Note `roles = "USER"`, not `"PARTNER"` this endpoint is for a non-partner applicant checking their status, which is the entire point.)
 
 - [ ] **Step 6: Run the controller test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.partner.controller.PartnerControllerTest"`
-Expected: FAIL — `GET /partners/applications/me` doesn't exist yet (404), or the class-level `@PreAuthorize("hasRole('PARTNER')")` rejects a `ROLE_USER` principal (403) — either way, not 200.
+Expected: FAIL `GET /partners/applications/me` doesn't exist yet (404), or the class-level `@PreAuthorize("hasRole('PARTNER')")` rejects a `ROLE_USER` principal (403) either way, not 200.
 
 - [ ] **Step 7: Add the controller endpoint**
 
@@ -775,12 +780,12 @@ In `PartnerController.java`, add after `apply`:
     }
 ```
 
-(`@PreAuthorize("isAuthenticated()")` overrides the class-level `hasRole('PARTNER')`, same pattern `apply()` already used before Task 1 opened it further — this endpoint stays authenticated, just not partner-restricted.)
+(`@PreAuthorize("isAuthenticated()")` overrides the class-level `hasRole('PARTNER')`, same pattern `apply()` already used before Task 1 opened it further this endpoint stays authenticated, just not partner-restricted.)
 
 - [ ] **Step 8: Run the controller test to verify it passes**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.partner.controller.PartnerControllerTest"`
-Expected: PASS — all tests green.
+Expected: PASS all tests green.
 
 - [ ] **Step 9: Commit**
 
@@ -793,4 +798,4 @@ git commit -m "feat: add self-service GET /partners/applications/me status endpo
 
 ## Summary
 
-After this plan: `POST /partners/applications` is reachable with or without a session — anonymous callers get a real account created via the exact same path `/auth/register` uses, logged-in callers behave exactly as before. The upsert-by-`findByUserId` logic replaces today's blind-insert (which never checked for REJECTED/APPROVED rows), so reapplying after rejection resets the same row instead of silently accumulating duplicates. `GET /partners/applications/me` closes the documented self-service status gap, authenticated but not partner-restricted. A real-filter-chain integration test proves the whole thing is actually unauthenticated-reachable, not just coded to look that way.
+After this plan: `POST /partners/applications` is reachable with or without a session anonymous callers get a real account created via the exact same path `/auth/register` uses, logged-in callers behave exactly as before. The upsert-by-`findByUserId` logic replaces today's blind-insert (which never checked for REJECTED/APPROVED rows), so reapplying after rejection resets the same row instead of silently accumulating duplicates. `GET /partners/applications/me` closes the documented self-service status gap, authenticated but not partner-restricted. A real-filter-chain integration test proves the whole thing is actually unauthenticated-reachable, not just coded to look that way.

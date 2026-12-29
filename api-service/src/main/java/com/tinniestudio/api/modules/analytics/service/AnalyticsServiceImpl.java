@@ -130,7 +130,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         }
 
         // -----------------------------------------------------------------------
-        // Gap 1 — admin-only revenue (Batch 16 #4, Batch 13 #5/#6)
+        // Gap 1 admin-only revenue (Batch 16 #4, Batch 13 #5/#6)
         // -----------------------------------------------------------------------
 
         @Override
@@ -150,7 +150,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         }
 
         // -----------------------------------------------------------------------
-        // Gap 2 — weekly (Mon-Sun) rollup (Batch 16 #6)
+        // Gap 2 weekly (Mon-Sun) rollup (Batch 16 #6)
         // -----------------------------------------------------------------------
 
         @Override

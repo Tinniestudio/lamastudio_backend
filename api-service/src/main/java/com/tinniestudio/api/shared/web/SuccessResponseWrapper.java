@@ -18,14 +18,18 @@ import java.util.Map;
  * Wraps every 2xx JSON response in the standard envelope
  * {@code { success, message, data, meta? }}.
  *
- * <p>Skipped for:
+ * <p>
+ * Skipped for:
  * <ul>
- *   <li>Non-Jackson converters (byte arrays, plain text, multipart — not JSON responses)</li>
- *   <li>Controllers annotated with {@link SkipResponseWrapper}</li>
- *   <li>{@link ControllerAdvice}/{@link RestControllerAdvice} classes (exception handlers)</li>
- *   <li>Return types already declared as {@link ApiResponse}</li>
- *   <li>Null bodies (preserves 204 No Content semantics)</li>
- *   <li>Bodies that are already an {@link ApiResponse} instance (idempotency)</li>
+ * <li>Non-Jackson converters (byte arrays, plain text, multipart not JSON
+ * responses)</li>
+ * <li>Controllers annotated with {@link SkipResponseWrapper}</li>
+ * <li>{@link ControllerAdvice}/{@link RestControllerAdvice} classes (exception
+ * handlers)</li>
+ * <li>Return types already declared as {@link ApiResponse}</li>
+ * <li>Null bodies (preserves 204 No Content semantics)</li>
+ * <li>Bodies that are already an {@link ApiResponse} instance
+ * (idempotency)</li>
  * </ul>
  */
 @RestControllerAdvice
@@ -34,7 +38,8 @@ public class SuccessResponseWrapper implements ResponseBodyAdvice<Object> {
     @Override
     public boolean supports(MethodParameter returnType,
             Class<? extends HttpMessageConverter<?>> converterType) {
-        // Only wrap Jackson JSON responses — byte[], String, and other converters are excluded
+        // Only wrap Jackson JSON responses byte[], String, and other converters are
+        // excluded
         if (!AbstractJackson2HttpMessageConverter.class.isAssignableFrom(converterType)) {
             return false;
         }
@@ -42,12 +47,13 @@ public class SuccessResponseWrapper implements ResponseBodyAdvice<Object> {
         if (declaringClass.isAnnotationPresent(SkipResponseWrapper.class)) {
             return false;
         }
-        // Skip exception handlers — they produce error responses, not success envelopes
+        // Skip exception handlers they produce error responses, not success envelopes
         if (declaringClass.isAnnotationPresent(ControllerAdvice.class)
                 || declaringClass.isAnnotationPresent(RestControllerAdvice.class)) {
             return false;
         }
-        // Skip springdoc internal controllers (swagger-config, api-docs) — wrapping breaks Swagger UI
+        // Skip springdoc internal controllers (swagger-config, api-docs) wrapping
+        // breaks Swagger UI
         if (declaringClass.getPackageName().startsWith("org.springdoc")) {
             return false;
         }
@@ -80,11 +86,14 @@ public class SuccessResponseWrapper implements ResponseBodyAdvice<Object> {
             message = s;
             data = null;
         } else if (body instanceof Page<?> page) {
-            // Every list endpoint that returns ResponseEntity<Page<T>> previously had Spring
-            // Data's raw Page serialized straight into `data` — a verbose, framework-specific
-            // shape (nested "pageable", duplicated "sort", "empty"/"unpaged" noise) that leaked
+            // Every list endpoint that returns ResponseEntity<Page<T>> previously had
+            // Spring
+            // Data's raw Page serialized straight into `data` a verbose, framework-specific
+            // shape (nested "pageable", duplicated "sort", "empty"/"unpaged" noise) that
+            // leaked
             // Spring internals into the public API. Unwrap it into content + the existing
-            // ApiResponse.Meta envelope instead, consistent with every other response shape.
+            // ApiResponse.Meta envelope instead, consistent with every other response
+            // shape.
             message = defaultMessage(request.getMethod());
             ApiResponse.Meta meta = new ApiResponse.Meta(
                     page.getTotalElements(), page.getNumber(), page.getSize(), page.getTotalPages());
@@ -98,12 +107,13 @@ public class SuccessResponseWrapper implements ResponseBodyAdvice<Object> {
     }
 
     private static String defaultMessage(HttpMethod method) {
-        if (method == null) return "Success";
+        if (method == null)
+            return "Success";
         return switch (method.name()) {
-            case "POST"         -> "Created successfully";
+            case "POST" -> "Created successfully";
             case "PATCH", "PUT" -> "Updated successfully";
-            case "DELETE"       -> "Deleted successfully";
-            default             -> "Retrieved successfully";
+            case "DELETE" -> "Deleted successfully";
+            default -> "Retrieved successfully";
         };
     }
 }

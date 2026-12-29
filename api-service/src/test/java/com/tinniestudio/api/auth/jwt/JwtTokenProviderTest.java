@@ -50,7 +50,8 @@ class JwtTokenProviderTest {
         Thread.sleep(10L);
 
         assertThat(provider.validateAccessToken(token)).isFalse();
-        assertThatThrownBy(() -> provider.parseAccessToken(token)).isInstanceOf(io.jsonwebtoken.ExpiredJwtException.class);
+        assertThatThrownBy(() -> provider.parseAccessToken(token))
+                .isInstanceOf(io.jsonwebtoken.ExpiredJwtException.class);
     }
 
     @Test
@@ -71,9 +72,12 @@ class JwtTokenProviderTest {
     @Test
     @DisplayName("validateAccessToken returns false (not a thrown exception) for a token with an invalid signature")
     void tamperedSignatureAccessTokenIsInvalid_doesNotThrow() {
-        // Regression test: the original code caught `SecurityException` with only a wildcard
-        // `io.jsonwebtoken.*` import in scope, which silently resolved to java.lang.SecurityException
-        // instead of io.jsonwebtoken.security.SecurityException — so a real signature failure
+        // Regression test: the original code caught `SecurityException` with only a
+        // wildcard
+        // `io.jsonwebtoken.*` import in scope, which silently resolved to
+        // java.lang.SecurityException
+        // instead of io.jsonwebtoken.security.SecurityException so a real signature
+        // failure
         // (io.jsonwebtoken.security.SignatureException) was never caught and propagated
         // uncaught out of validateAccessToken() instead of returning false.
         AppProperties signingProps = buildProps(900_000L, 604_800_000L);

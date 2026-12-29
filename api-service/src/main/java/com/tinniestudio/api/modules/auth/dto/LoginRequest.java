@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
-// @Getter/@Setter only — not @Data: @Data's generated toString() would print the raw
+// @Getter/@Setter only  not @Data: @Data's generated toString() would print the raw
 // password if this object is ever logged (e.g. TRACE-level MVC argument-resolution logging).
 @Getter
 @Setter

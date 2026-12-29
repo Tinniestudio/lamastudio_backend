@@ -46,13 +46,20 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PartnerServiceTest {
 
-    @Mock PartnerProfileRepository profileRepo;
-    @Mock ContentRepository contentRepo;
-    @Mock ContentService contentService;
-    @Mock VideoAssetRepository videoAssetRepo;
-    @Mock UploadSessionRepository uploadSessionRepo;
-    @Mock AuditLogService auditLogService;
-    @InjectMocks PartnerServiceImpl partnerService;
+    @Mock
+    PartnerProfileRepository profileRepo;
+    @Mock
+    ContentRepository contentRepo;
+    @Mock
+    ContentService contentService;
+    @Mock
+    VideoAssetRepository videoAssetRepo;
+    @Mock
+    UploadSessionRepository uploadSessionRepo;
+    @Mock
+    AuditLogService auditLogService;
+    @InjectMocks
+    PartnerServiceImpl partnerService;
 
     private PartnerProfile makeProfile(UUID userId) {
         PartnerProfile p = new PartnerProfile();
@@ -81,7 +88,7 @@ class PartnerServiceTest {
         when(profileRepo.findByUserId(userId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> partnerService.getProfile(userId))
-            .isInstanceOf(ResourceNotFoundException.class);
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
@@ -102,8 +109,10 @@ class PartnerServiceTest {
 
     @Test
     void updateProfile_setsLogoUrl_whenPresent() {
-        // Logo upload no longer has its own endpoint/method — it goes through the standard
-        // presigned-upload flow (uploadType=PARTNER_LOGO), and the resulting URL is set via
+        // Logo upload no longer has its own endpoint/method it goes through the
+        // standard
+        // presigned-upload flow (uploadType=PARTNER_LOGO), and the resulting URL is set
+        // via
         // updateProfile() exactly like Content.posterUrl/thumbnailUrl.
         UUID userId = UUID.randomUUID();
         PartnerProfile profile = makeProfile(userId);
@@ -125,7 +134,8 @@ class PartnerServiceTest {
         when(profileRepo.findByUserId(userId)).thenReturn(Optional.of(makeProfile(userId)));
         when(contentRepo.countByCreatedByAndStatus(userId, ContentStatus.PUBLISHED)).thenReturn(5L);
         when(contentRepo.countByCreatedByAndStatus(userId, ContentStatus.REVIEW)).thenReturn(2L);
-        when(videoAssetRepo.countByContent_CreatedByAndProcessingStatus(userId, ProcessingStatus.PROCESSING)).thenReturn(1L);
+        when(videoAssetRepo.countByContent_CreatedByAndProcessingStatus(userId, ProcessingStatus.PROCESSING))
+                .thenReturn(1L);
         when(contentRepo.sumViewCountByCreatedBy(userId)).thenReturn(1000L);
 
         PartnerDashboardResponse result = partnerService.getDashboard(userId);
@@ -138,11 +148,12 @@ class PartnerServiceTest {
 
     @Test
     void getDashboard_neverTouchesAuditLog() {
-        // Regression guard for the audit_log leak: PartnerServiceImpl must not depend on
-        // AuditLogRepository at all (CLAUDE.md Batch 13 #9 — audit_log must never surface
+        // Regression guard for the audit_log leak: PartnerServiceImpl must not depend
+        // on
+        // AuditLogRepository at all (CLAUDE.md Batch 13 #9 audit_log must never surface
         // in a partner-facing response).
         boolean hasAuditLogRepoField = java.util.Arrays.stream(PartnerServiceImpl.class.getDeclaredFields())
-            .anyMatch(f -> f.getType().getSimpleName().equals("AuditLogRepository"));
+                .anyMatch(f -> f.getType().getSimpleName().equals("AuditLogRepository"));
         assertThat(hasAuditLogRepoField).isFalse();
     }
 
@@ -162,9 +173,8 @@ class PartnerServiceTest {
         assertThat(result.isVerified()).isFalse();
         assertThat(profile.getIsVerified()).isFalse();
         verify(auditLogService).log(
-            eq("PARTNER_PROFILE_UPDATED_BY_ADMIN"), eq(adminId),
-            eq("PARTNER_PROFILE"), eq(userId), isNull(), isNull()
-        );
+                eq("PARTNER_PROFILE_UPDATED_BY_ADMIN"), eq(adminId),
+                eq("PARTNER_PROFILE"), eq(userId), isNull(), isNull());
     }
 
     @Test
@@ -193,7 +203,7 @@ class PartnerServiceTest {
         req.setIsVerified(false);
 
         assertThatThrownBy(() -> partnerService.adminUpdateProfile(userId, req, UUID.randomUUID()))
-            .isInstanceOf(ResourceNotFoundException.class);
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     // ── Content: merged listing + management (Batch 13 #7/#8/#10) ──────────────
@@ -224,10 +234,10 @@ class PartnerServiceTest {
         UUID partnerId = UUID.randomUUID();
         Content owned = makeContent(UUID.randomUUID(), partnerId);
         when(contentRepo.findAll(any(Specification.class), any(Pageable.class)))
-            .thenReturn(new PageImpl<>(java.util.List.of(owned)));
+                .thenReturn(new PageImpl<>(java.util.List.of(owned)));
 
         Page<PartnerContentResponse> result = partnerService.listContents(
-            partnerId, null, null, Pageable.unpaged());
+                partnerId, null, null, Pageable.unpaged());
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).title()).isEqualTo("My Movie");
@@ -237,14 +247,14 @@ class PartnerServiceTest {
     void createContent_delegatesToContentServiceWithCallerAsOwner() {
         UUID partnerId = UUID.randomUUID();
         CreateContentRequest req = new CreateContentRequest(
-            "New Show", UUID.randomUUID(), null, null, null, null, null, null, null, "movies");
+                "New Show", UUID.randomUUID(), null, null, null, null, null, null, null, "movies");
         ContentResponse created = new ContentResponse(
-            UUID.randomUUID(), "New Show", "new-show", null, null,
-            new ContentTypeResponse(UUID.randomUUID(), "Series", "series", "MULTI_EPISODE", 0, true),
-            "movies",
-            "DRAFT", "NOT_RATED", null, null, null,
-            false, false, 0L, 0L, null, null, null,
-            BigDecimal.ZERO, 0, java.util.List.of(), null, null);
+                UUID.randomUUID(), "New Show", "new-show", null, null,
+                new ContentTypeResponse(UUID.randomUUID(), "Series", "series", "MULTI_EPISODE", 0, true),
+                "movies",
+                "DRAFT", "NOT_RATED", null, null, null,
+                false, false, 0L, 0L, null, null, null,
+                BigDecimal.ZERO, 0, java.util.List.of(), null, null);
         when(contentService.create(req, partnerId)).thenReturn(created);
 
         PartnerContentResponse result = partnerService.createContent(partnerId, req);
@@ -260,14 +270,14 @@ class PartnerServiceTest {
         Content owned = makeContent(contentId, partnerId);
         when(contentRepo.findById(contentId)).thenReturn(Optional.of(owned));
         UpdateContentRequest req = new UpdateContentRequest(
-            "Renamed", null, null, null, null, null, null, null, null, null, null, null, null);
+                "Renamed", null, null, null, null, null, null, null, null, null, null, null, null);
         ContentResponse updated = new ContentResponse(
-            contentId, "Renamed", "my-movie", null, null,
-            new ContentTypeResponse(UUID.randomUUID(), "Movie", "movie", "SINGLE_VIDEO", 0, true),
-            "movies",
-            "DRAFT", "NOT_RATED", null, null, null,
-            false, false, 0L, 0L, null, null, null,
-            BigDecimal.ZERO, 0, java.util.List.of(), null, null);
+                contentId, "Renamed", "my-movie", null, null,
+                new ContentTypeResponse(UUID.randomUUID(), "Movie", "movie", "SINGLE_VIDEO", 0, true),
+                "movies",
+                "DRAFT", "NOT_RATED", null, null, null,
+                false, false, 0L, 0L, null, null, null,
+                BigDecimal.ZERO, 0, java.util.List.of(), null, null);
         when(contentService.update(contentId, req)).thenReturn(updated);
 
         PartnerContentResponse result = partnerService.updateContent(partnerId, contentId, req);
@@ -277,18 +287,20 @@ class PartnerServiceTest {
 
     @Test
     void updateContent_notOwnedByCaller_throws404_notFoundNot403() {
-        // Enumeration-safe: a partner probing another partner's content id gets 404, the same
-        // response as a genuinely nonexistent id — never a 403 that would confirm existence.
+        // Enumeration-safe: a partner probing another partner's content id gets 404,
+        // the same
+        // response as a genuinely nonexistent id never a 403 that would confirm
+        // existence.
         UUID partnerId = UUID.randomUUID();
         UUID contentId = UUID.randomUUID();
         Content ownedBySomeoneElse = makeContent(contentId, UUID.randomUUID());
         when(contentRepo.findById(contentId)).thenReturn(Optional.of(ownedBySomeoneElse));
         UpdateContentRequest req = new UpdateContentRequest(
-            "Hijacked", null, null, null, null, null, null, null, null, null, null, null, null);
+                "Hijacked", null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> partnerService.updateContent(partnerId, contentId, req))
-            .isInstanceOf(ResponseStatusException.class)
-            .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
         verify(contentService, never()).update(any(), any());
     }
 
@@ -298,11 +310,11 @@ class PartnerServiceTest {
         UUID contentId = UUID.randomUUID();
         when(contentRepo.findById(contentId)).thenReturn(Optional.empty());
         UpdateContentRequest req = new UpdateContentRequest(
-            "X", null, null, null, null, null, null, null, null, null, null, null, null);
+                "X", null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> partnerService.updateContent(partnerId, contentId, req))
-            .isInstanceOf(ResponseStatusException.class)
-            .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -325,8 +337,8 @@ class PartnerServiceTest {
         when(contentRepo.findById(contentId)).thenReturn(Optional.of(ownedBySomeoneElse));
 
         assertThatThrownBy(() -> partnerService.getContent(partnerId, contentId))
-            .isInstanceOf(ResponseStatusException.class)
-            .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -336,7 +348,7 @@ class PartnerServiceTest {
         when(contentRepo.findById(contentId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> partnerService.getContent(partnerId, contentId))
-            .isInstanceOf(ResponseStatusException.class)
-            .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("status").isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
     }
 }

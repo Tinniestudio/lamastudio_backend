@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a new, fixed `MainCategory` enum (`MOVIES | TV_SHOWS | KIDS | SERMONS`) as a required field on `Content`, fully independent of the existing `Category` (subcategory/genre) table and `ContentType.structuralKind`, wired through listing, search, creation, and update — the backend half of the cross-repo main-category/subcategory redesign. Client-web/partner-web/admin-web plans depend on this one shipping first.
+**Goal:** Add a new, fixed `MainCategory` enum (`MOVIES | TV_SHOWS | KIDS | SERMONS`) as a required field on `Content`, fully independent of the existing `Category` (subcategory/genre) table and `ContentType.structuralKind`, wired through listing, search, creation, and update the backend half of the cross-repo main-category/subcategory redesign. Client-web/partner-web/admin-web plans depend on this one shipping first.
 
-**Architecture:** One new Java enum in `DomainEnums` (same pattern as `StructuralKind` — fixed, no DB lookup table, no admin CRUD), one new `NOT NULL` column on `contents`, one new `ContentSpecifications` predicate, threaded through `ContentService`/`SearchServiceImpl`'s existing filter-composition pattern exactly like `type`/`category` are today. External representation is a slug string (`tv-shows`, not `TV_SHOWS`) at every API boundary (query params, request/response JSON) — parsed to/from the enum inside the service layer via `MainCategory.fromSlug()`/`.getSlug()`, never relying on Jackson's default enum (de)serialization, since the external slug differs from the Java constant name for `TV_SHOWS`.
+**Architecture:** One new Java enum in `DomainEnums` (same pattern as `StructuralKind` fixed, no DB lookup table, no admin CRUD), one new `NOT NULL` column on `contents`, one new `ContentSpecifications` predicate, threaded through `ContentService`/`SearchServiceImpl`'s existing filter-composition pattern exactly like `type`/`category` are today. External representation is a slug string (`tv-shows`, not `TV_SHOWS`) at every API boundary (query params, request/response JSON) parsed to/from the enum inside the service layer via `MainCategory.fromSlug()`/`.getSlug()`, never relying on Jackson's default enum (de)serialization, since the external slug differs from the Java constant name for `TV_SHOWS`.
 
 **Tech Stack:** Spring Boot, JUnit 5 + Mockito + AssertJ, Testcontainers (Postgres), Flyway.
 
@@ -13,34 +13,37 @@
 **Depends on:** none (this is the first plan in the cross-repo sequence; client-web/partner-web/admin-web plans depend on this one).
 
 **Key design decisions carried over from the spec (don't re-litigate):**
-- Exactly 4 values, no "Lives" (excluded — no live-streaming backend exists).
-- `mainCategory` and `structuralKind` are fully independent — no validation ties them together.
+
+- Exactly 4 values, no "Lives" (excluded no live-streaming backend exists).
+- `mainCategory` and `structuralKind` are fully independent no validation ties them together.
 - `mainCategory` is required at creation, optional (partial-update semantics) on update.
 - The existing `Category` table (subcategory/genre tags) is structurally unchanged; only its "Kids" and "Sermons" rows are retired (`isActive = false`).
-- `mainCategory` query param is optional everywhere it's added — omitting it returns all main categories mixed (needed for homepage/discover sections).
+- `mainCategory` query param is optional everywhere it's added omitting it returns all main categories mixed (needed for homepage/discover sections).
 
 ---
 
 ## File Structure
 
 **Modify:**
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java` — add `MainCategory` enum
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Content.java` — add `mainCategory` field
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentSpecifications.java` — add `hasMainCategory`
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/service/ContentService.java` — `list()`/`create()`/`update()` wiring
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/controller/ContentController.java` — new query param
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/CreateContentRequest.java` — required field
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/UpdateContentRequest.java` — optional field
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java` — response field
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/ContentSummaryResponse.java` — response field
-- `api-service/src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerContentResponse.java` — response field (both factory methods)
-- `api-service/src/main/java/com/tinniestudio/api/modules/search/dto/SearchRequest.java` — new filter field
-- `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java` — 3 native search queries gain the column + filter
-- `api-service/src/main/java/com/tinniestudio/api/modules/search/service/SearchServiceImpl.java` — wiring
-- `api-service/src/test/java/com/tinniestudio/api/modules/content/service/ContentServiceTest.java` — updated call sites + new tests
-- Up to 17 other test files constructing `Content` fixtures (Task 7 — found via grep, fixed only where they actually break)
+
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java` add `MainCategory` enum
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Content.java` add `mainCategory` field
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentSpecifications.java` add `hasMainCategory`
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/service/ContentService.java` `list()`/`create()`/`update()` wiring
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/controller/ContentController.java` new query param
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/CreateContentRequest.java` required field
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/UpdateContentRequest.java` optional field
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java` response field
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/ContentSummaryResponse.java` response field
+- `api-service/src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerContentResponse.java` response field (both factory methods)
+- `api-service/src/main/java/com/tinniestudio/api/modules/search/dto/SearchRequest.java` new filter field
+- `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java` 3 native search queries gain the column + filter
+- `api-service/src/main/java/com/tinniestudio/api/modules/search/service/SearchServiceImpl.java` wiring
+- `api-service/src/test/java/com/tinniestudio/api/modules/content/service/ContentServiceTest.java` updated call sites + new tests
+- Up to 17 other test files constructing `Content` fixtures (Task 7 found via grep, fixed only where they actually break)
 
 **Create:**
+
 - `api-service/src/main/resources/db/migration/V55__add_main_category.sql`
 
 ---
@@ -52,6 +55,7 @@
 - [ ] **Step 1: Add the enum to `DomainEnums.java`**
 
 Find:
+
 ```java
     public enum StructuralKind {
         SINGLE_VIDEO,
@@ -60,6 +64,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     public enum StructuralKind {
         SINGLE_VIDEO,
@@ -67,11 +72,11 @@ Replace with:
     }
 
     /**
-     * Independent of ContentType/structuralKind by design — a MULTI_EPISODE title is typically
+     * Independent of ContentType/structuralKind by design  a MULTI_EPISODE title is typically
      * TV_SHOWS, but nothing enforces it (e.g. a SINGLE_VIDEO kids film is KIDS, not MOVIES).
      * Fixed at exactly these 4 values; "Lives" is deliberately excluded until live-streaming
      * infrastructure exists (see StructuralKind's LIVE comment above). External representation
-     * (API JSON, query params) is the slug below, not the Java constant name — TV_SHOWS
+     * (API JSON, query params) is the slug below, not the Java constant name  TV_SHOWS
      * serializes/deserializes as "tv-shows" everywhere outside this enum.
      */
     public enum MainCategory {
@@ -90,7 +95,7 @@ Replace with:
             return slug;
         }
 
-        /** @throws IllegalArgumentException if slug doesn't match any value — callers translate this to a 400. */
+        /** @throws IllegalArgumentException if slug doesn't match any value  callers translate this to a 400. */
         public static MainCategory fromSlug(String slug) {
             for (MainCategory mc : values()) {
                 if (mc.slug.equals(slug)) return mc;
@@ -103,6 +108,7 @@ Replace with:
 - [ ] **Step 2: Add the field to `Content.java`**
 
 Find:
+
 ```java
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "content_type_id", nullable = false)
@@ -114,6 +120,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "content_type_id", nullable = false)
@@ -131,7 +138,7 @@ Replace with:
 - [ ] **Step 3: Compile to confirm no breakage yet**
 
 Run: `./gradlew :api-service:compileJava`
-Expected: FAILS — every place constructing a `Content` via the builder-less no-args constructor still compiles fine (Lombok setters, no constructor changed), so this alone should actually succeed. If it fails, the error will point at any code assuming `Content`'s field count/order changed (there shouldn't be any, since this uses `@Getter`/`@Setter`, not `@AllArgsConstructor`). Confirm `BUILD SUCCESSFUL`.
+Expected: FAILS every place constructing a `Content` via the builder-less no-args constructor still compiles fine (Lombok setters, no constructor changed), so this alone should actually succeed. If it fails, the error will point at any code assuming `Content`'s field count/order changed (there shouldn't be any, since this uses `@Getter`/`@Setter`, not `@AllArgsConstructor`). Confirm `BUILD SUCCESSFUL`.
 
 - [ ] **Step 4: Commit**
 
@@ -186,29 +193,37 @@ Add to the `ListTests` nested class (after `splitsCommaSeparatedCategoryParam`):
 Update the 4 existing call sites in the same file (they currently pass 5 args; `list()` is about to take 6):
 
 Find each of these 4 lines:
+
 ```java
             Page<ContentSummaryResponse> result = contentService.list(null, null, null, null, Pageable.unpaged());
 ```
+
 ```java
             contentService.list(null, "sermons,bible-study", null, null, Pageable.unpaged());
 ```
+
 ```java
             Page<ContentSummaryResponse> result = contentService.list(null, "sermons", null, null, Pageable.unpaged());
 ```
+
 ```java
             assertThatThrownBy(() -> contentService.list(null, tooMany, null, null, Pageable.unpaged()))
 ```
 
 Replace each with (inserting `null` for the new `mainCategory` param, 5th position, before `Pageable`):
+
 ```java
             Page<ContentSummaryResponse> result = contentService.list(null, null, null, null, null, Pageable.unpaged());
 ```
+
 ```java
             contentService.list(null, "sermons,bible-study", null, null, null, Pageable.unpaged());
 ```
+
 ```java
             Page<ContentSummaryResponse> result = contentService.list(null, "sermons", null, null, null, Pageable.unpaged());
 ```
+
 ```java
             assertThatThrownBy(() -> contentService.list(null, tooMany, null, null, null, Pageable.unpaged()))
 ```
@@ -216,11 +231,12 @@ Replace each with (inserting `null` for the new `mainCategory` param, 5th positi
 - [ ] **Step 2: Run to verify the new tests fail**
 
 Run: `./gradlew :api-service:test --tests ContentServiceTest`
-Expected: FAIL to compile — `list()` doesn't take 6 args yet.
+Expected: FAIL to compile `list()` doesn't take 6 args yet.
 
 - [ ] **Step 3: Add the specification**
 
 In `ContentSpecifications.java`, find:
+
 ```java
     public static Specification<Content> hasMaturityRating(MaturityRating rating) {
         return (root, query, cb) -> rating == null ? cb.conjunction()
@@ -229,6 +245,7 @@ In `ContentSpecifications.java`, find:
 ```
 
 Replace with:
+
 ```java
     public static Specification<Content> hasMaturityRating(MaturityRating rating) {
         return (root, query, cb) -> rating == null ? cb.conjunction()
@@ -244,6 +261,7 @@ Replace with:
 - [ ] **Step 4: Wire it into `ContentService.list()`**
 
 Find:
+
 ```java
     public Page<ContentSummaryResponse> list(
             String typeSlug, String category,
@@ -263,6 +281,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     public Page<ContentSummaryResponse> list(
             String typeSlug, String category,
@@ -283,7 +302,7 @@ Replace with:
         return contentRepository.findAll(spec, pageable).map(ContentSummaryResponse::from);
     }
 
-    /** Optional filter — null/blank slug means "all main categories"; an unrecognized non-null slug is a 400. */
+    /** Optional filter  null/blank slug means "all main categories"; an unrecognized non-null slug is a 400. */
     private DomainEnums.MainCategory parseMainCategoryOrThrow(String mainCategorySlug) {
         if (mainCategorySlug == null || mainCategorySlug.isBlank()) return null;
         try {
@@ -294,11 +313,12 @@ Replace with:
     }
 ```
 
-Add the import if not already present: `import com.tinniestudio.api.shared.entity.DomainEnums;` (check the existing imports first — `ContentStatus`/`MaturityRating` are likely imported as `DomainEnums.ContentStatus`/`DomainEnums.MaturityRating` directly; if so, add `import com.tinniestudio.api.shared.entity.DomainEnums;` as well so the fully-qualified `DomainEnums.MainCategory` reference resolves, or add `import com.tinniestudio.api.shared.entity.DomainEnums.MainCategory;` and use the bare `MainCategory` name consistently instead of the qualified form throughout this task — pick whichever matches this file's existing import style and use it consistently).
+Add the import if not already present: `import com.tinniestudio.api.shared.entity.DomainEnums;` (check the existing imports first `ContentStatus`/`MaturityRating` are likely imported as `DomainEnums.ContentStatus`/`DomainEnums.MaturityRating` directly; if so, add `import com.tinniestudio.api.shared.entity.DomainEnums;` as well so the fully-qualified `DomainEnums.MainCategory` reference resolves, or add `import com.tinniestudio.api.shared.entity.DomainEnums.MainCategory;` and use the bare `MainCategory` name consistently instead of the qualified form throughout this task pick whichever matches this file's existing import style and use it consistently).
 
 - [ ] **Step 5: Wire the query param into `ContentController.list()`**
 
 Find:
+
 ```java
     public ResponseEntity<Page<ContentSummaryResponse>> list(
             @RequestParam(required = false) String type,
@@ -311,6 +331,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     public ResponseEntity<Page<ContentSummaryResponse>> list(
             @RequestParam(required = false) String type,
@@ -326,7 +347,7 @@ Replace with:
 - [ ] **Step 6: Run the tests**
 
 Run: `./gradlew :api-service:test --tests ContentServiceTest`
-Expected: PASS — all tests in this class, including the 3 new ones and the 4 updated call sites.
+Expected: PASS all tests in this class, including the 3 new ones and the 4 updated call sites.
 
 - [ ] **Step 7: Commit**
 
@@ -409,11 +430,12 @@ Find the `UpdateTests` nested class and add:
 - [ ] **Step 2: Run to verify the new tests fail**
 
 Run: `./gradlew :api-service:test --tests ContentServiceTest`
-Expected: FAIL to compile — `CreateContentRequest`/`UpdateContentRequest` don't take a `mainCategory` arg yet.
+Expected: FAIL to compile `CreateContentRequest`/`UpdateContentRequest` don't take a `mainCategory` arg yet.
 
 - [ ] **Step 3: Add the field to `CreateContentRequest.java`**
 
 Find:
+
 ```java
 public record CreateContentRequest(
     @NotBlank String title,
@@ -429,6 +451,7 @@ public record CreateContentRequest(
 ```
 
 Replace with:
+
 ```java
 public record CreateContentRequest(
     @NotBlank String title,
@@ -447,6 +470,7 @@ public record CreateContentRequest(
 - [ ] **Step 4: Add the field to `UpdateContentRequest.java`**
 
 Find:
+
 ```java
 public record UpdateContentRequest(
     String title, String description, String shortDescription,
@@ -458,6 +482,7 @@ public record UpdateContentRequest(
 ```
 
 Replace with:
+
 ```java
 public record UpdateContentRequest(
     String title, String description, String shortDescription,
@@ -471,12 +496,14 @@ public record UpdateContentRequest(
 - [ ] **Step 5: Wire into `ContentService.create()`**
 
 Find:
+
 ```java
         content.setStatus(ContentStatus.DRAFT);
         content.setMaturityRating(req.maturityRating() != null ? req.maturityRating() : MaturityRating.NOT_RATED);
 ```
 
 Replace with:
+
 ```java
         content.setStatus(ContentStatus.DRAFT);
         content.setMainCategory(parseMainCategoryOrThrow(req.mainCategory()) != null
@@ -485,15 +512,17 @@ Replace with:
         content.setMaturityRating(req.maturityRating() != null ? req.maturityRating() : MaturityRating.NOT_RATED);
 ```
 
-That's deliberately wrong — don't apply it. Use this instead (required field, `@NotBlank` already guarantees non-null/non-blank at the controller boundary via `@Valid`, so `create()` can call the parser directly without a null-check):
+That's deliberately wrong don't apply it. Use this instead (required field, `@NotBlank` already guarantees non-null/non-blank at the controller boundary via `@Valid`, so `create()` can call the parser directly without a null-check):
 
 Find:
+
 ```java
         content.setStatus(ContentStatus.DRAFT);
         content.setMaturityRating(req.maturityRating() != null ? req.maturityRating() : MaturityRating.NOT_RATED);
 ```
 
 Replace with:
+
 ```java
         content.setStatus(ContentStatus.DRAFT);
         content.setMainCategory(requireMainCategory(req.mainCategory()));
@@ -503,7 +532,7 @@ Replace with:
 Add this new private helper next to `parseMainCategoryOrThrow` (added in Task 2):
 
 ```java
-    /** Required field — @NotBlank on CreateContentRequest guarantees non-null/non-blank by the time this runs. */
+    /** Required field  @NotBlank on CreateContentRequest guarantees non-null/non-blank by the time this runs. */
     private DomainEnums.MainCategory requireMainCategory(String mainCategorySlug) {
         try {
             return DomainEnums.MainCategory.fromSlug(mainCategorySlug);
@@ -516,6 +545,7 @@ Add this new private helper next to `parseMainCategoryOrThrow` (added in Task 2)
 - [ ] **Step 6: Wire into `ContentService.update()`**
 
 Find:
+
 ```java
         if (req.categoryIds() != null) {
             content.setCategories(new HashSet<>(categoryRepository.findAllById(req.categoryIds())));
@@ -524,6 +554,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
         if (req.categoryIds() != null) {
             content.setCategories(new HashSet<>(categoryRepository.findAllById(req.categoryIds())));
@@ -555,6 +586,7 @@ git commit -m "feat: accept mainCategory on content create and update"
 - [ ] **Step 1: `ContentResponse.java`**
 
 Find:
+
 ```java
 public record ContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -584,6 +616,7 @@ public record ContentResponse(
 ```
 
 Replace with:
+
 ```java
 public record ContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -617,6 +650,7 @@ public record ContentResponse(
 - [ ] **Step 2: `ContentSummaryResponse.java`**
 
 Find:
+
 ```java
 public record ContentSummaryResponse(
     UUID id, String title, String slug, String shortDescription,
@@ -640,6 +674,7 @@ public record ContentSummaryResponse(
 ```
 
 Replace with:
+
 ```java
 public record ContentSummaryResponse(
     UUID id, String title, String slug, String shortDescription,
@@ -664,9 +699,10 @@ public record ContentSummaryResponse(
 }
 ```
 
-- [ ] **Step 3: `PartnerContentResponse.java`** (both factory methods — this file has two `from()` overloads, don't miss the second one)
+- [ ] **Step 3: `PartnerContentResponse.java`** (both factory methods this file has two `from()` overloads, don't miss the second one)
 
 Find:
+
 ```java
 public record PartnerContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -709,6 +745,7 @@ public record PartnerContentResponse(
 ```
 
 Replace with:
+
 ```java
 public record PartnerContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -755,7 +792,7 @@ public record PartnerContentResponse(
 - [ ] **Step 4: Compile**
 
 Run: `./gradlew :api-service:compileJava`
-Expected: FAILS — every existing test constructing a `Content` fixture and passing it through one of these three `from()` methods will NPE at `c.getMainCategory().getSlug()` if `mainCategory` was never set on that fixture. This is expected and handled in Task 7 — don't fix it here, just confirm the compile itself succeeds (compilation failures here would mean a record-field-order mistake in this step; test failures are a separate, later concern).
+Expected: FAILS every existing test constructing a `Content` fixture and passing it through one of these three `from()` methods will NPE at `c.getMainCategory().getSlug()` if `mainCategory` was never set on that fixture. This is expected and handled in Task 7 don't fix it here, just confirm the compile itself succeeds (compilation failures here would mean a record-field-order mistake in this step; test failures are a separate, later concern).
 
 - [ ] **Step 5: Commit**
 
@@ -773,6 +810,7 @@ git commit -m "feat: add mainCategory to content response DTOs"
 - [ ] **Step 1: Add the field to `SearchRequest.java`**
 
 Find:
+
 ```java
     private String type;                // content-type slug, null = all types
     private String categorySlug;        // null = all categories
@@ -781,6 +819,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     private String type;                // content-type slug, null = all types
     private String categorySlug;        // null = all categories
@@ -791,9 +830,10 @@ Replace with:
 
 - [ ] **Step 2: Add `main_category` to all 3 native queries + the new filter clause**
 
-In `ContentRepository.java`, this same 4-line edit is needed in `searchByRelevance`, `searchByLatest`, and `searchByPopular` — both their `value` and `countQuery` strings. Do it once per method (6 total edits: 3 methods × {value, countQuery}).
+In `ContentRepository.java`, this same 4-line edit is needed in `searchByRelevance`, `searchByLatest`, and `searchByPopular` both their `value` and `countQuery` strings. Do it once per method (6 total edits: 3 methods × {value, countQuery}).
 
 For `searchByRelevance`'s `value`, find:
+
 ```java
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +
                 " c.content_type_id, c.status, c.maturity_rating, c.release_date, c.language, c.country," +
@@ -839,6 +879,7 @@ For `searchByRelevance`'s `value`, find:
 ```
 
 Replace with:
+
 ```java
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +
                 " c.content_type_id, c.main_category, c.status, c.maturity_rating, c.release_date, c.language, c.country," +
@@ -886,13 +927,14 @@ Replace with:
     );
 ```
 
-Apply the identical pattern (add `c.main_category` to the SELECT list, add the `AND (:mainCategory IS NULL OR c.main_category = :mainCategory)` clause to both `value` and `countQuery`, add `@Param("mainCategory") String mainCategory` to the method signature before `Pageable pageable`) to `searchByLatest` and `searchByPopular` as well — same 4 lines changed in each, only the `ORDER BY` clause differs between the three methods and is untouched.
+Apply the identical pattern (add `c.main_category` to the SELECT list, add the `AND (:mainCategory IS NULL OR c.main_category = :mainCategory)` clause to both `value` and `countQuery`, add `@Param("mainCategory") String mainCategory` to the method signature before `Pageable pageable`) to `searchByLatest` and `searchByPopular` as well same 4 lines changed in each, only the `ORDER BY` clause differs between the three methods and is untouched.
 
-**Important:** the value passed for `:mainCategory` must be the enum's `.name()` (e.g. `"TV_SHOWS"`), not the external slug (`"tv-shows"`) — `main_category` is stored via `@Enumerated(EnumType.STRING)`, so the column literally contains the Java constant name, not the slug. This conversion happens in `SearchServiceImpl` (Step 3 below), not here.
+**Important:** the value passed for `:mainCategory` must be the enum's `.name()` (e.g. `"TV_SHOWS"`), not the external slug (`"tv-shows"`) `main_category` is stored via `@Enumerated(EnumType.STRING)`, so the column literally contains the Java constant name, not the slug. This conversion happens in `SearchServiceImpl` (Step 3 below), not here.
 
 - [ ] **Step 3: Wire into `SearchServiceImpl.java`**
 
 Find:
+
 ```java
         String typeStr      = request.getType();
         String language     = request.getLanguage();
@@ -908,6 +950,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
         String typeStr      = request.getType();
         String language     = request.getLanguage();
@@ -923,7 +966,7 @@ Replace with:
         };
 ```
 
-Add this private helper to the same class (converts the external slug to the stored enum-name string, or returns `null` for "no filter" — matching the native queries' `:mainCategory IS NULL` check):
+Add this private helper to the same class (converts the external slug to the stored enum-name string, or returns `null` for "no filter" matching the native queries' `:mainCategory IS NULL` check):
 
 ```java
     /** Converts the external slug to the enum's stored .name() (e.g. "tv-shows" -> "TV_SHOWS"); null/blank means no filter. */
@@ -939,7 +982,7 @@ Add this private helper to the same class (converts the external slug to the sto
 
 - [ ] **Step 4: Write a test in `SearchServiceTest.java`**
 
-Find how the existing tests in this file call `searchService.search(...)` and mock `contentRepository.searchByRelevance(...)` (read the file first to match its exact mocking style — likely `when(contentRepository.searchByRelevance(any(), any(), any(), any(), any(), any())).thenReturn(...)`), then add one test following that same style:
+Find how the existing tests in this file call `searchService.search(...)` and mock `contentRepository.searchByRelevance(...)` (read the file first to match its exact mocking style likely `when(contentRepository.searchByRelevance(any(), any(), any(), any(), any(), any())).thenReturn(...)`), then add one test following that same style:
 
 ```java
     @Test
@@ -957,7 +1000,7 @@ Find how the existing tests in this file call `searchService.search(...)` and mo
     }
 ```
 
-Adjust the mock/verify argument order and any existing `when(...)` calls elsewhere in this file to account for the new 6th `mainCategory` parameter inserted before `Pageable` — every existing `searchByRelevance`/`searchByLatest`/`searchByPopular` mock in this file needs one more `any()` added in that position.
+Adjust the mock/verify argument order and any existing `when(...)` calls elsewhere in this file to account for the new 6th `mainCategory` parameter inserted before `Pageable` every existing `searchByRelevance`/`searchByLatest`/`searchByPopular` mock in this file needs one more `any()` added in that position.
 
 - [ ] **Step 5: Run the tests**
 
@@ -973,7 +1016,7 @@ git commit -m "feat: add mainCategory filter to search"
 
 ---
 
-### Task 6: Migration — backfill + retire Kids/Sermons
+### Task 6: Migration backfill + retire Kids/Sermons
 
 **Files:** `V55__add_main_category.sql`
 
@@ -1022,7 +1065,7 @@ ALTER TABLE contents ALTER COLUMN main_category SET NOT NULL;
 
 CREATE INDEX idx_content_main_category ON contents(main_category);
 
--- Retire the now-redundant genre rows — mainCategory alone expresses "Kids"/"Sermons" going
+-- Retire the now-redundant genre rows  mainCategory alone expresses "Kids"/"Sermons" going
 -- forward; keeping both would let a title be simultaneously mainCategory=KIDS and
 -- subcategory-tagged "Kids", which is confusing and redundant. Deactivated, not deleted, to
 -- preserve historical content_categories join rows (used by the backfill above).
@@ -1031,7 +1074,7 @@ UPDATE categories SET is_active = false WHERE slug IN ('kids', 'sermons');
 
 - [ ] **Step 2: Run the app locally against a real/dev database to confirm the migration applies cleanly**
 
-Run: `./gradlew :api-service:bootRun` (or however this repo normally starts the app against its dev DB — check `README.md`/`docs/` if unsure) and confirm Flyway reports `V55__add_main_category.sql` applied with no errors. If no dev DB is available in this environment, at minimum run `./gradlew :api-service:test` (Task 7's Testcontainers-backed tests will exercise this migration against a real ephemeral Postgres instance).
+Run: `./gradlew :api-service:bootRun` (or however this repo normally starts the app against its dev DB check `README.md`/`docs/` if unsure) and confirm Flyway reports `V55__add_main_category.sql` applied with no errors. If no dev DB is available in this environment, at minimum run `./gradlew :api-service:test` (Task 7's Testcontainers-backed tests will exercise this migration against a real ephemeral Postgres instance).
 
 - [ ] **Step 3: Commit**
 
@@ -1050,6 +1093,7 @@ git commit -m "feat: add main_category column with backfill and retire Kids/Serm
 
 Run: `grep -rl "new Content()" api-service/src/test/`
 Expected output (18 files total, `ContentServiceTest.java` already handled):
+
 ```
 api-service/src/test/java/com/tinniestudio/api/modules/content/repository/ContentSpecificationsTest.java
 api-service/src/test/java/com/tinniestudio/api/modules/content/repository/ContentSearchRepositoryTest.java
@@ -1075,7 +1119,7 @@ api-service/src/test/java/com/tinniestudio/api/modules/notification/consumer/Not
 
 Run: `./gradlew :api-service:test`
 
-Not every file in the list above will actually fail — only fixtures whose `Content` object gets passed through `ContentResponse.from()`, `ContentSummaryResponse.from()`, or `PartnerContentResponse.from()` will NPE at `c.getMainCategory().getSlug()` (a `Content` used only as, say, a `WatchProgress.content` reference or a raw entity assertion won't touch that code path and won't break). Record the exact list of failing test classes from the Gradle output.
+Not every file in the list above will actually fail only fixtures whose `Content` object gets passed through `ContentResponse.from()`, `ContentSummaryResponse.from()`, or `PartnerContentResponse.from()` will NPE at `c.getMainCategory().getSlug()` (a `Content` used only as, say, a `WatchProgress.content` reference or a raw entity assertion won't touch that code path and won't break). Record the exact list of failing test classes from the Gradle output.
 
 - [ ] **Step 3: Fix each failing fixture**
 
@@ -1085,14 +1129,14 @@ For each test class that fails with an NPE traceable to `getMainCategory()`, fin
 content.setMainCategory(DomainEnums.MainCategory.MOVIES);
 ```
 
-(Add the import `import com.tinniestudio.api.shared.entity.DomainEnums;` — or `DomainEnums.MainCategory` directly if the file already imports specific nested enums like `DomainEnums.ContentStatus` elsewhere — to each file this is added to, if not already present.)
+(Add the import `import com.tinniestudio.api.shared.entity.DomainEnums;` or `DomainEnums.MainCategory` directly if the file already imports specific nested enums like `DomainEnums.ContentStatus` elsewhere to each file this is added to, if not already present.)
 
-Use `MOVIES` as the default value in every fixture unless that specific test's assertions are actually about `mainCategory`/category-based filtering (none of the files in the list above are — the only tests asserting on `mainCategory` are the ones added in Tasks 2-3) — the exact value doesn't matter to what these tests check, it only needs to be non-null to satisfy the new field's contract.
+Use `MOVIES` as the default value in every fixture unless that specific test's assertions are actually about `mainCategory`/category-based filtering (none of the files in the list above are the only tests asserting on `mainCategory` are the ones added in Tasks 2-3) the exact value doesn't matter to what these tests check, it only needs to be non-null to satisfy the new field's contract.
 
 - [ ] **Step 4: Re-run the full suite**
 
 Run: `./gradlew :api-service:test`
-Expected: `BUILD SUCCESSFUL`, modulo this repo's known pre-existing unrelated Testcontainers/Postgres-environment failures (distinguish those from anything newly introduced — compare against a baseline run on the pre-Task-1 commit if there's any doubt about which failures are pre-existing).
+Expected: `BUILD SUCCESSFUL`, modulo this repo's known pre-existing unrelated Testcontainers/Postgres-environment failures (distinguish those from anything newly introduced compare against a baseline run on the pre-Task-1 commit if there's any doubt about which failures are pre-existing).
 
 - [ ] **Step 5: Commit**
 
@@ -1105,7 +1149,7 @@ git commit -m "fix: set mainCategory on test fixtures broken by the new required
 
 ## Self-Review Notes
 
-- **Spec coverage:** enum + entity field (Task 1), list filter (Task 2), create/update (Task 3), response DTOs including both `PartnerContentResponse` factories (Task 4), search (Task 5), migration + category retirement (Task 6), fixture fallout (Task 7) — every "Per-Repo Impact: server" bullet from the design spec has a corresponding task.
-- **Placeholder scan:** Task 3 Step 5 deliberately shows a wrong intermediate snippet and explicitly says "don't apply it" before giving the real one — this is intentional pedagogical contrast, not a placeholder; the real replacement that follows is complete and correct.
-- **Type consistency:** `mainCategory` is consistently a `String` (slug) at every controller/DTO/request boundary and only becomes the `DomainEnums.MainCategory` enum type inside `Content`/`ContentSpecifications`/service-internal logic — checked across all 7 tasks, no task treats it as the enum type where a prior task established it as a String, or vice versa.
+- **Spec coverage:** enum + entity field (Task 1), list filter (Task 2), create/update (Task 3), response DTOs including both `PartnerContentResponse` factories (Task 4), search (Task 5), migration + category retirement (Task 6), fixture fallout (Task 7) every "Per-Repo Impact: server" bullet from the design spec has a corresponding task.
+- **Placeholder scan:** Task 3 Step 5 deliberately shows a wrong intermediate snippet and explicitly says "don't apply it" before giving the real one this is intentional pedagogical contrast, not a placeholder; the real replacement that follows is complete and correct.
+- **Type consistency:** `mainCategory` is consistently a `String` (slug) at every controller/DTO/request boundary and only becomes the `DomainEnums.MainCategory` enum type inside `Content`/`ContentSpecifications`/service-internal logic checked across all 7 tasks, no task treats it as the enum type where a prior task established it as a String, or vice versa.
 - **Ordering dependency respected:** Task 4's DTO changes are known to break Task-7-scoped fixtures; Step 4 of Task 4 explicitly says not to fix that yet, so Task 7 isn't duplicating work or fixing things prematurely out of order.

@@ -15,9 +15,12 @@ public class PaymentSetupConfirmRequest {
     @NotBlank(message = "setupIntentId is required")
     private String setupIntentId;
 
-    /** Required only on first-ever setup (no existing UserSubscription row); ignored otherwise. */
+    /**
+     * Required only on first-ever setup (no existing UserSubscription row); ignored
+     * otherwise.
+     */
     private UUID planId;
 
-    /** Optional, first-ever setup only — applied once, to the trial-end charge. */
+    /** Optional, first-ever setup only applied once, to the trial-end charge. */
     private String couponCode;
 }

@@ -1,8 +1,8 @@
-# Batch 8 — Playback System Implementation Plan
+# Batch 8 Playback System Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implement secure adaptive streaming with subscription enforcement — manifest delivery, access validation, progress tracking, and continue-watching.
+**Goal:** Implement secure adaptive streaming with subscription enforcement manifest delivery, access validation, progress tracking, and continue-watching.
 
 **Architecture:** A new `playback` module in `api-service` owns all five endpoints. `PlaybackService` centralises access validation (content published + subscription active), manifest URL construction (CDN base URL + stored manifest key), and watch-progress upsert. Progress recording publishes a best-effort analytics event to RabbitMQ.
 
@@ -12,63 +12,67 @@
 
 ## What Already Exists (Do NOT re-create)
 
-| Asset | Location |
-|-------|----------|
-| `watch_progress` table | `V22__add_watch_progress.sql` |
-| `WatchProgress` entity | `shared/entity/WatchProgress.java` |
-| `VideoAsset` entity | `shared/entity/VideoAsset.java` — has `content`, `episode`, `assetType`, `manifestUrl`, `durationSeconds`, `processingStatus`, `subtitles` |
-| `Subtitle` entity | `shared/entity/Subtitle.java` — has `languageCode`, `label`, `fileUrl`, `isDefault` |
-| `UserSubscription` entity | `shared/entity/UserSubscription.java` — has `userId`, `plan`, `status` |
-| `UserSubscriptionRepository` | `modules/billing/repository/UserSubscriptionRepository.java` — `findByUserIdAndStatus(UUID, SubscriptionStatus)` |
-| `VideoAssetRepository` | `modules/upload/repository/VideoAssetRepository.java` — `findByUploadSessionId` |
-| `ContentRepository` | `modules/content/repository/ContentRepository.java` |
-| `EpisodeRepository` | `modules/episode/repository/EpisodeRepository.java` |
-| `AppProperties` | `shared/config/AppProperties.java` |
-| Enum `ProcessingStatus.READY` | `shared/entity/DomainEnums.java` |
-| Enum `ContentStatus.PUBLISHED` | `shared/entity/DomainEnums.java` |
-| Enum `VideoAssetType.MAIN_VIDEO` | `shared/entity/DomainEnums.java` |
-| Enum `SubscriptionStatus.ACTIVE` | `shared/entity/DomainEnums.java` |
-| Controller user-ID pattern | `@AuthenticationPrincipal UserDetails p` → `UUID.fromString(p.getUsername())` |
+| Asset                            | Location                                                                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `watch_progress` table           | `V22__add_watch_progress.sql`                                                                                                            |
+| `WatchProgress` entity           | `shared/entity/WatchProgress.java`                                                                                                       |
+| `VideoAsset` entity              | `shared/entity/VideoAsset.java` has `content`, `episode`, `assetType`, `manifestUrl`, `durationSeconds`, `processingStatus`, `subtitles` |
+| `Subtitle` entity                | `shared/entity/Subtitle.java` has `languageCode`, `label`, `fileUrl`, `isDefault`                                                        |
+| `UserSubscription` entity        | `shared/entity/UserSubscription.java` has `userId`, `plan`, `status`                                                                     |
+| `UserSubscriptionRepository`     | `modules/billing/repository/UserSubscriptionRepository.java` `findByUserIdAndStatus(UUID, SubscriptionStatus)`                           |
+| `VideoAssetRepository`           | `modules/upload/repository/VideoAssetRepository.java` `findByUploadSessionId`                                                            |
+| `ContentRepository`              | `modules/content/repository/ContentRepository.java`                                                                                      |
+| `EpisodeRepository`              | `modules/episode/repository/EpisodeRepository.java`                                                                                      |
+| `AppProperties`                  | `shared/config/AppProperties.java`                                                                                                       |
+| Enum `ProcessingStatus.READY`    | `shared/entity/DomainEnums.java`                                                                                                         |
+| Enum `ContentStatus.PUBLISHED`   | `shared/entity/DomainEnums.java`                                                                                                         |
+| Enum `VideoAssetType.MAIN_VIDEO` | `shared/entity/DomainEnums.java`                                                                                                         |
+| Enum `SubscriptionStatus.ACTIVE` | `shared/entity/DomainEnums.java`                                                                                                         |
+| Controller user-ID pattern       | `@AuthenticationPrincipal UserDetails p` → `UUID.fromString(p.getUsername())`                                                            |
 
-No new Flyway migration is needed — `watch_progress` schema is complete in V22.
+No new Flyway migration is needed `watch_progress` schema is complete in V22.
 
 ---
 
 ## File Map
 
 ### New files
-| File | Responsibility |
-|------|---------------|
-| `modules/playback/repository/WatchProgressRepository.java` | JPA queries for upsert and continue-watching |
-| `modules/playback/service/PlaybackService.java` | Interface |
-| `modules/playback/service/PlaybackServiceImpl.java` | Business logic — access check, manifest, progress, continue-watching |
-| `modules/playback/controller/PlaybackController.java` | 5 REST endpoints |
-| `modules/playback/dto/AccessCheckResponse.java` | `{ hasAccess, reason }` |
-| `modules/playback/dto/PlaybackManifestResponse.java` | `{ manifestUrl, subtitles, resumeAt, duration }` |
-| `modules/playback/dto/SubtitleDto.java` | `{ languageCode, label, url, isDefault }` |
-| `modules/playback/dto/ProgressRequest.java` | `{ contentId?, episodeId?, progressSeconds, durationSeconds, deviceType }` |
-| `modules/playback/dto/ContinueWatchingItem.java` | per-item response |
+
+| File                                                       | Responsibility                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `modules/playback/repository/WatchProgressRepository.java` | JPA queries for upsert and continue-watching                               |
+| `modules/playback/service/PlaybackService.java`            | Interface                                                                  |
+| `modules/playback/service/PlaybackServiceImpl.java`        | Business logic access check, manifest, progress, continue-watching         |
+| `modules/playback/controller/PlaybackController.java`      | 5 REST endpoints                                                           |
+| `modules/playback/dto/AccessCheckResponse.java`            | `{ hasAccess, reason }`                                                    |
+| `modules/playback/dto/PlaybackManifestResponse.java`       | `{ manifestUrl, subtitles, resumeAt, duration }`                           |
+| `modules/playback/dto/SubtitleDto.java`                    | `{ languageCode, label, url, isDefault }`                                  |
+| `modules/playback/dto/ProgressRequest.java`                | `{ contentId?, episodeId?, progressSeconds, durationSeconds, deviceType }` |
+| `modules/playback/dto/ContinueWatchingItem.java`           | per-item response                                                          |
 
 ### Modified files
-| File | Change |
-|------|--------|
-| `modules/upload/repository/VideoAssetRepository.java` | Add `findByContentIdAndAssetTypeAndProcessingStatus`, `findByEpisodeIdAndAssetTypeAndProcessingStatus` |
-| `shared/config/AppProperties.java` | Add nested `Cdn` class with `baseUrl` field |
-| `src/main/resources/application.yml` | Add `app.cdn.base-url` |
-| `src/test/resources/application-test.yml` | Add `app.cdn.base-url` |
-| `shared/security/SecurityConfig.java` | Keep `/api/v1/playback/**` authenticated (default — no change needed if `anyRequest().authenticated()` already covers it, but verify) |
+
+| File                                                  | Change                                                                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/upload/repository/VideoAssetRepository.java` | Add `findByContentIdAndAssetTypeAndProcessingStatus`, `findByEpisodeIdAndAssetTypeAndProcessingStatus`                              |
+| `shared/config/AppProperties.java`                    | Add nested `Cdn` class with `baseUrl` field                                                                                         |
+| `src/main/resources/application.yml`                  | Add `app.cdn.base-url`                                                                                                              |
+| `src/test/resources/application-test.yml`             | Add `app.cdn.base-url`                                                                                                              |
+| `shared/security/SecurityConfig.java`                 | Keep `/api/v1/playback/**` authenticated (default no change needed if `anyRequest().authenticated()` already covers it, but verify) |
 
 ### Test files
-| File | Responsibility |
-|------|---------------|
-| `test/.../playback/service/PlaybackServiceTest.java` | Unit tests — mocked repos, covers all service methods |
-| `test/.../playback/controller/PlaybackControllerTest.java` | Testcontainers integration — all 5 endpoints |
+
+| File                                                       | Responsibility                                      |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| `test/.../playback/service/PlaybackServiceTest.java`       | Unit tests mocked repos, covers all service methods |
+| `test/.../playback/controller/PlaybackControllerTest.java` | Testcontainers integration all 5 endpoints          |
 
 ---
 
 ## Task 1: Config + Repository Foundation
 
 **Files:**
+
 - Modify: `shared/config/AppProperties.java`
 - Modify: `src/main/resources/application.yml`
 - Modify: `src/test/resources/application-test.yml`
@@ -124,7 +128,7 @@ Optional<VideoAsset> findTopByEpisodeIdAndAssetTypeAndProcessingStatus(
     UUID episodeId, VideoAssetType assetType, ProcessingStatus processingStatus);
 ```
 
-Note: `VideoAsset.content` is a `@ManyToOne Content`, so Spring Data derives the query from `contentId` via `content.id`. The field name on the entity is `content` (a relation), so the correct derived name is `findTopByContent_IdAndAssetType...` — verify by reading the entity field names and adjust accordingly. Similarly for `episode`.
+Note: `VideoAsset.content` is a `@ManyToOne Content`, so Spring Data derives the query from `contentId` via `content.id`. The field name on the entity is `content` (a relation), so the correct derived name is `findTopByContent_IdAndAssetType...` verify by reading the entity field names and adjust accordingly. Similarly for `episode`.
 
 - [ ] **Step 5: Create WatchProgressRepository**
 
@@ -144,14 +148,14 @@ import java.util.UUID;
 
 public interface WatchProgressRepository extends JpaRepository<WatchProgress, UUID> {
 
-    // Movie progress — episode_id IS NULL
+    // Movie progress  episode_id IS NULL
     @Query("SELECT w FROM WatchProgress w WHERE w.userId = :userId AND w.contentId = :contentId AND w.episodeId IS NULL")
     Optional<WatchProgress> findMovieProgress(@Param("userId") UUID userId, @Param("contentId") UUID contentId);
 
     // Episode progress
     Optional<WatchProgress> findByUserIdAndEpisodeId(UUID userId, UUID episodeId);
 
-    // Continue watching — incomplete, most-recent first, limit applied via Pageable
+    // Continue watching  incomplete, most-recent first, limit applied via Pageable
     List<WatchProgress> findByUserIdAndCompletedFalseOrderByLastWatchedAtDesc(UUID userId, Pageable pageable);
 }
 ```
@@ -180,6 +184,7 @@ git commit -m "feat(playback): add WatchProgressRepository, extend VideoAssetRep
 ## Task 2: DTOs
 
 **Files:**
+
 - Create: `modules/playback/dto/AccessCheckResponse.java`
 - Create: `modules/playback/dto/PlaybackManifestResponse.java`
 - Create: `modules/playback/dto/SubtitleDto.java`
@@ -318,9 +323,10 @@ git commit -m "feat(playback): add playback DTOs (AccessCheckResponse, PlaybackM
 
 ---
 
-## Task 3: PlaybackService — access check + manifest delivery (TDD)
+## Task 3: PlaybackService access check + manifest delivery (TDD)
 
 **Files:**
+
 - Create: `modules/playback/service/PlaybackService.java`
 - Create: `modules/playback/service/PlaybackServiceImpl.java`
 - Create: `test/.../playback/service/PlaybackServiceTest.java`
@@ -505,7 +511,7 @@ class PlaybackServiceTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.service.PlaybackServiceTest"
@@ -724,7 +730,7 @@ public class PlaybackServiceImpl implements PlaybackService {
                     p.getContentId(),
                     p.getEpisodeId(),
                     title,
-                    null,  // thumbnailUrl — enriched in Batch 12
+                    null,  // thumbnailUrl  enriched in Batch 12
                     p.getProgressSeconds() != null ? p.getProgressSeconds() : 0,
                     p.getDurationSeconds() != null ? p.getDurationSeconds() : 0,
                     p.getCompletionPercentage(),
@@ -747,7 +753,7 @@ public class PlaybackServiceImpl implements PlaybackService {
 }
 ```
 
-- [ ] **Step 5: Run tests — verify they pass**
+- [ ] **Step 5: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.service.PlaybackServiceTest"
@@ -765,9 +771,10 @@ git commit -m "feat(playback): implement PlaybackService with access check and m
 
 ---
 
-## Task 4: PlaybackService — progress tracking + continue-watching (TDD)
+## Task 4: PlaybackService progress tracking + continue-watching (TDD)
 
 **Files:**
+
 - Modify: `test/.../playback/service/PlaybackServiceTest.java` (add new test cases)
 
 The `recordProgress` and `getContinueWatching` methods were already implemented in Task 3. Add tests to cover them.
@@ -873,7 +880,7 @@ class getContinueWatching {
         when(episodeRepo.findAllById(any())).thenReturn(List.of());
 
         // Set content id via reflection or direct setter
-        // Content uses BaseEntity which has getId() — need to mock or use setId if available
+        // Content uses BaseEntity which has getId()  need to mock or use setId if available
         // If Content.id is set by BaseEntity and not directly settable, use a spy
         // Alternative: verify title fallback with known IDs
         List<ContinueWatchingItem> result = service.getContinueWatching(userId);
@@ -910,6 +917,7 @@ git commit -m "test(playback): add progress tracking and continue-watching unit 
 ## Task 5: PlaybackController (TDD)
 
 **Files:**
+
 - Create: `modules/playback/controller/PlaybackController.java`
 - Create: `test/.../playback/controller/PlaybackControllerTest.java`
 
@@ -1007,7 +1015,7 @@ class PlaybackControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run — verify compile failure**
+- [ ] **Step 2: Run verify compile failure**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.controller.PlaybackControllerTest"
@@ -1081,7 +1089,7 @@ public class PlaybackController {
 }
 ```
 
-- [ ] **Step 4: Run tests — verify they pass**
+- [ ] **Step 4: Run tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.controller.PlaybackControllerTest"
@@ -1111,29 +1119,31 @@ git commit -m "feat(playback): add PlaybackController with all 5 endpoints (TDD)
 
 ### Spec coverage
 
-| Spec requirement | Covered by |
-|-----------------|-----------|
-| `GET /playback/{contentId}/access` | Task 5 |
-| `GET /playback/{contentId}/manifest` | Task 5 |
-| `GET /playback/episode/{episodeId}/manifest` | Task 5 |
-| `POST /playback/progress` | Task 5 |
-| `GET /playback/continue-watching` | Task 5 |
-| Content must be PUBLISHED | Task 3 (`checkAccess`) |
-| Subscription must be ACTIVE | Task 3 (`checkAccess`) |
-| Manifest URL = CDN base + manifest key | Task 3 (`buildManifestResponse`) |
-| Subtitles returned in manifest | Task 3 |
-| `resumeAt` from watch progress | Task 3 |
-| Progress upsert | Task 4 |
-| `completion_percentage` computed | Task 4 |
-| `completed=true` when ≥90% | Task 4 |
-| Analytics publish (best-effort) | Task 4 |
-| Continue-watching: incomplete, limit 20 | Task 4 |
-| All endpoints require authentication | Task 5 (controller test) |
+| Spec requirement                             | Covered by                       |
+| -------------------------------------------- | -------------------------------- |
+| `GET /playback/{contentId}/access`           | Task 5                           |
+| `GET /playback/{contentId}/manifest`         | Task 5                           |
+| `GET /playback/episode/{episodeId}/manifest` | Task 5                           |
+| `POST /playback/progress`                    | Task 5                           |
+| `GET /playback/continue-watching`            | Task 5                           |
+| Content must be PUBLISHED                    | Task 3 (`checkAccess`)           |
+| Subscription must be ACTIVE                  | Task 3 (`checkAccess`)           |
+| Manifest URL = CDN base + manifest key       | Task 3 (`buildManifestResponse`) |
+| Subtitles returned in manifest               | Task 3                           |
+| `resumeAt` from watch progress               | Task 3                           |
+| Progress upsert                              | Task 4                           |
+| `completion_percentage` computed             | Task 4                           |
+| `completed=true` when ≥90%                   | Task 4                           |
+| Analytics publish (best-effort)              | Task 4                           |
+| Continue-watching: incomplete, limit 20      | Task 4                           |
+| All endpoints require authentication         | Task 5 (controller test)         |
 
 ### Skipped from spec (deferred)
-- Geo restriction check — `Content` has no `countryRestrictions` field; add in Batch 9
-- `plan.videoQuality` content gate — `Content` has no `requiredQuality` field; deferred
-- `watch_progress.video_asset_id` not set in `recordProgress` — add when needed
+
+- Geo restriction check `Content` has no `countryRestrictions` field; add in Batch 9
+- `plan.videoQuality` content gate `Content` has no `requiredQuality` field; deferred
+- `watch_progress.video_asset_id` not set in `recordProgress` add when needed
 
 ### Known dependency
+
 - `Episode.getSeason().getContent()` in `getEpisodeManifest` will trigger lazy-loading. Annotate the `getEpisodeManifest` call site with `@Transactional` in the service, or use `@EntityGraph` on the episode fetch. The simplest fix: mark `PlaybackServiceImpl.getEpisodeManifest` with `@Transactional(readOnly = true)`.

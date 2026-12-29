@@ -4,9 +4,10 @@
 
 **Goal:** Replace the existing one-time Stripe Checkout Session purchase flow with a card-on-file, 30-day-trial, auto-renewing subscription in `api-service`.
 
-**Architecture:** Stripe is used only for PCI-safe card tokenization (`SetupIntent` → `PaymentMethod` on a `Customer`); trial/renewal dates live on `UserSubscription`, and a daily scheduled job fires off-session `PaymentIntent`s when renewals are due, using Stripe idempotency keys to make retried calls safe (this makes a webhook-based safety net for renewal charges redundant — a lost response can simply be retried with the same key — so unlike the approved spec's "Webhooks" section, this plan does **not** add `payment_intent.succeeded`/`payment_intent.payment_failed` renewal-reconciliation handling; it keeps the `setup_intent.succeeded` safety net, which the idempotency argument doesn't cover, since a user can abandon the flow client-side after a 3DS challenge without ever calling the confirm endpoint).
+**Architecture:** Stripe is used only for PCI-safe card tokenization (`SetupIntent` → `PaymentMethod` on a `Customer`); trial/renewal dates live on `UserSubscription`, and a daily scheduled job fires off-session `PaymentIntent`s when renewals are due, using Stripe idempotency keys to make retried calls safe (this makes a webhook-based safety net for renewal charges redundant a lost response can simply be retried with the same key so unlike the approved spec's "Webhooks" section, this plan does **not** add `payment_intent.succeeded`/`payment_intent.payment_failed` renewal-reconciliation handling; it keeps the `setup_intent.succeeded` safety net, which the idempotency argument doesn't cover, since a user can abandon the flow client-side after a 3DS challenge without ever calling the confirm endpoint).
 
 This plan deviates from `docs/superpowers/specs/2026-10-18-recurring-subscription-billing-design.md` in three further ways discovered during planning, each resolved with the user before writing this plan:
+
 1. The existing Stripe Checkout Session purchase flow (`POST /subscriptions/checkout` and its DTOs/webhook handlers) is removed entirely, not left running alongside the new flow.
 2. Coupon validation/redemption is carried into the new flow (applied once, to the trial-end charge only) rather than dropped.
 3. `GET /subscription/status` from the spec is folded into the existing `GET /subscriptions/me` endpoint (extending `SubscriptionStatusResponse`) instead of adding a second, overlapping status endpoint. Endpoint paths throughout use the existing `/subscriptions` (plural) base path, not `/subscription` as the spec's prose used.
@@ -18,6 +19,7 @@ This plan deviates from `docs/superpowers/specs/2026-10-18-recurring-subscriptio
 ## Task 1: Schema migration and entity fields
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V59__add_recurring_billing_fields.sql`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/UserProfile.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/UserSubscription.java`
@@ -44,7 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_user_subscriptions_stripe_customer_id
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS type VARCHAR(20) NOT NULL DEFAULT 'ONE_TIME';
 ```
 
-Every other migration in this codebase (V1 through V58, with zero exceptions) uses `ADD COLUMN IF NOT EXISTS` for idempotent re-runs, `TIMESTAMPTZ` (never bare `TIMESTAMP`) for any instant-in-time column, and a `REFERENCES` clause on every FK-shaped UUID column — match that convention exactly, not the shorthand above-minus-those-details.
+Every other migration in this codebase (V1 through V58, with zero exceptions) uses `ADD COLUMN IF NOT EXISTS` for idempotent re-runs, `TIMESTAMPTZ` (never bare `TIMESTAMP`) for any instant-in-time column, and a `REFERENCES` clause on every FK-shaped UUID column match that convention exactly, not the shorthand above-minus-those-details.
 
 - [ ] **Step 2: Add `PaymentType` to `DomainEnums`**
 
@@ -83,11 +85,11 @@ In `UserSubscription.java`, add after `cancelledAt`:
   @Column(name = "next_renewal_at")
   private Instant nextRenewalAt;
 
-  /** Swapped into {@code plan} by the renewal job on the next successful charge — no proration. */
+  /** Swapped into {@code plan} by the renewal job on the next successful charge  no proration. */
   @Column(name = "pending_plan_id")
   private UUID pendingPlanId;
 
-  /** Set at payment-setup time if a coupon was applied; consumed (cleared) by the first successful charge only — this is an intro discount, not a recurring one. */
+  /** Set at payment-setup time if a coupon was applied; consumed (cleared) by the first successful charge only  this is an intro discount, not a recurring one. */
   @Column(name = "pending_coupon_id")
   private UUID pendingCouponId;
 
@@ -95,7 +97,7 @@ In `UserSubscription.java`, add after `cancelledAt`:
   private BigDecimal pendingDiscountAmount;
 ```
 
-Add `import java.math.BigDecimal;` to `UserSubscription.java`'s existing import block (currently just `java.time.Instant` and `java.util.UUID`) — every other entity in this package imports `BigDecimal` normally rather than using it fully-qualified inline.
+Add `import java.math.BigDecimal;` to `UserSubscription.java`'s existing import block (currently just `java.time.Instant` and `java.util.UUID`) every other entity in this package imports `BigDecimal` normally rather than using it fully-qualified inline.
 
 - [ ] **Step 5: Add `type` to `Payment`**
 
@@ -130,6 +132,7 @@ git commit -m "feat(billing): add recurring-billing schema fields"
 ## Task 2: Repository methods for the renewal job
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/repository/UserSubscriptionRepository.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/billing/repository/UserSubscriptionRepositoryTest.java`
 
@@ -192,7 +195,7 @@ class UserSubscriptionRepositoryTest {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests UserSubscriptionRepositoryTest`
-Expected: FAIL — `findByAutoRenewTrueAndNextRenewalAtLessThanEqual` does not exist on `UserSubscriptionRepository`.
+Expected: FAIL `findByAutoRenewTrueAndNextRenewalAtLessThanEqual` does not exist on `UserSubscriptionRepository`.
 
 - [ ] **Step 3: Add the repository methods**
 
@@ -228,6 +231,7 @@ git commit -m "feat(billing): add repository queries for the renewal job"
 ## Task 3: Extend `StripeService` with card-on-file methods, remove Checkout Session methods
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/StripeService.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/StripeServiceImpl.java`
 - Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/StripeServiceTest.java`
@@ -346,7 +350,7 @@ Delete the old `createCheckoutSession_setsThirtyMinuteExpiry` test and its now-u
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew :api-service:test --tests StripeServiceTest`
-Expected: FAIL — the four new methods don't exist on `StripeService`/`StripeServiceImpl` yet.
+Expected: FAIL the four new methods don't exist on `StripeService`/`StripeServiceImpl` yet.
 
 - [ ] **Step 3: Update the `StripeService` interface**
 
@@ -361,7 +365,7 @@ import java.util.Map;
 
 /**
  * Abstraction over the Stripe SDK. Only StripeServiceImpl may import com.stripe.* classes
- * (constitution §VI — no infrastructure SDK in domain services).
+ * (constitution §VI  no infrastructure SDK in domain services).
  */
 public interface StripeService {
 
@@ -377,7 +381,7 @@ public interface StripeService {
     /**
      * Charges a saved payment method off-session (no customer present). Declines and
      * authentication-required outcomes are returned as a failed {@link ChargeResult}, never
-     * thrown — these are expected business outcomes, not infrastructure errors.
+     * thrown  these are expected business outcomes, not infrastructure errors.
      */
     ChargeResult chargeOffSession(String customerId, String paymentMethodId, long amountCents,
                                    String currency, String idempotencyKey);
@@ -511,7 +515,7 @@ public class StripeServiceImpl implements StripeService {
 }
 ```
 
-Confirmed via `javap` against the pinned `com.stripe:stripe-java:26.3.0` (`api-service/build.gradle:58`): `CardException`'s only constructor is `(String message, String requestId, String code, String param, String declineCode, String charge, Integer statusCode, Throwable e)` — the test code above already matches this exactly.
+Confirmed via `javap` against the pinned `com.stripe:stripe-java:26.3.0` (`api-service/build.gradle:58`): `CardException`'s only constructor is `(String message, String requestId, String code, String param, String declineCode, String charge, Integer statusCode, Throwable e)` the test code above already matches this exactly.
 
 - [ ] **Step 5: Run tests to verify they pass**
 
@@ -532,6 +536,7 @@ git commit -m "feat(billing): replace Checkout Session Stripe methods with card-
 ## Task 4: New request/response DTOs, remove Checkout DTOs
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/billing/dto/PaymentSetupIntentResponse.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/billing/dto/PaymentSetupConfirmRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/billing/dto/PlanSwitchRequest.java`
@@ -578,7 +583,7 @@ public class PaymentSetupConfirmRequest {
     /** Required only on first-ever setup (no existing UserSubscription row); ignored otherwise. */
     private UUID planId;
 
-    /** Optional, first-ever setup only — applied once, to the trial-end charge. */
+    /** Optional, first-ever setup only  applied once, to the trial-end charge. */
     private String couponCode;
 }
 ```
@@ -625,22 +630,23 @@ git rm api-service/src/main/java/com/tinniestudio/api/modules/billing/dto/Checko
        api-service/src/main/java/com/tinniestudio/api/modules/billing/dto/CheckoutResponse.java
 ```
 
-(This will cause compile errors in `SubscriptionService`/`SubscriptionServiceImpl`/`SubscriptionController` until Task 5 removes the methods that reference them — that's expected; Tasks 4 and 5 land together before committing.)
+(This will cause compile errors in `SubscriptionService`/`SubscriptionServiceImpl`/`SubscriptionController` until Task 5 removes the methods that reference them that's expected; Tasks 4 and 5 land together before committing.)
 
-- [ ] **Step 6: Commit (together with Task 5 — see below)**
+- [ ] **Step 6: Commit (together with Task 5 see below)**
 
 Do not commit yet; proceed directly to Task 5, which removes the remaining references, then commit both together.
 
 ---
 
-## Task 5: Rewrite `SubscriptionService`/`SubscriptionServiceImpl` — remove Checkout flow, add card-on-file flow
+## Task 5: Rewrite `SubscriptionService`/`SubscriptionServiceImpl` remove Checkout flow, add card-on-file flow
 
 This is the largest task. It replaces `initiateCheckout`, `activateSubscription`, `cancelSubscription`, `cancelPayment`, `verifyPayment` with: `startPaymentSetup`, `confirmPaymentSetup`, `disableCard`, `enableCard`, `retryPayment`, `switchPlan`, `processRenewal` (called by the job in Task 7), and an extended `getSubscriptionStatus`.
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionService.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java`
-- Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java` (**correction from original plan**: this file already exists — do not create a new `SubscriptionServiceImplTest.java`. It currently has nested test classes `ListPlans`, `InitiateCheckout`, `ActivateSubscription`, `CancelPayment`, `VerifyPayment`, `ValidateCoupon`, `CancelSubscription`, plus a shared `@BeforeEach setUp()` that defines `userId` and `silverPlan` fixtures. Keep `ListPlans` and `ValidateCoupon` as-is (those methods aren't changing). Delete the `InitiateCheckout`, `ActivateSubscription`, `CancelPayment`, `VerifyPayment`, and `CancelSubscription` nested classes entirely — the methods they test no longer exist. Add new nested test classes for the methods below, reusing the existing `userId`/`silverPlan` fixtures from `setUp()` rather than redeclaring local ones, adapting the example test bodies below accordingly (e.g. use `silverPlan`'s already-set id/price instead of creating a second ad-hoc plan).)
+- Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java` (**correction from original plan**: this file already exists do not create a new `SubscriptionServiceImplTest.java`. It currently has nested test classes `ListPlans`, `InitiateCheckout`, `ActivateSubscription`, `CancelPayment`, `VerifyPayment`, `ValidateCoupon`, `CancelSubscription`, plus a shared `@BeforeEach setUp()` that defines `userId` and `silverPlan` fixtures. Keep `ListPlans` and `ValidateCoupon` as-is (those methods aren't changing). Delete the `InitiateCheckout`, `ActivateSubscription`, `CancelPayment`, `VerifyPayment`, and `CancelSubscription` nested classes entirely the methods they test no longer exist. Add new nested test classes for the methods below, reusing the existing `userId`/`silverPlan` fixtures from `setUp()` rather than redeclaring local ones, adapting the example test bodies below accordingly (e.g. use `silverPlan`'s already-set id/price instead of creating a second ad-hoc plan).)
 
 - [ ] **Step 1: Write failing tests for the new flows**
 
@@ -677,9 +683,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 ```
 
-The import list above is for reference — `SubscriptionServiceTest.java` already imports most of these (it uses wildcard imports `com.tinniestudio.api.modules.billing.dto.*`, `com.tinniestudio.api.shared.entity.*`, `com.tinniestudio.api.shared.entity.DomainEnums.*`, `static org.mockito.ArgumentMatchers.*`, `static org.mockito.Mockito.*` already, which already cover `PaymentSetupConfirmRequest`, `StripeService.ChargeResult`/`VerifySetupIntentResult` via the existing `com.tinniestudio.api.modules.billing.service.*` import, `SubscriptionPlan`, `UserSubscription`, `SubscriptionStatus`, etc.) — only add an import if something below genuinely isn't covered by what's already there. Do **not** re-declare the `@Mock`/`@InjectMocks` fields or a new `@ExtendWith(MockitoExtension.class)` class — those already exist once at the top of `SubscriptionServiceTest.java`; the nested classes below are added as additional `@Nested` classes inside that same existing top-level class, the same way `ListPlans`/`ValidateCoupon` already are.
+The import list above is for reference `SubscriptionServiceTest.java` already imports most of these (it uses wildcard imports `com.tinniestudio.api.modules.billing.dto.*`, `com.tinniestudio.api.shared.entity.*`, `com.tinniestudio.api.shared.entity.DomainEnums.*`, `static org.mockito.ArgumentMatchers.*`, `static org.mockito.Mockito.*` already, which already cover `PaymentSetupConfirmRequest`, `StripeService.ChargeResult`/`VerifySetupIntentResult` via the existing `com.tinniestudio.api.modules.billing.service.*` import, `SubscriptionPlan`, `UserSubscription`, `SubscriptionStatus`, etc.) only add an import if something below genuinely isn't covered by what's already there. Do **not** re-declare the `@Mock`/`@InjectMocks` fields or a new `@ExtendWith(MockitoExtension.class)` class those already exist once at the top of `SubscriptionServiceTest.java`; the nested classes below are added as additional `@Nested` classes inside that same existing top-level class, the same way `ListPlans`/`ValidateCoupon` already are.
 
-Add these as new `@Nested` classes (adapt each test body to use the existing `userId`/`silverPlan` instance fields from `setUp()` instead of the ad-hoc local `userId`/`planId`/`plan` shown below, except where a test specifically needs a *different* plan/user than the shared fixture — e.g. the cross-user-replay test genuinely needs its own distinct ids):
+Add these as new `@Nested` classes (adapt each test body to use the existing `userId`/`silverPlan` instance fields from `setUp()` instead of the ad-hoc local `userId`/`planId`/`plan` shown below, except where a test specifically needs a _different_ plan/user than the shared fixture e.g. the cross-user-replay test genuinely needs its own distinct ids):
 
 ```java
     @Nested
@@ -837,12 +843,12 @@ Add these as new `@Nested` classes (adapt each test body to use the existing `us
     }
 ```
 
-Note the amount in the first test: `silverPlan.getPrice()` is `9.99` (set in the shared `setUp()`), so `amountCents` is `999L`, not `1999L` — adjusted above.
+Note the amount in the first test: `silverPlan.getPrice()` is `9.99` (set in the shared `setUp()`), so `amountCents` is `999L`, not `1999L` adjusted above.
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"`
-Expected: FAIL to compile — `confirmPaymentSetup`, `disableCard`, `processRenewal` don't exist yet on `SubscriptionServiceImpl`/`SubscriptionService`. This should fail cleanly at this point (Step 1 already removed the old nested test classes, so there's no leftover reference to the soon-to-be-deleted production methods) — if you see errors about `initiateCheckout`/`activateSubscription`/etc. instead of the new method names, double check Step 1 fully removed those nested classes.
+Expected: FAIL to compile `confirmPaymentSetup`, `disableCard`, `processRenewal` don't exist yet on `SubscriptionServiceImpl`/`SubscriptionService`. This should fail cleanly at this point (Step 1 already removed the old nested test classes, so there's no leftover reference to the soon-to-be-deleted production methods) if you see errors about `initiateCheckout`/`activateSubscription`/etc. instead of the new method names, double check Step 1 fully removed those nested classes.
 
 - [ ] **Step 3: Update the `SubscriptionService` interface**
 
@@ -880,11 +886,11 @@ public interface SubscriptionService {
 }
 ```
 
-(Add `import java.util.List;` — it's already implied by `listPlans()`'s pre-existing signature.)
+(Add `import java.util.List;` it's already implied by `listPlans()`'s pre-existing signature.)
 
 - [ ] **Step 4: Implement the new `SubscriptionServiceImpl`**
 
-Add `import java.util.Optional;` to the existing import block — the current file never declares an explicit `Optional<...>` local variable (it chains `.or(...).orElse(null)` directly), so this import doesn't exist yet and the new code below needs it.
+Add `import java.util.Optional;` to the existing import block the current file never declares an explicit `Optional<...>` local variable (it chains `.or(...).orElse(null)` directly), so this import doesn't exist yet and the new code below needs it.
 
 Replace the whole class body (keep the existing `listPlans`, `validateCoupon`, `applyDiscount`, `reasonMessage` helpers unchanged; remove `initiateCheckout`, `activateSubscription`, `cancelSubscription`, `cancelPayment`, `verifyPayment`; add the methods below):
 
@@ -920,7 +926,7 @@ Replace the whole class body (keep the existing `listPlans`, `validateCoupon`, `
 
         Optional<UserSubscription> existing = subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId);
 
-        // Cross-user replay guard: the resolved Stripe Customer must belong to this user — either
+        // Cross-user replay guard: the resolved Stripe Customer must belong to this user  either
         // it's brand new (no existing row yet) or it matches the customer already on file.
         existing.ifPresent(sub -> {
             if (sub.getStripeCustomerId() != null && !sub.getStripeCustomerId().equals(verified.customerId())) {
@@ -977,7 +983,7 @@ Replace the whole class body (keep the existing `listPlans`, `validateCoupon`, `
         }
 
         // Retry-with-new-card: update the saved method and, if the paid-through period has already
-        // elapsed or the last renewal failed, attempt a fresh charge before access is restored —
+        // elapsed or the last renewal failed, attempt a fresh charge before access is restored
         // otherwise paymentSetup flipping to true would grant access without ever actually billing
         // the new card (mirrors enableCard's periodExpired check). This check was added after an
         // automated security review caught the original version (which only checked PAST_DUE)
@@ -1057,7 +1063,7 @@ Replace the whole class body (keep the existing `listPlans`, `validateCoupon`, `
         subscriptionRepository.save(sub);
     }
 
-    /** Same purchasability rule initiateCheckout used to enforce (SILVER/GOLD only — FREE and any
+    /** Same purchasability rule initiateCheckout used to enforce (SILVER/GOLD only  FREE and any
      * other plan aren't selectable by a user directly). Added after an automated security review
      * caught confirmPaymentSetup and switchPlan both skipping this check, allowing selection of a
      * non-purchasable plan. */
@@ -1137,7 +1143,7 @@ Replace the whole class body (keep the existing `listPlans`, `validateCoupon`, `
     }
 ```
 
-Update `getSubscriptionStatus` to compute and include the new gating fields — replace its `return SubscriptionStatusResponse.builder()...build();` branches with:
+Update `getSubscriptionStatus` to compute and include the new gating fields replace its `return SubscriptionStatusResponse.builder()...build();` branches with:
 
 ```java
         if (sub == null) {
@@ -1165,7 +1171,7 @@ Update `getSubscriptionStatus` to compute and include the new gating fields — 
             blockReason = "PAST_DUE";
             hasAccess = false;
         } else if (periodExpired) {
-            // Elapsed paid-through period blocks access regardless of paymentSetup — otherwise
+            // Elapsed paid-through period blocks access regardless of paymentSetup  otherwise
             // adding a new card (which flips paymentSetup to true) would grant access even if the
             // renewal charge triggered alongside it hasn't actually succeeded yet. (Corrected after
             // an automated security review caught the original `!paymentSetup &&` version.)
@@ -1209,14 +1215,14 @@ Add this field to `SubscriptionServiceImpl` (constructor-injected via the class'
     private final com.tinniestudio.api.modules.user.repository.UserProfileRepository userProfileRepository;
 ```
 
-`UserProfileRepository extends JpaRepository<UserProfile, UUID>` and `UserProfile`'s `@Id` field is itself `userId`, so the inherited `findById(userId)` already resolves a profile by user id directly — no new repository method needed.
+`UserProfileRepository extends JpaRepository<UserProfile, UUID>` and `UserProfile`'s `@Id` field is itself `userId`, so the inherited `findById(userId)` already resolves a profile by user id directly no new repository method needed.
 
-Remove the now-unused `notifyUser` call sites for `cancelSubscription` (deleted) — keep `notifyUser` itself since `confirmPaymentSetup`'s trial-start path doesn't currently send an email per this plan's scope (the spec didn't call for one); if a "trial started" email is wanted later, that's a follow-up, not part of this plan.
+Remove the now-unused `notifyUser` call sites for `cancelSubscription` (deleted) keep `notifyUser` itself since `confirmPaymentSetup`'s trial-start path doesn't currently send an email per this plan's scope (the spec didn't call for one); if a "trial started" email is wanted later, that's a follow-up, not part of this plan.
 
 - [ ] **Step 5: Run tests to verify they pass**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"`
-Expected: PASS. This command still compiles the whole module first, same as Task 3 — `SubscriptionController.java` still calls the methods you just removed (`initiateCheckout`, `cancelSubscription` via `/cancel`, `cancelPayment`, `verifyPayment`), so `compileJava` will fail here too, for the same reason as Task 3. Use the identical verified technique: temporarily stub those call sites in `SubscriptionController.java` only enough to compile (e.g. throw `UnsupportedOperationException`), run this test to get a real pass/fail, then `git checkout --` that file to fully revert the temporary stub before committing — confirm zero diff on it afterward. Task 6 (next) is the one that actually rewrites the controller.
+Expected: PASS. This command still compiles the whole module first, same as Task 3 `SubscriptionController.java` still calls the methods you just removed (`initiateCheckout`, `cancelSubscription` via `/cancel`, `cancelPayment`, `verifyPayment`), so `compileJava` will fail here too, for the same reason as Task 3. Use the identical verified technique: temporarily stub those call sites in `SubscriptionController.java` only enough to compile (e.g. throw `UnsupportedOperationException`), run this test to get a real pass/fail, then `git checkout --` that file to fully revert the temporary stub before committing confirm zero diff on it afterward. Task 6 (next) is the one that actually rewrites the controller.
 
 - [ ] **Step 6: Commit (Tasks 4 and 5 together)**
 
@@ -1233,6 +1239,7 @@ git commit -m "feat(billing): replace checkout-based purchase with card-on-file 
 ## Task 6: Update `SubscriptionController`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/controller/SubscriptionController.java`
 
 - [ ] **Step 1: Replace the controller body**
@@ -1312,10 +1319,11 @@ git commit -m "feat(billing): expose card-on-file endpoints, remove checkout end
 ## Task 7: `RecurringBillingRenewalJob`, remove `PendingPaymentExpiryJob`
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/jobs/RecurringBillingRenewalJob.java`
 - Create: `api-service/src/test/java/com/tinniestudio/api/jobs/RecurringBillingRenewalJobTest.java`
 - Delete: `api-service/src/main/java/com/tinniestudio/api/modules/jobs/PendingPaymentExpiryJob.java`
-- Delete: `api-service/src/main/java/com/tinniestudio/api/modules/billing/repository/PaymentRepository.java`'s `findExpiredPending` method and `Payment.expiresAt`'s only remaining reader (check for other callers first — if `expiresAt` is read anywhere else, leave the column and method; only remove what becomes genuinely dead)
+- Delete: `api-service/src/main/java/com/tinniestudio/api/modules/billing/repository/PaymentRepository.java`'s `findExpiredPending` method and `Payment.expiresAt`'s only remaining reader (check for other callers first if `expiresAt` is read anywhere else, leave the column and method; only remove what becomes genuinely dead)
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1389,7 +1397,7 @@ class RecurringBillingRenewalJobTest {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests RecurringBillingRenewalJobTest`
-Expected: FAIL — `RecurringBillingRenewalJob` doesn't exist.
+Expected: FAIL `RecurringBillingRenewalJob` doesn't exist.
 
 - [ ] **Step 3: Write the job**
 
@@ -1447,7 +1455,7 @@ public class RecurringBillingRenewalJob {
 }
 ```
 
-Check `JobLogger`'s actual method signatures (`start`/`success`/`failure`) against `PendingPaymentExpiryJob`'s usage before finalizing — they're used identically here.
+Check `JobLogger`'s actual method signatures (`start`/`success`/`failure`) against `PendingPaymentExpiryJob`'s usage before finalizing they're used identically here.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -1460,7 +1468,7 @@ Expected: PASS
 git rm api-service/src/main/java/com/tinniestudio/api/modules/jobs/PendingPaymentExpiryJob.java
 ```
 
-Check `PaymentRepository.findExpiredPending` for any other callers (`grep -rn "findExpiredPending" api-service/src`); if `PendingPaymentExpiryJob` was its only caller, remove that method too. Leave `Payment.expiresAt` itself in place — removing a column used by historical rows isn't necessary for this feature and isn't requested.
+Check `PaymentRepository.findExpiredPending` for any other callers (`grep -rn "findExpiredPending" api-service/src`); if `PendingPaymentExpiryJob` was its only caller, remove that method too. Leave `Payment.expiresAt` itself in place removing a column used by historical rows isn't necessary for this feature and isn't requested.
 
 - [ ] **Step 6: Run the full billing test suite**
 
@@ -1478,9 +1486,10 @@ git commit -m "feat(billing): add daily recurring-renewal job, remove the checko
 
 ---
 
-## Task 8: `StripeWebhookController` — remove Checkout handlers, add `setup_intent.succeeded`
+## Task 8: `StripeWebhookController` remove Checkout handlers, add `setup_intent.succeeded`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/controller/StripeWebhookController.java`
 
 - [ ] **Step 1: Add a `completeSetupFromWebhook` path to `SubscriptionService`**
@@ -1493,7 +1502,7 @@ In `SubscriptionService.java`, add:
     void completeSetupFromWebhook(String stripeCustomerId, String paymentMethodId);
 ```
 
-**Correction from original plan:** a security-review fix landed after this task was originally written, changing `confirmPaymentSetup`'s existing-subscription branch to also re-trigger renewal when `periodExpired` (not just `PAST_DUE`) — otherwise adding a card alone could restore access without ever actually charging it. The shared helper below must carry that check forward, not the simpler original version, or this refactor would silently reintroduce that bug.
+**Correction from original plan:** a security-review fix landed after this task was originally written, changing `confirmPaymentSetup`'s existing-subscription branch to also re-trigger renewal when `periodExpired` (not just `PAST_DUE`) otherwise adding a card alone could restore access without ever actually charging it. The shared helper below must carry that check forward, not the simpler original version, or this refactor would silently reintroduce that bug.
 
 In `SubscriptionServiceImpl.java`, implement `completeSetupFromWebhook` by extracting the shared "save payment method, flip paymentSetup, retry-if-{PAST_DUE or periodExpired}" logic already in `confirmPaymentSetup`'s existing-subscription branch into a small private helper, `applyPaymentMethod(UserSubscription sub, String paymentMethodId)`, and call it from both places:
 
@@ -1511,7 +1520,7 @@ In `SubscriptionServiceImpl.java`, implement `completeSetupFromWebhook` by extra
     }
 
     /** Shared by confirmPaymentSetup's existing-subscription branch and the setup_intent.succeeded
-     * webhook safety net. Re-triggers a real renewal attempt — not just a flag flip — whenever the
+     * webhook safety net. Re-triggers a real renewal attempt  not just a flag flip  whenever the
      * paid period already expired or the last renewal failed, so access is never restored without
      * an actual successful charge (see the security-review fix in Tasks 4-5). */
     private void applyPaymentMethod(UserSubscription sub, String paymentMethodId) {
@@ -1539,7 +1548,7 @@ Refactor `confirmPaymentSetup`'s existing-subscription branch to:
         applyPaymentMethod(sub, verified.paymentMethodId());
 ```
 
-(`stripeCustomerId` is set directly here, not inside the shared helper, since the webhook path already has it as its lookup key and re-setting it there would be a redundant no-op — only `confirmPaymentSetup` needs to assign it.)
+(`stripeCustomerId` is set directly here, not inside the shared helper, since the webhook path already has it as its lookup key and re-setting it there would be a redundant no-op only `confirmPaymentSetup` needs to assign it.)
 
 - [ ] **Step 2: Update the webhook controller**
 
@@ -1594,4 +1603,4 @@ Expected: no matches outside of this plan file itself and the git history.
 
 Using Stripe's test card numbers (`4242 4242 4242 4242` for success, `4000 0000 0000 0002` for decline), exercise: `POST /subscriptions/payment-setup/intent` → confirm the SetupIntent client-side with Stripe.js (a throwaway HTML page with Stripe Elements is sufficient) → `POST /subscriptions/payment-setup/confirm` with a valid `planId` → confirm `GET /subscriptions/me` shows `hasAccess: true`, `blockReason: null`, `trialEndsAt` ~30 days out. Manually invoke `RecurringBillingRenewalJob.run()` (or temporarily lower the cron interval in a local profile) against a subscription with `nextRenewalAt` backdated to now, using a decline test card, and confirm `GET /subscriptions/me` shows `blockReason: "PAST_DUE"`.
 
-This step has no automated pass/fail — record the observed behavior in the PR description or a scratch note, since this plan's automated tests mock `StripeService` and never exercise the real Stripe API.
+This step has no automated pass/fail record the observed behavior in the PR description or a scratch note, since this plan's automated tests mock `StripeService` and never exercise the real Stripe API.

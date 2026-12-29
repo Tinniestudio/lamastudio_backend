@@ -31,13 +31,11 @@ public class SessionController {
 
     private final SessionService sessionService;
 
-    @Operation(summary = "Revoke one of your own sessions", description = "Signs out a specific device. Already-revoked sessions are a no-op; your own current session cannot be revoked this way — use logout instead.")
+    @Operation(summary = "Revoke one of your own sessions", description = "Signs out a specific device. Already-revoked sessions are a no-op; your own current session cannot be revoked this way  use logout instead.")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Device signed out (or already was — idempotent)"),
-        @ApiResponse(responseCode = "400", description = "sessionId refers to the caller's own current session — use logout instead",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ErrorResponse.class))),
-        @ApiResponse(responseCode = "404", description = "sessionId does not belong to the authenticated user",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ErrorResponse.class)))
+            @ApiResponse(responseCode = "200", description = "Device signed out (or already was  idempotent)"),
+            @ApiResponse(responseCode = "400", description = "sessionId refers to the caller's own current session  use logout instead", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "sessionId does not belong to the authenticated user", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PostMapping("/{sessionId}/revoke")
     public ResponseEntity<Map<String, String>> revoke(

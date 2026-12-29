@@ -1,4 +1,4 @@
-# Combined Batch 3+4+5 — Phase 2: Discovery, Seasons & Episodes
+# Combined Batch 3+4+5 Phase 2: Discovery, Seasons & Episodes
 
 > **Continuation of:** `2026-07-10-batch-3-4-5-content-discovery-seasons.md` (Tasks 1–5)
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development. Tasks 6–9 depend on Tasks 1–5 being complete.
@@ -8,6 +8,7 @@
 ## Task 6: Discovery Module
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/discover/service/DiscoverService.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/discover/dto/HomeResponse.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/discover/dto/HomeSectionDto.java`
@@ -141,6 +142,7 @@ Expected: FAIL.
 - [ ] **Step 2: Create DTOs**
 
 `HomeSectionDto.java`:
+
 ```java
 package com.tinniestudio.api.modules.discover.dto;
 
@@ -156,6 +158,7 @@ public record HomeSectionDto(
 ```
 
 `HomeResponse.java`:
+
 ```java
 package com.tinniestudio.api.modules.discover.dto;
 
@@ -261,7 +264,7 @@ public class DiscoverService {
 }
 ```
 
-- [ ] **Step 4: Run DiscoverService tests — verify they pass**
+- [ ] **Step 4: Run DiscoverService tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.DiscoverServiceTest" -i
@@ -293,7 +296,7 @@ public class DiscoverController {
 
     private final DiscoverService discoverService;
 
-    @Operation(summary = "Homepage — all active sections with their content")
+    @Operation(summary = "Homepage  all active sections with their content")
     @GetMapping("/home")
     public ResponseEntity<List<HomeSectionDto>> home() {
         return ResponseEntity.ok(discoverService.home());
@@ -362,7 +365,7 @@ Expected: PASS.
 git add api-service/src/main/java/com/tinniestudio/api/modules/discover/ \
         api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java \
         api-service/src/test/java/com/tinniestudio/api/modules/discover/
-git commit -m "feat(discover): add discovery endpoints — trending, featured, new-releases, coming-soon, by-category, home"
+git commit -m "feat(discover): add discovery endpoints  trending, featured, new-releases, coming-soon, by-category, home"
 ```
 
 ---
@@ -370,6 +373,7 @@ git commit -m "feat(discover): add discovery endpoints — trending, featured, n
 ## Task 7: Season Module
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/CreateSeasonRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/UpdateSeasonRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/SeasonResponse.java`
@@ -498,6 +502,7 @@ Expected: FAIL.
 - [ ] **Step 2: Create DTOs**
 
 `CreateSeasonRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.season.dto;
 
@@ -514,6 +519,7 @@ public record CreateSeasonRequest(
 ```
 
 `UpdateSeasonRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.season.dto;
 
@@ -529,6 +535,7 @@ public record UpdateSeasonRequest(
 ```
 
 `SeasonResponse.java`:
+
 ```java
 package com.tinniestudio.api.modules.season.dto;
 
@@ -674,7 +681,7 @@ public class SeasonService {
 }
 ```
 
-- [ ] **Step 5: Run SeasonService tests — verify they pass**
+- [ ] **Step 5: Run SeasonService tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.SeasonServiceTest" -i
@@ -808,6 +815,7 @@ git commit -m "feat(season): add season module with auto-numbering and partner/a
 ## Task 8: Episode Module
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/CreateEpisodeRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/UpdateEpisodeRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/EpisodeResponse.java`
@@ -817,7 +825,7 @@ git commit -m "feat(season): add season module with auto-numbering and partner/a
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/episode/controller/EpisodeController.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/episode/controller/AdminEpisodeController.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java`
-- Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/Episode.java` — add durationSeconds (already in entity? check first)
+- Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/Episode.java` add durationSeconds (already in entity? check first)
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/episode/service/EpisodeServiceTest.java`
 
 Note: `Episode.java` already has `durationSeconds` in the plan but NOT in the current entity file. Add it now during this task.
@@ -968,6 +976,7 @@ Expected: FAIL.
 - [ ] **Step 3: Create DTOs**
 
 `CreateEpisodeRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.episode.dto;
 
@@ -985,6 +994,7 @@ public record CreateEpisodeRequest(
 ```
 
 `UpdateEpisodeRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.episode.dto;
 
@@ -1000,6 +1010,7 @@ public record UpdateEpisodeRequest(
 ```
 
 `EpisodeResponse.java`:
+
 ```java
 package com.tinniestudio.api.modules.episode.dto;
 
@@ -1028,6 +1039,7 @@ public record EpisodeResponse(
 ```
 
 `ReorderEpisodesRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.episode.dto;
 
@@ -1180,7 +1192,7 @@ public class EpisodeService {
 }
 ```
 
-- [ ] **Step 6: Run EpisodeService tests — verify they pass**
+- [ ] **Step 6: Run EpisodeService tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.EpisodeServiceTest" -i
@@ -1278,7 +1290,7 @@ public class AdminEpisodeController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Reorder episodes — provide episodeIds in desired 1..N order")
+    @Operation(summary = "Reorder episodes  provide episodeIds in desired 1..N order")
     @PatchMapping("/reorder")
     public ResponseEntity<Void> reorder(
             @PathVariable UUID seasonId,
@@ -1353,10 +1365,10 @@ git commit -m "chore: finalize batch 3-4-5 combined implementation"
 ## Architecture Rules to Enforce (Reviewers Check These)
 
 1. **No `S3Client` / `S3Presigner` / `SdkException` imports** outside `MinioStorageService` and `StorageServiceConfig`.
-2. **No `@Value`** in new classes — use `@ConfigurationProperties` or constructor injection.
+2. **No `@Value`** in new classes use `@ConfigurationProperties` or constructor injection.
 3. **All public content GET endpoints** accessible without auth (in `PUBLIC_ENDPOINTS`): `/categories/**`, `/contents/**`, `/discover/**`, `/contents/*/seasons/**`, `/seasons/*/episodes/**`, `/homepage-sections`.
 4. **Admin endpoints** (`/admin/**`) require `hasRole('ADMIN')` or `hasRole('PARTNER')` via `@PreAuthorize`.
-5. **Status transitions** go through `ContentService.transitionStatus()` — never set `content.setStatus()` directly in a controller.
-6. **Slug assignment** is entirely driven by the DB trigger — never set `category.setSlug()` or `content.setSlug()` in Java code.
-7. **Cache eviction** on every write method in `CategoryService`, `HomepageSectionService`, `ContentService` — no stale reads after mutations.
-8. **`uploadFile` return value** is the public URL (`endpoint/bucket/key`) — callers must not construct URLs themselves.
+5. **Status transitions** go through `ContentService.transitionStatus()` never set `content.setStatus()` directly in a controller.
+6. **Slug assignment** is entirely driven by the DB trigger never set `category.setSlug()` or `content.setSlug()` in Java code.
+7. **Cache eviction** on every write method in `CategoryService`, `HomepageSectionService`, `ContentService` no stale reads after mutations.
+8. **`uploadFile` return value** is the public URL (`endpoint/bucket/key`) callers must not construct URLs themselves.

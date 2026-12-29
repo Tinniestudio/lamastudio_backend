@@ -57,8 +57,10 @@ public class VideoAsset extends BaseEntity {
   @Enumerated(EnumType.STRING)
   private ProcessingStatus processingStatus;
 
-  // Written by media-worker (VideoProcessingService) on every processing attempt/failure —
-  // present in the DB since V27/V29 but previously unmapped here, so api-service could never
+  // Written by media-worker (VideoProcessingService) on every processing
+  // attempt/failure
+  // present in the DB since V27/V29 but previously unmapped here, so api-service
+  // could never
   // read back why a video failed or how many retries occurred.
   @Column(columnDefinition = "TEXT")
   private String processingError;
@@ -71,12 +73,16 @@ public class VideoAsset extends BaseEntity {
 
   private UUID uploadSessionId;
 
-  // Which of possibly-several VideoAssets sharing (target, assetType) is "the" one playback/
-  // partner UI should treat as current, where target is the most specific of episode/season/
+  // Which of possibly-several VideoAssets sharing (target, assetType) is "the"
+  // one playback/
+  // partner UI should treat as current, where target is the most specific of
+  // episode/season/
   // content set on this asset. Automatically flipped on successful processing
-  // (NotificationConsumer) and manually flippable via PATCH /partners/videos/{id}/activate
-  // (PartnerVideoController) — both retire every true sibling atomically via
-  // VideoActivationService.activateAndRetireSiblings(...) before setting this one true.
+  // (NotificationConsumer) and manually flippable via PATCH
+  // /partners/videos/{id}/activate
+  // (PartnerVideoController) both retire every true sibling atomically via
+  // VideoActivationService.activateAndRetireSiblings(...) before setting this one
+  // true.
   @Column(name = "is_active", nullable = false)
   private boolean isActive = false;
 

@@ -38,7 +38,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
 
-    // ── Stateless / non-JPA dependencies — eager injection is safe ───────────
+    // ── Stateless / non-JPA dependencies eager injection is safe ───────────
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
     private final AppProperties appProperties;
@@ -47,7 +47,8 @@ public class SecurityConfig {
     private final OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
     private final OAuth2AuthenticationFailureHandler oAuth2AuthenticationFailureHandler;
 
-    // ── JPA-dependent beans — @Lazy defers creation until after EntityManagerFactory is ready
+    // ── JPA-dependent beans @Lazy defers creation until after EntityManagerFactory
+    // is ready
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsServiceImpl userDetailsService;
     private final AdminUserDetailsServiceImpl adminUserDetailsService;
@@ -65,8 +66,7 @@ public class SecurityConfig {
             @Lazy JwtAuthenticationFilter jwtAuthenticationFilter,
             @Lazy UserDetailsServiceImpl userDetailsService,
             @Lazy AdminUserDetailsServiceImpl adminUserDetailsService,
-            PasswordEncoder passwordEncoder
-    ) {
+            PasswordEncoder passwordEncoder) {
         this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
         this.jwtAccessDeniedHandler = jwtAccessDeniedHandler;
         this.appProperties = appProperties;
@@ -80,174 +80,176 @@ public class SecurityConfig {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // ── Admin filter chain — @Order(1) covers /auth/admin/** ──────────────────
+    // ── Admin filter chain @Order(1) covers /auth/admin/** ──────────────────
 
     @Bean
     @Order(1)
     public SecurityFilterChain adminSecurityFilterChain(HttpSecurity http) throws Exception {
-        AdminJwtAuthenticationFilter adminFilter =
-                new AdminJwtAuthenticationFilter(adminJwtTokenProvider, adminUserDetailsService);
+        AdminJwtAuthenticationFilter adminFilter = new AdminJwtAuthenticationFilter(adminJwtTokenProvider,
+                adminUserDetailsService);
 
         http
-            .securityMatcher("/auth/admin/**")
-            .csrf(AbstractHttpConfigurer::disable)
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    "/auth/admin/login",
-                    "/auth/admin/refresh",
-                    "/auth/admin/bootstrap",
-                    "/auth/admin/forgot-password",
-                    "/auth/admin/reset-password"
-                ).permitAll()
-                .anyRequest().authenticated()
-            )
-            .exceptionHandling(ex -> ex
-                .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                .accessDeniedHandler(jwtAccessDeniedHandler)
-            )
-            .addFilterBefore(adminFilter, UsernamePasswordAuthenticationFilter.class);
+                .securityMatcher("/auth/admin/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/auth/admin/login",
+                                "/auth/admin/refresh",
+                                "/auth/admin/bootstrap",
+                                "/auth/admin/forgot-password",
+                                "/auth/admin/reset-password")
+                        .permitAll()
+                        .anyRequest().authenticated())
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                        .accessDeniedHandler(jwtAccessDeniedHandler))
+                .addFilterBefore(adminFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    // ── Prometheus scrape chain — @Order(0), matches only /actuator/prometheus ─
-    // Basic auth against a single static credential pair (AppProperties.metrics), not the
-    // Admin/User JWT system. A scraper is a long-lived service identity; a 15-minute admin JWT
-    // would break scraping shortly after each Prometheus restart with no way to refresh itself.
+    // ── Prometheus scrape chain @Order(0), matches only /actuator/prometheus ─
+    // Basic auth against a single static credential pair (AppProperties.metrics),
+    // not the
+    // Admin/User JWT system. A scraper is a long-lived service identity; a
+    // 15-minute admin JWT
+    // would break scraping shortly after each Prometheus restart with no way to
+    // refresh itself.
 
     @Bean
     @Order(0)
     public SecurityFilterChain prometheusScrapeSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-            .securityMatcher(EndpointRequest.to(PrometheusScrapeEndpoint.class))
-            .csrf(AbstractHttpConfigurer::disable)
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("SCRAPER"))
-            .httpBasic(org.springframework.security.config.Customizer.withDefaults())
-            // A fully-built local AuthenticationManager, not .authenticationProvider(...) — even
-            // registering ScrapeAuthenticationProvider as a Spring bean (regardless of how it's wired
-            // into a chain) broke the global authenticationManager() @Bean below, causing a circular
-            // lookup in AuthenticationConfiguration (StackOverflowError) on the real user login
-            // endpoint. Constructing it directly here keeps it out of the bean graph entirely.
-            .authenticationManager(new org.springframework.security.authentication.ProviderManager(
-                    new ScrapeAuthenticationProvider(appProperties)));
+                .securityMatcher(EndpointRequest.to(PrometheusScrapeEndpoint.class))
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("SCRAPER"))
+                .httpBasic(org.springframework.security.config.Customizer.withDefaults())
+                // A fully-built local AuthenticationManager, not .authenticationProvider(...)
+                // even
+                // registering ScrapeAuthenticationProvider as a Spring bean (regardless of how
+                // it's wired
+                // into a chain) broke the global authenticationManager() @Bean below, causing a
+                // circular
+                // lookup in AuthenticationConfiguration (StackOverflowError) on the real user
+                // login
+                // endpoint. Constructing it directly here keeps it out of the bean graph
+                // entirely.
+                .authenticationManager(new org.springframework.security.authentication.ProviderManager(
+                        new ScrapeAuthenticationProvider(appProperties)));
 
         return http.build();
     }
 
-    // ── User filter chain — @Order(2) covers all other paths ─────────────────
+    // ── User filter chain @Order(2) covers all other paths ─────────────────
 
     private static final String[] PUBLIC_ENDPOINTS = {
-        "/",
-        "/auth/register",
-        "/auth/login",
-        "/auth/login/resolve-device-limit",
-        "/auth/refresh",
-        "/auth/verify-email",
-        "/auth/forgot-password",
-        "/auth/reset-password",
-        "/api/v1/auth/register",
-        "/api/v1/auth/login",
-        "/api/v1/auth/login/resolve-device-limit",
-        "/api/v1/auth/refresh",
-        "/api/v1/auth/verify-email",
-        "/api/v1/auth/forgot-password",
-        "/api/v1/auth/reset-password",
-        "/login/oauth2/code/**",
-        "/oauth2/**",
-        "/auth/oauth2/**",
-        "/api/v1/auth/oauth2/**",
-        "/api/v1/oauth2/**",
-        "/auth/oauth2/authorize/**",
-        "/api/v1/auth/oauth2/authorize/**",
-        "/categories",
-        "/categories/**",
-        "/api/v1/categories",
-        "/api/v1/categories/**",
-        "/homepage-sections",
-        "/api/v1/homepage-sections",
-        "/contents",
-        "/contents/**",
-        "/api/v1/contents",
-        "/api/v1/contents/**",
-        "/contents/*/seasons",
-        "/contents/*/seasons/**",
-        "/api/v1/contents/*/seasons",
-        "/api/v1/contents/*/seasons/**",
-        "/seasons/*/episodes",
-        "/seasons/*/episodes/**",
-        "/api/v1/seasons/*/episodes",
-        "/api/v1/seasons/*/episodes/**",
-        "/discover",
-        "/discover/**",
-        "/api/v1/discover",
-        "/api/v1/discover/**",
-        "/search",
-        "/api/v1/search",
-        "/subscriptions/plans",
-        "/api/v1/subscriptions/plans",
-        // Trailers are promotional and must stay reachable by anonymous/free visitors — an
-        // exact-path exception, not a broader /playback/** rule; every other /playback/* route
-        // (access checks, main manifests, progress, continue-watching) still requires auth.
-        "/playback/manifest/content/*/trailer",
-        "/api/v1/playback/manifest/content/*/trailer",
-        "/playback/manifest/season/*/trailer",
-        "/api/v1/playback/manifest/season/*/trailer",
-        "/playback/manifest/episode/*/trailer",
-        "/api/v1/playback/manifest/episode/*/trailer",
-        "/partners/applications",
-        "/api/v1/partners/applications",
-        "/webhooks/stripe",
-        "/api/v1/webhooks/stripe",
-        "/swagger-ui.html",
-        "/swagger-ui",
-        "/swagger-ui/**",
-        "/api-docs",
-        "/api-docs/**",
-        "/api-docs.yaml",
-        "/v3/api-docs",
-        "/v3/api-docs/**"
+            "/",
+            "/auth/register",
+            "/auth/login",
+            "/auth/login/resolve-device-limit",
+            "/auth/refresh",
+            "/auth/verify-email",
+            "/auth/forgot-password",
+            "/auth/reset-password",
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/login/resolve-device-limit",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/verify-email",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password",
+            "/login/oauth2/code/**",
+            "/oauth2/**",
+            "/auth/oauth2/**",
+            "/api/v1/auth/oauth2/**",
+            "/api/v1/oauth2/**",
+            "/auth/oauth2/authorize/**",
+            "/api/v1/auth/oauth2/authorize/**",
+            "/categories",
+            "/categories/**",
+            "/api/v1/categories",
+            "/api/v1/categories/**",
+            "/homepage-sections",
+            "/api/v1/homepage-sections",
+            "/contents",
+            "/contents/**",
+            "/api/v1/contents",
+            "/api/v1/contents/**",
+            "/contents/*/seasons",
+            "/contents/*/seasons/**",
+            "/api/v1/contents/*/seasons",
+            "/api/v1/contents/*/seasons/**",
+            "/seasons/*/episodes",
+            "/seasons/*/episodes/**",
+            "/api/v1/seasons/*/episodes",
+            "/api/v1/seasons/*/episodes/**",
+            "/discover",
+            "/discover/**",
+            "/api/v1/discover",
+            "/api/v1/discover/**",
+            "/search",
+            "/api/v1/search",
+            "/subscriptions/plans",
+            "/api/v1/subscriptions/plans",
+            // Trailers are promotional and must stay reachable by anonymous/free visitors
+            // an
+            // exact-path exception, not a broader /playback/** rule; every other
+            // /playback/* route
+            // (access checks, main manifests, progress, continue-watching) still requires
+            // auth.
+            "/playback/manifest/content/*/trailer",
+            "/api/v1/playback/manifest/content/*/trailer",
+            "/playback/manifest/season/*/trailer",
+            "/api/v1/playback/manifest/season/*/trailer",
+            "/playback/manifest/episode/*/trailer",
+            "/api/v1/playback/manifest/episode/*/trailer",
+            "/partners/applications",
+            "/api/v1/partners/applications",
+            "/webhooks/stripe",
+            "/api/v1/webhooks/stripe",
+            "/swagger-ui.html",
+            "/swagger-ui",
+            "/swagger-ui/**",
+            "/api-docs",
+            "/api-docs/**",
+            "/api-docs.yaml",
+            "/v3/api-docs",
+            "/v3/api-docs/**"
     };
 
     @Bean
     @Order(2)
     public SecurityFilterChain userSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-            .csrf(AbstractHttpConfigurer::disable)
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            )
-            .authorizeHttpRequests(auth -> auth
-                // Actuator health (and any liveness/readiness probes) must stay public — used by
-                // container orchestration and uptime checks. Everything else under /actuator/**
-                // (metrics, prometheus, etc.) can leak internal topology/secrets via label values
-                // and must be ADMIN-only, enforced here rather than relying on infra port binding.
-                .requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
-                .requestMatchers(EndpointRequest.toAnyEndpoint()).hasRole("ADMIN")
-                .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                .anyRequest().authenticated()
-            )
-            .exceptionHandling(ex -> ex
-                .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                .accessDeniedHandler(jwtAccessDeniedHandler)
-            )
-            .oauth2Login(oauth2 -> oauth2
-                .authorizationEndpoint(endpoint ->
-                    endpoint
-                        .baseUri("/auth/oauth2/authorize")
-                        .authorizationRequestResolver(customOAuth2AuthorizationRequestResolver())
-                )
-                .redirectionEndpoint(endpoint ->
-                    endpoint.baseUri("/auth/oauth2/callback/*")
-                )
-                .successHandler(oAuth2AuthenticationSuccessHandler)
-                .failureHandler(oAuth2AuthenticationFailureHandler)
-            )
-            .authenticationProvider(authenticationProvider())
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        // Actuator health (and any liveness/readiness probes) must stay public used by
+                        // container orchestration and uptime checks. Everything else under /actuator/**
+                        // (metrics, prometheus, etc.) can leak internal topology/secrets via label
+                        // values
+                        // and must be ADMIN-only, enforced here rather than relying on infra port
+                        // binding.
+                        .requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
+                        .requestMatchers(EndpointRequest.toAnyEndpoint()).hasRole("ADMIN")
+                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .anyRequest().authenticated())
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                        .accessDeniedHandler(jwtAccessDeniedHandler))
+                .oauth2Login(oauth2 -> oauth2
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .baseUri("/auth/oauth2/authorize")
+                                .authorizationRequestResolver(customOAuth2AuthorizationRequestResolver()))
+                        .redirectionEndpoint(endpoint -> endpoint.baseUri("/auth/oauth2/callback/*"))
+                        .successHandler(oAuth2AuthenticationSuccessHandler)
+                        .failureHandler(oAuth2AuthenticationFailureHandler))
+                .authenticationProvider(authenticationProvider())
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

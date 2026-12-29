@@ -32,21 +32,30 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class UserProfileServiceImplTest {
 
-    @Mock private UserRepository userRepository;
-    @Mock private UserProfileRepository userProfileRepository;
-    @Mock private SessionService sessionService;
-    @Mock private PasswordEncoder passwordEncoder;
-    @Mock private EmailService emailService;
-    @Mock private StorageService storageService;
-    @Mock private UserSubscriptionRepository userSubscriptionRepository;
-    @Mock private CapabilityService capabilityService;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private UserProfileRepository userProfileRepository;
+    @Mock
+    private SessionService sessionService;
+    @Mock
+    private PasswordEncoder passwordEncoder;
+    @Mock
+    private EmailService emailService;
+    @Mock
+    private StorageService storageService;
+    @Mock
+    private UserSubscriptionRepository userSubscriptionRepository;
+    @Mock
+    private CapabilityService capabilityService;
 
     private AppProperties appProperties;
     private UserProfileServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        // Cdn.baseUrl defaults to "http://localhost:3000" via its own field initializer — no
+        // Cdn.baseUrl defaults to "http://localhost:3000" via its own field initializer
+        // no
         // override needed; only confirmAvatarUpload_sendsEmail below depends on it.
         appProperties = new AppProperties();
         service = new UserProfileServiceImpl(
@@ -58,8 +67,7 @@ class UserProfileServiceImplTest {
                 storageService,
                 appProperties,
                 userSubscriptionRepository,
-                capabilityService
-        );
+                capabilityService);
     }
 
     private User buildUser(UUID userId) {
@@ -120,9 +128,12 @@ class UserProfileServiceImplTest {
 
         String cdnUrl = service.confirmAvatarUpload(userId, request);
 
-        // AppProperties.Cdn.baseUrl defaults to "http://localhost:3000" (see AppProperties.java) —
-        // confirmAvatarUpload reads appProperties.getCdn().getBaseUrl(), not the top-level baseUrl
-        // set above, so the expected prefix here is the Cdn default, left unset deliberately.
+        // AppProperties.Cdn.baseUrl defaults to "http://localhost:3000" (see
+        // AppProperties.java)
+        // confirmAvatarUpload reads appProperties.getCdn().getBaseUrl(), not the
+        // top-level baseUrl
+        // set above, so the expected prefix here is the Cdn default, left unset
+        // deliberately.
         assertThat(cdnUrl).isEqualTo("http://localhost:3000/" + request.getStorageKey());
         verify(emailService).sendAvatarUpdatedEmail(eq("jane@example.com"), any());
     }

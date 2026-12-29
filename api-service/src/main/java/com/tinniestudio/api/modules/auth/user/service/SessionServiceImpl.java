@@ -79,19 +79,23 @@ public class SessionServiceImpl implements SessionService {
 
         session.setLastUsedAt(Instant.now());
         userSessionRepository.save(session);
-        // Restore cache entry if it expired (e.g., Redis eviction under memory pressure)
+        // Restore cache entry if it expired (e.g., Redis eviction under memory
+        // pressure)
         cacheService.set(sessionKey(userId, sessionId), "1", SESSION_TTL);
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean isSessionActive(UUID userId, UUID sessionId) {
-        // Fast path: cache hit means the session was active as of its last create/validate/restore.
+        // Fast path: cache hit means the session was active as of its last
+        // create/validate/restore.
         if (cacheService.exists(sessionKey(userId, sessionId))) {
             return true;
         }
-        // Cache miss could mean revoked OR merely evicted (e.g. Redis memory pressure) — fall
-        // back to the lean DB existence check and restore the cache entry so we don't hit the
+        // Cache miss could mean revoked OR merely evicted (e.g. Redis memory pressure)
+        // fall
+        // back to the lean DB existence check and restore the cache entry so we don't
+        // hit the
         // DB again on every subsequent request within the session TTL.
         boolean active = userSessionRepository.existsByUserIdAndIdAndRevokedFalse(userId, sessionId);
         if (active) {
@@ -138,8 +142,8 @@ public class SessionServiceImpl implements SessionService {
             }
         }
         userSessionRepository.saveAll(sessions.stream()
-            .filter(s -> !s.getId().equals(currentSessionId))
-            .collect(Collectors.toList()));
+                .filter(s -> !s.getId().equals(currentSessionId))
+                .collect(Collectors.toList()));
         log.info("Revoked {} sessions for user {} (kept session {})", sessions.size() - 1, userId, currentSessionId);
     }
 
@@ -179,14 +183,15 @@ public class SessionServiceImpl implements SessionService {
         UserSession session = userSessionRepository.findByUserIdAndId(userId, sessionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
 
-        // Checked before the current-session guard below: idempotency wins — if it's already
+        // Checked before the current-session guard below: idempotency wins if it's
+        // already
         // gone, there's nothing left to "protect" by rejecting.
         if (session.isRevoked()) {
             return;
         }
         if (session.getId().equals(currentSessionId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Cannot revoke your current session this way — use logout instead");
+                    "Cannot revoke your current session this way  use logout instead");
         }
 
         session.revoke(null);
@@ -200,11 +205,12 @@ public class SessionServiceImpl implements SessionService {
     private int resolveMaxDevices(UUID userId) {
         return userSubscriptionRepository
                 .findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE)
-                // Ignore subscriptions whose billing period has already ended —
+                // Ignore subscriptions whose billing period has already ended
                 // the nightly expiration job may not have run yet.
                 .filter(sub -> sub.getEndDate() == null || !sub.getEndDate().isBefore(Instant.now()))
                 // Read the snapshotted value written at subscription time, not the live plan,
-                // so admin plan edits don't silently change existing subscribers' device limits.
+                // so admin plan edits don't silently change existing subscribers' device
+                // limits.
                 .map(sub -> sub.getMaxDevices() != null ? sub.getMaxDevices() : DEFAULT_MAX_DEVICES)
                 .orElse(DEFAULT_MAX_DEVICES);
     }
@@ -225,11 +231,14 @@ public class SessionServiceImpl implements SessionService {
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        if (request == null) return null;
+        if (request == null)
+            return null;
         String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (StringUtils.hasText(xForwardedFor)) return xForwardedFor.split(",")[0].strip();
+        if (StringUtils.hasText(xForwardedFor))
+            return xForwardedFor.split(",")[0].strip();
         String xRealIp = request.getHeader("X-Real-IP");
-        if (StringUtils.hasText(xRealIp)) return xRealIp;
+        if (StringUtils.hasText(xRealIp))
+            return xRealIp;
         return request.getRemoteAddr();
     }
 }

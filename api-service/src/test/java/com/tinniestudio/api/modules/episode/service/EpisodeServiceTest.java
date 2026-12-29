@@ -45,11 +45,15 @@ import static org.mockito.Mockito.*;
 @DisplayName("EpisodeService")
 class EpisodeServiceTest {
 
-    @Mock private EpisodeRepository episodeRepository;
-    @Mock private SeasonRepository seasonRepository;
-    @Mock private RabbitTemplate rabbitTemplate;
+    @Mock
+    private EpisodeRepository episodeRepository;
+    @Mock
+    private SeasonRepository seasonRepository;
+    @Mock
+    private RabbitTemplate rabbitTemplate;
 
-    @InjectMocks private EpisodeService episodeService;
+    @InjectMocks
+    private EpisodeService episodeService;
 
     private Content content;
     private Season season;
@@ -126,7 +130,7 @@ class EpisodeServiceTest {
             Episode ep2 = buildEpisode(2);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.findBySeasonIdOrderByEpisodeNumberAsc(seasonId))
-                .thenReturn(List.of(ep1, ep2));
+                    .thenReturn(List.of(ep1, ep2));
 
             List<EpisodeResponse> result = episodeService.listBySeason(seasonId);
 
@@ -143,8 +147,8 @@ class EpisodeServiceTest {
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
 
             assertThatThrownBy(() -> episodeService.listBySeason(seasonId))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
 
         @Test
@@ -153,8 +157,8 @@ class EpisodeServiceTest {
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> episodeService.listBySeason(seasonId))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
     }
 
@@ -183,8 +187,8 @@ class EpisodeServiceTest {
             when(episodeRepository.findById(ep.getId())).thenReturn(Optional.of(ep));
 
             assertThatThrownBy(() -> episodeService.getById(seasonId, ep.getId()))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
 
         @Test
@@ -194,8 +198,8 @@ class EpisodeServiceTest {
             when(episodeRepository.findById(missingId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> episodeService.getById(seasonId, missingId))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
 
         @Test
@@ -215,9 +219,9 @@ class EpisodeServiceTest {
             when(episodeRepository.findById(ep.getId())).thenReturn(Optional.of(ep));
 
             assertThatThrownBy(() -> episodeService.getById(seasonId, ep.getId()))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
     }
 
@@ -242,9 +246,10 @@ class EpisodeServiceTest {
         void throws404WhenNotOwner() {
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
 
-            assertThatThrownBy(() -> episodeService.listBySeasonForOwnerOrAdmin(seasonId, principalFor(UUID.randomUUID())))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
+            assertThatThrownBy(
+                    () -> episodeService.listBySeasonForOwnerOrAdmin(seasonId, principalFor(UUID.randomUUID())))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
         }
 
         @Test
@@ -265,8 +270,8 @@ class EpisodeServiceTest {
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> episodeService.listBySeasonForOwnerOrAdmin(seasonId, ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
     }
 
@@ -291,9 +296,10 @@ class EpisodeServiceTest {
             Episode e = buildEpisode(1);
             when(episodeRepository.findById(e.getId())).thenReturn(Optional.of(e));
 
-            assertThatThrownBy(() -> episodeService.getByIdForOwnerOrAdmin(seasonId, e.getId(), principalFor(UUID.randomUUID())))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
+            assertThatThrownBy(
+                    () -> episodeService.getByIdForOwnerOrAdmin(seasonId, e.getId(), principalFor(UUID.randomUUID())))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
         }
 
         @Test
@@ -304,8 +310,8 @@ class EpisodeServiceTest {
             when(episodeRepository.findById(e.getId())).thenReturn(Optional.of(e));
 
             assertThatThrownBy(() -> episodeService.getByIdForOwnerOrAdmin(wrongSeasonId, e.getId(), ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
 
         @Test
@@ -328,8 +334,7 @@ class EpisodeServiceTest {
         @DisplayName("auto-numbers when episodeNumber is null (MAX + 1)")
         void autoNumbersWhenEpisodeNumberNull() {
             CreateEpisodeRequest req = new CreateEpisodeRequest(
-                null, "New Episode", null, null, 2400, null
-            );
+                    null, "New Episode", null, null, 2400, null);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.findMaxEpisodeNumberBySeasonId(seasonId)).thenReturn(Optional.of(2));
             when(episodeRepository.saveAndFlush(any(Episode.class))).thenAnswer(inv -> {
@@ -347,8 +352,7 @@ class EpisodeServiceTest {
         @DisplayName("auto-numbers to 1 when no episodes exist yet")
         void autoNumbersToOneWhenNoEpisodes() {
             CreateEpisodeRequest req = new CreateEpisodeRequest(
-                null, "Pilot", null, null, 2400, null
-            );
+                    null, "Pilot", null, null, 2400, null);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.findMaxEpisodeNumberBySeasonId(seasonId)).thenReturn(Optional.empty());
             when(episodeRepository.saveAndFlush(any(Episode.class))).thenAnswer(inv -> {
@@ -366,8 +370,7 @@ class EpisodeServiceTest {
         @DisplayName("uses provided episodeNumber when explicitly given")
         void usesProvidedEpisodeNumber() {
             CreateEpisodeRequest req = new CreateEpisodeRequest(
-                5, "Episode Five", null, LocalDate.of(2024, 1, 1), 1800, null
-            );
+                    5, "Episode Five", null, LocalDate.of(2024, 1, 1), 1800, null);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.existsBySeasonIdAndEpisodeNumber(seasonId, 5)).thenReturn(false);
             when(episodeRepository.saveAndFlush(any(Episode.class))).thenAnswer(inv -> {
@@ -386,30 +389,28 @@ class EpisodeServiceTest {
         @DisplayName("throws 409 when explicit episodeNumber already exists")
         void throws409OnDuplicateEpisodeNumber() {
             CreateEpisodeRequest req = new CreateEpisodeRequest(
-                2, "Duplicate Episode", null, null, null, null
-            );
+                    2, "Duplicate Episode", null, null, null, null);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.existsBySeasonIdAndEpisodeNumber(seasonId, 2)).thenReturn(true);
 
             assertThatThrownBy(() -> episodeService.create(seasonId, req, ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(409));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(409));
         }
 
         @Test
         @DisplayName("throws 409 when DataIntegrityViolationException from save (race condition)")
         void throws409OnDataIntegrityViolation() {
             CreateEpisodeRequest req = new CreateEpisodeRequest(
-                null, "Race Episode", null, null, null, null
-            );
+                    null, "Race Episode", null, null, null, null);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.findMaxEpisodeNumberBySeasonId(seasonId)).thenReturn(Optional.of(0));
             when(episodeRepository.saveAndFlush(any(Episode.class)))
-                .thenThrow(new DataIntegrityViolationException("duplicate key"));
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"));
 
             assertThatThrownBy(() -> episodeService.create(seasonId, req, ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(409));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(409));
         }
 
         @Test
@@ -417,13 +418,12 @@ class EpisodeServiceTest {
         void throws404WhenSeasonNotFound() {
             UUID missingSeasonId = UUID.randomUUID();
             CreateEpisodeRequest req = new CreateEpisodeRequest(
-                1, "Episode One", null, null, null, null
-            );
+                    1, "Episode One", null, null, null, null);
             when(seasonRepository.findById(missingSeasonId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> episodeService.create(missingSeasonId, req, ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
 
         @Test
@@ -433,8 +433,8 @@ class EpisodeServiceTest {
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
 
             assertThatThrownBy(() -> episodeService.create(seasonId, req, principalFor(UUID.randomUUID())))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
 
             verifyNoInteractions(episodeRepository);
         }
@@ -473,15 +473,15 @@ class EpisodeServiceTest {
             episodeService.create(seasonId, req, ownerPrincipal());
 
             @SuppressWarnings("unchecked")
-            org.mockito.ArgumentCaptor<java.util.Map<String, Object>> captor =
-                org.mockito.ArgumentCaptor.forClass(java.util.Map.class);
+            org.mockito.ArgumentCaptor<java.util.Map<String, Object>> captor = org.mockito.ArgumentCaptor
+                    .forClass(java.util.Map.class);
             verify(rabbitTemplate).convertAndSend(
-                eq(com.tinniestudio.api.shared.queue.RabbitConfig.QUEUE_NOTIFICATIONS), captor.capture());
+                    eq(com.tinniestudio.api.shared.queue.RabbitConfig.QUEUE_NOTIFICATIONS), captor.capture());
             assertThat(captor.getValue()).containsEntry("type", "EPISODE_PUBLISHED");
             assertThat(captor.getValue()).containsEntry("referenceId", content.getId().toString());
             assertThat(captor.getValue()).containsEntry("contentTitle", content.getTitle());
-            // dedupId is the new episode's own id, not the parent content's — distinct from
-            // referenceId above — so a second episode added to this same show doesn't collide
+            // dedupId is the new episode's own id, not the parent content's distinct from
+            // referenceId above so a second episode added to this same show doesn't collide
             // with this one's idempotency lock in the consumer.
             assertThat(captor.getValue()).containsEntry("dedupId", newEpisodeId.toString());
         }
@@ -489,7 +489,7 @@ class EpisodeServiceTest {
         @Test
         @DisplayName("does not publish EPISODE_PUBLISHED when the parent content is not yet PUBLISHED")
         void doesNotPublishWhenParentNotYetPublished() {
-            // content defaults to DRAFT in setUp() — unchanged here.
+            // content defaults to DRAFT in setUp() unchanged here.
             CreateEpisodeRequest req = new CreateEpisodeRequest(null, "New Episode", null, null, 2400, null);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.findMaxEpisodeNumberBySeasonId(seasonId)).thenReturn(Optional.of(2));
@@ -510,15 +510,14 @@ class EpisodeServiceTest {
     class UpdateTests {
 
         @Test
-        @DisplayName("partial update — only non-null fields applied")
+        @DisplayName("partial update  only non-null fields applied")
         void partialUpdate() {
             Episode ep = buildEpisode(1);
             ep.setThumbnailUrl("https://old-thumb.jpg");
             UUID epId = ep.getId();
 
             UpdateEpisodeRequest req = new UpdateEpisodeRequest(
-                "Updated Title", null, null, null, null
-            );
+                    "Updated Title", null, null, null, null);
             when(episodeRepository.findById(epId)).thenReturn(Optional.of(ep));
             when(episodeRepository.save(any(Episode.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -537,9 +536,10 @@ class EpisodeServiceTest {
 
             when(episodeRepository.findById(epId)).thenReturn(Optional.of(ep));
 
-            assertThatThrownBy(() -> episodeService.update(wrongSeasonId, epId, new UpdateEpisodeRequest(null, null, null, null, null), ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
+            assertThatThrownBy(() -> episodeService.update(wrongSeasonId, epId,
+                    new UpdateEpisodeRequest(null, null, null, null, null), ownerPrincipal()))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
         }
 
         @Test
@@ -549,9 +549,10 @@ class EpisodeServiceTest {
             when(episodeRepository.findById(ep.getId())).thenReturn(Optional.of(ep));
 
             assertThatThrownBy(() -> episodeService.update(
-                    seasonId, ep.getId(), new UpdateEpisodeRequest("Hijacked", null, null, null, null), principalFor(UUID.randomUUID())))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
+                    seasonId, ep.getId(), new UpdateEpisodeRequest("Hijacked", null, null, null, null),
+                    principalFor(UUID.randomUUID())))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
 
             verify(episodeRepository, never()).save(any());
         }
@@ -564,7 +565,8 @@ class EpisodeServiceTest {
             when(episodeRepository.save(any(Episode.class))).thenAnswer(inv -> inv.getArgument(0));
 
             EpisodeResponse result = episodeService.update(
-                seasonId, ep.getId(), new UpdateEpisodeRequest("Admin Edit", null, null, null, null), adminPrincipal());
+                    seasonId, ep.getId(), new UpdateEpisodeRequest("Admin Edit", null, null, null, null),
+                    adminPrincipal());
 
             assertThat(result.title()).isEqualTo("Admin Edit");
         }
@@ -593,8 +595,8 @@ class EpisodeServiceTest {
             when(episodeRepository.findById(ep.getId())).thenReturn(Optional.of(ep));
 
             assertThatThrownBy(() -> episodeService.delete(wrongSeasonId, ep.getId()))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
         }
     }
 
@@ -640,9 +642,9 @@ class EpisodeServiceTest {
             ReorderEpisodesRequest req = new ReorderEpisodesRequest(List.of(ep1.getId())); // only 1 of 2
 
             assertThatThrownBy(() -> episodeService.reorder(seasonId, req, ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status")
-                .isEqualTo(HttpStatus.BAD_REQUEST);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status")
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
         }
 
         @Test
@@ -650,13 +652,21 @@ class EpisodeServiceTest {
         void throws400WhenEpisodeFromWrongSeason() {
             UUID otherSeasonId = UUID.randomUUID();
 
-            Season rightSeason = new Season(); rightSeason.setId(seasonId);
-            Season wrongSeason = new Season(); wrongSeason.setId(otherSeasonId);
+            Season rightSeason = new Season();
+            rightSeason.setId(seasonId);
+            Season wrongSeason = new Season();
+            wrongSeason.setId(otherSeasonId);
 
-            Episode ep1 = new Episode(); ep1.setId(UUID.randomUUID()); ep1.setEpisodeNumber(1); ep1.setTitle("E1");
+            Episode ep1 = new Episode();
+            ep1.setId(UUID.randomUUID());
+            ep1.setEpisodeNumber(1);
+            ep1.setTitle("E1");
             ep1.setSeason(rightSeason);
 
-            Episode ep2 = new Episode(); ep2.setId(UUID.randomUUID()); ep2.setEpisodeNumber(2); ep2.setTitle("E2");
+            Episode ep2 = new Episode();
+            ep2.setId(UUID.randomUUID());
+            ep2.setEpisodeNumber(2);
+            ep2.setTitle("E2");
             ep2.setSeason(wrongSeason); // wrong season
 
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
@@ -668,9 +678,9 @@ class EpisodeServiceTest {
             ReorderEpisodesRequest req = new ReorderEpisodesRequest(List.of(ep1.getId(), ep2.getId()));
 
             assertThatThrownBy(() -> episodeService.reorder(seasonId, req, ownerPrincipal()))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status")
-                .isEqualTo(HttpStatus.BAD_REQUEST);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status")
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
         }
 
         @Test
@@ -682,8 +692,8 @@ class EpisodeServiceTest {
             ReorderEpisodesRequest req = new ReorderEpisodesRequest(List.of(ep1.getId()));
 
             assertThatThrownBy(() -> episodeService.reorder(seasonId, req, principalFor(UUID.randomUUID())))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(404));
 
             verifyNoInteractions(episodeRepository);
         }

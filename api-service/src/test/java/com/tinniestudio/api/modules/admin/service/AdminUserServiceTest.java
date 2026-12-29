@@ -32,11 +32,16 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AdminUserServiceTest {
 
-    @Mock UserRepository userRepo;
-    @Mock SessionService sessionService;
-    @Mock AuditLogService auditLogService;
-    @Mock PartnerPromotionService partnerPromotionService;
-    @InjectMocks AdminUserServiceImpl adminUserService;
+    @Mock
+    UserRepository userRepo;
+    @Mock
+    SessionService sessionService;
+    @Mock
+    AuditLogService auditLogService;
+    @Mock
+    PartnerPromotionService partnerPromotionService;
+    @InjectMocks
+    AdminUserServiceImpl adminUserService;
 
     private User makeUser(UUID id, AccountStatus status) {
         User u = new User();
@@ -51,7 +56,7 @@ class AdminUserServiceTest {
     void listUsers_returnsPagedUsers() {
         UUID id = UUID.randomUUID();
         when(userRepo.findByFilters(isNull(), isNull(), any(Pageable.class)))
-            .thenReturn(new PageImpl<>(List.of(makeUser(id, AccountStatus.ACTIVE))));
+                .thenReturn(new PageImpl<>(List.of(makeUser(id, AccountStatus.ACTIVE))));
 
         var result = adminUserService.listUsers(null, null, Pageable.unpaged());
 
@@ -75,7 +80,8 @@ class AdminUserServiceTest {
 
         assertThat(user.getAccountStatus()).isEqualTo(AccountStatus.SUSPENDED);
         verify(sessionService).revokeAllUserSessions(userId, adminId);
-        verify(auditLogService).log(eq("USER_SUSPENDED"), eq(adminId), eq("USER"), eq(userId), eq("TOS violation"), isNull());
+        verify(auditLogService).log(eq("USER_SUSPENDED"), eq(adminId), eq("USER"), eq(userId), eq("TOS violation"),
+                isNull());
     }
 
     @Test
@@ -114,11 +120,16 @@ class AdminUserServiceTest {
 
     @Test
     void updateStatus_deleted_rejectedAsBadRequest() {
-        // BUG 3: DELETED must not be settable via PATCH /admin/users/{id}/status — the only
-        // correct path for deletion is DELETE /admin/users/{id} (AdminUserServiceImpl#softDelete),
-        // which sets deletedAt AND is covered by TOKEN_REVOKE_STATUSES-equivalent handling.
-        // Setting DELETED here previously flipped accountStatus without ever setting deletedAt
-        // and without revoking sessions (DELETED was missing from TOKEN_REVOKE_STATUSES).
+        // BUG 3: DELETED must not be settable via PATCH /admin/users/{id}/status the
+        // only
+        // correct path for deletion is DELETE /admin/users/{id}
+        // (AdminUserServiceImpl#softDelete),
+        // which sets deletedAt AND is covered by TOKEN_REVOKE_STATUSES-equivalent
+        // handling.
+        // Setting DELETED here previously flipped accountStatus without ever setting
+        // deletedAt
+        // and without revoking sessions (DELETED was missing from
+        // TOKEN_REVOKE_STATUSES).
         UUID userId = UUID.randomUUID();
         UUID adminId = UUID.randomUUID();
 
@@ -126,7 +137,7 @@ class AdminUserServiceTest {
         req.setStatus(AccountStatus.DELETED);
 
         assertThatThrownBy(() -> adminUserService.updateStatus(userId, req, adminId))
-            .isInstanceOf(BadRequestException.class);
+                .isInstanceOf(BadRequestException.class);
 
         verifyNoInteractions(userRepo, sessionService, auditLogService);
     }
@@ -152,7 +163,7 @@ class AdminUserServiceTest {
         when(userRepo.findById(userId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> adminUserService.getById(userId))
-            .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(RuntimeException.class);
     }
 
     @Test
@@ -164,7 +175,7 @@ class AdminUserServiceTest {
         profile.setCompanyName("Acme");
 
         when(partnerPromotionService.grantPartnerRoleAndProfile(userId, "Acme", "https://acme.com"))
-            .thenReturn(profile);
+                .thenReturn(profile);
 
         PromoteToPartnerRequest req = new PromoteToPartnerRequest();
         req.setCompanyName("Acme");
@@ -174,7 +185,8 @@ class AdminUserServiceTest {
 
         assertThat(result.companyName()).isEqualTo("Acme");
         verify(partnerPromotionService).grantPartnerRoleAndProfile(userId, "Acme", "https://acme.com");
-        verify(auditLogService).log(eq("USER_PROMOTED_TO_PARTNER"), eq(adminId), eq("USER"), eq(userId), isNull(), isNull());
+        verify(auditLogService).log(eq("USER_PROMOTED_TO_PARTNER"), eq(adminId), eq("USER"), eq(userId), isNull(),
+                isNull());
     }
 
     @Test
@@ -185,7 +197,7 @@ class AdminUserServiceTest {
         profile.setUserId(userId);
 
         when(partnerPromotionService.grantPartnerRoleAndProfile(userId, null, null))
-            .thenReturn(profile);
+                .thenReturn(profile);
 
         adminUserService.promoteToPartner(userId, null, adminId);
 

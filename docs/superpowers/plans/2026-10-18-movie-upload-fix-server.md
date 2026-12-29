@@ -15,6 +15,7 @@
 ## Task 1: Duration-scaled transcode timeout
 
 **Files:**
+
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/ProcessRunner.java`
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/SystemProcessRunner.java`
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFmpegRunner.java`
@@ -81,7 +82,7 @@ class SystemProcessRunnerTest {
 - [ ] **Step 2: Run the test to confirm it fails to compile**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.ffmpeg.SystemProcessRunnerTest"`
-Expected: FAIL — `run(List, long)` and the no-arg `SystemProcessRunner()` constructor don't exist yet.
+Expected: FAIL `run(List, long)` and the no-arg `SystemProcessRunner()` constructor don't exist yet.
 
 - [ ] **Step 3: Update `ProcessRunner` interface**
 
@@ -172,7 +173,7 @@ Expected: PASS (3 tests)
             processRunner.run(cmd, workerProperties.getFfmpeg().getTimeoutSeconds());
         } catch (Exception e) {
             throw new IllegalStateException(
-                "Required tool not found: " + binaryPath + " — " + e.getMessage(), e);
+                "Required tool not found: " + binaryPath + "  " + e.getMessage(), e);
         }
     }
 ```
@@ -291,7 +292,7 @@ import static org.mockito.ArgumentMatchers.eq;
 - [ ] **Step 8: Run `FFmpegRunnerTest` to confirm it fails to compile**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.ffmpeg.FFmpegRunnerTest"`
-Expected: FAIL — `transcode(..., long)` / `generateThumbnail(..., long)` don't exist yet.
+Expected: FAIL `transcode(..., long)` / `generateThumbnail(..., long)` don't exist yet.
 
 - [ ] **Step 9: Update `FFmpegRunner` to accept and forward `timeoutSeconds`**
 
@@ -399,7 +400,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 - [ ] **Step 12: Run `FFprobeRunnerTest` to confirm it fails to compile**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.ffmpeg.FFprobeRunnerTest"`
-Expected: FAIL — 3-arg constructor and `run(List, long)` don't exist yet.
+Expected: FAIL 3-arg constructor and `run(List, long)` don't exist yet.
 
 - [ ] **Step 13: Update `FFprobeRunner` to carry and use a flat default timeout**
 
@@ -438,7 +439,7 @@ public class FFprobeRunner {
             "-show_streams", "-show_format",
             inputPath
         );
-        // Probing reads container metadata only — it's fast regardless of source
+        // Probing reads container metadata only  it's fast regardless of source
         // length, so it always uses the flat default, never the duration-scaled
         // timeout VideoProcessingService computes for actual transcoding.
         String output = processRunner.run(command, timeoutSeconds);
@@ -507,22 +508,28 @@ Expected: PASS (6 tests)
 
 - [ ] **Step 15: Update the two broken `verify()` calls in `VideoProcessingServiceTest`**
 
-`FFmpegRunner.transcode()` now takes 7 args, not 6 — the mock's `@Mock FFmpegRunner ffmpegRunner` is unaffected by the real class's compile, but these two `verify()` calls statically reference the old 6-arg overload, which no longer exists. In `VideoProcessingServiceTest.java`, in the `process` nested class:
+`FFmpegRunner.transcode()` now takes 7 args, not 6 the mock's `@Mock FFmpegRunner ffmpegRunner` is unaffected by the real class's compile, but these two `verify()` calls statically reference the old 6-arg overload, which no longer exists. In `VideoProcessingServiceTest.java`, in the `process` nested class:
 
 Change (inside `stopsBeforeTranscodingWhenCancelledDuringEarlierStages`):
+
 ```java
             verify(ffmpegRunner, never()).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString());
 ```
+
 to:
+
 ```java
             verify(ffmpegRunner, never()).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(), anyLong());
 ```
 
 Change (inside `stopsBeforeUploadingWhenCancelledAfterTranscoding`):
+
 ```java
             verify(ffmpegRunner, times(1)).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString());
 ```
+
 to:
+
 ```java
             verify(ffmpegRunner, times(1)).transcode(anyString(), anyString(), anyInt(), anyInt(), anyString(), anyString(), anyLong());
 ```
@@ -586,7 +593,7 @@ Add inside the `process` nested class in `VideoProcessingServiceTest.java` (e.g.
 - [ ] **Step 17: Run `VideoProcessingServiceTest` to confirm it fails to compile**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.processor.VideoProcessingServiceTest"`
-Expected: FAIL — `ffmpegRunner.transcode(...)` call sites in `VideoProcessingService` still use the old 6-arg/2-arg signatures, so the two new tests' captured-argument assertions can't pass (and the production code itself won't compile against the real `FFmpegRunner`).
+Expected: FAIL `ffmpegRunner.transcode(...)` call sites in `VideoProcessingService` still use the old 6-arg/2-arg signatures, so the two new tests' captured-argument assertions can't pass (and the production code itself won't compile against the real `FFmpegRunner`).
 
 - [ ] **Step 18: Update `VideoProcessingService` to compute and pass the duration-scaled timeout**
 
@@ -628,7 +635,7 @@ Expected: PASS (all tests, including the two new ones)
 - [ ] **Step 20: Run the full media-worker test suite to catch any other breakage**
 
 Run: `./gradlew :media-worker:test`
-Expected: PASS. If `VideoProcessingServiceTransactionBoundaryTest` fails, stop — that's expected and is fixed in Task 3, not here; confirm the *only* failure is that one test before proceeding.
+Expected: PASS. If `VideoProcessingServiceTransactionBoundaryTest` fails, stop that's expected and is fixed in Task 3, not here; confirm the _only_ failure is that one test before proceeding.
 
 - [ ] **Step 21: Commit**
 
@@ -648,13 +655,14 @@ git commit -m "fix(media-worker): scale transcode timeout to source duration ins
 
 ---
 
-## Task 2: `getOrCreateJob()` — reuse the existing `ProcessingJob` row on retry
+## Task 2: `getOrCreateJob()` reuse the existing `ProcessingJob` row on retry
 
 **Files:**
+
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java`
 - Test: `media-worker/src/test/java/com/tinniestudio/worker/processor/VideoProcessingServiceTest.java`
 
-`ProcessingJob.jobId` has a DB-level unique constraint, but `createJob()` always does `new ProcessingJob()` + `save()`. `RetryPublisher` reuses the same `jobId` across every retry of the same logical asset — once a retryable failure stops writing a terminal `FAILED` (Task 3), the very next retry attempt would otherwise crash on the unique-constraint violation. This task alone (in isolation, using a mocked repository) makes `process()` look up the existing row by `jobId` first and update it in place.
+`ProcessingJob.jobId` has a DB-level unique constraint, but `createJob()` always does `new ProcessingJob()` + `save()`. `RetryPublisher` reuses the same `jobId` across every retry of the same logical asset once a retryable failure stops writing a terminal `FAILED` (Task 3), the very next retry attempt would otherwise crash on the unique-constraint violation. This task alone (in isolation, using a mocked repository) makes `process()` look up the existing row by `jobId` first and update it in place.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -668,7 +676,7 @@ Add inside the `process` nested class in `VideoProcessingServiceTest.java`:
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             // Deliberately stub the terminal-skip guard to false regardless of what gets
-            // written internally — this isolates getOrCreateJob()'s reuse behavior from the
+            // written internally  this isolates getOrCreateJob()'s reuse behavior from the
             // separate "don't write FAILED prematurely" fix (Task 3), which this test doesn't
             // depend on.
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE")).thenReturn(false);
@@ -707,7 +715,7 @@ Add inside the `process` nested class in `VideoProcessingServiceTest.java`:
 - [ ] **Step 2: Run the test to confirm it fails**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.processor.VideoProcessingServiceTest"`
-Expected: FAIL — `createJob()` always builds `new ProcessingJob()`, so `jobAfterSecondCall` is a different instance from `jobAfterFirstCall`.
+Expected: FAIL `createJob()` always builds `new ProcessingJob()`, so `jobAfterSecondCall` is a different instance from `jobAfterFirstCall`.
 
 - [ ] **Step 3: Replace `createJob()` with `getOrCreateJob()`**
 
@@ -756,17 +764,18 @@ git commit -m "fix(media-worker): reuse the existing ProcessingJob row by jobId 
 ## Task 3: Stop marking the asset terminally FAILED on a retryable attempt
 
 **Files:**
+
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java`
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/consumer/VideoProcessingConsumer.java`
 - Test: `media-worker/src/test/java/com/tinniestudio/worker/processor/VideoProcessingServiceTest.java`
 - Test: `media-worker/src/test/java/com/tinniestudio/worker/processor/VideoProcessingServiceTransactionBoundaryTest.java`
 - Create: `media-worker/src/test/java/com/tinniestudio/worker/consumer/VideoProcessingConsumerTest.java`
 
-Today, `process()`'s retryable catch branch calls `markFailed()`, which sets both `asset.processingStatus` and `job.status` to `"FAILED"` — immediately before throwing `RetryableProcessingException`. Because `process()`'s own first lines skip execution once `existsByJobIdAndStatus(jobId, "FAILED")` is true, every subsequent retry of that job is silently skipped forever, even though `RetryPublisher` genuinely schedules it. This task splits that responsibility: a retryable failure now only records attempt-scoped error info on the `ProcessingJob` row (leaving `asset.processingStatus` at `PROCESSING` and the job's `status` field untouched, so the terminal-skip guard stays `false`); the asset is only driven to terminal `FAILED` when `RetryPublisher` reports attempts exhausted, which `VideoProcessingConsumer` now acts on.
+Today, `process()`'s retryable catch branch calls `markFailed()`, which sets both `asset.processingStatus` and `job.status` to `"FAILED"` immediately before throwing `RetryableProcessingException`. Because `process()`'s own first lines skip execution once `existsByJobIdAndStatus(jobId, "FAILED")` is true, every subsequent retry of that job is silently skipped forever, even though `RetryPublisher` genuinely schedules it. This task splits that responsibility: a retryable failure now only records attempt-scoped error info on the `ProcessingJob` row (leaving `asset.processingStatus` at `PROCESSING` and the job's `status` field untouched, so the terminal-skip guard stays `false`); the asset is only driven to terminal `FAILED` when `RetryPublisher` reports attempts exhausted, which `VideoProcessingConsumer` now acts on.
 
 - [ ] **Step 1: Update the transactional-boundary regression test's expectations**
 
-`VideoProcessingServiceTransactionBoundaryTest.failedStatusWriteSurvivesExceptionThrownLaterInThePipeline` currently asserts that a *retryable* error (a generic `RuntimeException` from `ffprobe`, not `FFprobeRunner.ValidationException`) leaves the asset `FAILED`. That assertion is for the OLD, buggy behavior this task removes. Rename the test and update its body:
+`VideoProcessingServiceTransactionBoundaryTest.failedStatusWriteSurvivesExceptionThrownLaterInThePipeline` currently asserts that a _retryable_ error (a generic `RuntimeException` from `ffprobe`, not `FFprobeRunner.ValidationException`) leaves the asset `FAILED`. That assertion is for the OLD, buggy behavior this task removes. Rename the test and update its body:
 
 ```java
     @Test
@@ -786,7 +795,7 @@ Today, `process()`'s retryable catch branch calls `markFailed()`, which sets bot
         payload.setVideoAssetId(assetId);
         payload.setStorageKey(asset.getRawStorageKey());
 
-        // download() must actually create a file — process() reads its size (Files.size) for
+        // download() must actually create a file  process() reads its size (Files.size) for
         // byte-tracking immediately afterwards, before ever reaching ffprobe. A no-op mock would
         // make the pipeline fail at the size-check instead of at the intended ffprobe step.
         doAnswer(invocation -> {
@@ -820,7 +829,7 @@ Today, `process()`'s retryable catch branch calls `markFailed()`, which sets bot
                 + "thrown later in the same method, not roll back with it")
             .contains("ffprobe crashed mid-pipeline");
         assertThat(job.getStatus())
-            .as("job status must not become FAILED on a retryable attempt — that would make the "
+            .as("job status must not become FAILED on a retryable attempt  that would make the "
                 + "terminal-skip check at the top of the next process() call falsely skip it")
             .isNotEqualTo("FAILED");
     }
@@ -835,7 +844,7 @@ import com.tinniestudio.worker.entity.ProcessingJob;
 - [ ] **Step 2: Run the test to confirm it fails against the current code**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.processor.VideoProcessingServiceTransactionBoundaryTest"`
-Expected: FAIL — `persistedAsset.getProcessingStatus()` is currently `"FAILED"`, not `"PROCESSING"`.
+Expected: FAIL `persistedAsset.getProcessingStatus()` is currently `"FAILED"`, not `"PROCESSING"`.
 
 - [ ] **Step 3: Split `markFailed()` in `VideoProcessingService`**
 
@@ -854,7 +863,7 @@ Rename the existing `markFailed` to `markAssetAndJobFailed` (same body, used for
     }
 
     /**
-     * A retryable failure records attempt-scoped error info on the ProcessingJob row only —
+     * A retryable failure records attempt-scoped error info on the ProcessingJob row only
      * the asset stays PROCESSING and the job's status field is left as whatever stage it failed
      * at. getOrCreateJob() clears errorMessage/completedAt on the next attempt. The asset/job
      * are only driven to terminal FAILED by markTerminallyFailed(), called from
@@ -868,7 +877,7 @@ Rename the existing `markFailed` to `markAssetAndJobFailed` (same body, used for
 
     /**
      * Called by VideoProcessingConsumer when RetryPublisher.retryOrFail() throws
-     * MaxAttemptsExceededException — the terminal FAILED write for a retryable error lives here,
+     * MaxAttemptsExceededException  the terminal FAILED write for a retryable error lives here,
      * not in process() itself, since process() must leave the asset PROCESSING after every
      * individual retryable attempt (see recordRetryableFailure). Loads fresh entities since this
      * runs in a separate method invocation from the process() call that originally failed.
@@ -912,7 +921,7 @@ Expected: PASS
 - [ ] **Step 5: Run the rest of `VideoProcessingServiceTest` to confirm nothing else broke**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.processor.VideoProcessingServiceTest"`
-Expected: PASS — `setsFailedStatusWhenDurationExceedsMax` and `setsFailedStatusOnNonRetryableError` go through the unchanged `ValidationException` branch (now calling the renamed `markAssetAndJobFailed`) and should still pass unmodified.
+Expected: PASS `setsFailedStatusWhenDurationExceedsMax` and `setsFailedStatusOnNonRetryableError` go through the unchanged `ValidationException` branch (now calling the renamed `markAssetAndJobFailed`) and should still pass unmodified.
 
 - [ ] **Step 6: Write the failing test for `VideoProcessingConsumer`'s new terminal-write call**
 
@@ -996,7 +1005,7 @@ class VideoProcessingConsumerTest {
 - [ ] **Step 7: Run the new test to confirm it fails**
 
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.consumer.VideoProcessingConsumerTest"`
-Expected: FAIL — `VideoProcessingService.markTerminallyFailed(...)` is never called from the consumer yet.
+Expected: FAIL `VideoProcessingService.markTerminallyFailed(...)` is never called from the consumer yet.
 
 - [ ] **Step 8: Update `VideoProcessingConsumer` to call `markTerminallyFailed` on exhausted retries**
 
@@ -1051,7 +1060,7 @@ public class VideoProcessingConsumer {
 Run: `./gradlew :media-worker:test --tests "com.tinniestudio.worker.consumer.VideoProcessingConsumerTest"`
 Expected: PASS (2 tests)
 
-- [ ] **Step 10: Write the combined regression test — retryable failure followed by a successful retry**
+- [ ] **Step 10: Write the combined regression test retryable failure followed by a successful retry**
 
 This is the integration-style test the spec calls for: it exercises `getOrCreateJob()`'s row-reuse (Task 2) and the no-false-terminal-skip fix (this task) together, end to end, through two sequential `process()` calls with the same `jobId`. Add inside the `process` nested class in `VideoProcessingServiceTest.java`:
 
@@ -1063,7 +1072,7 @@ This is the integration-style test the spec calls for: it exercises `getOrCreate
             MediaProcessingJobPayload payload = buildPayload(assetId);
 
             // With the fix, a retryable failure never writes job.status="FAILED", so this guard
-            // must keep returning false across both attempts — reproducing the original bug would
+            // must keep returning false across both attempts  reproducing the original bug would
             // require it to flip true after attempt 1, which is exactly what the fix prevents.
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "DONE")).thenReturn(false);
             when(processingJobRepo.existsByJobIdAndStatus(payload.getJobId(), "FAILED")).thenReturn(false);
@@ -1099,7 +1108,7 @@ This is the integration-style test the spec calls for: it exercises `getOrCreate
             verify(videoAssetRepo, never()).save(argThat(a -> "FAILED".equals(a.getProcessingStatus())));
             ProcessingJob jobAfterAttempt1 = savedJob.get();
 
-            // Attempt 2 — must actually re-run ffprobe/transcode, not be silently skipped.
+            // Attempt 2  must actually re-run ffprobe/transcode, not be silently skipped.
             service.process(payload);
 
             verify(ffprobeRunner, times(2)).probe(anyString(), anyBoolean());
@@ -1126,7 +1135,7 @@ Expected: PASS (all tests)
 - [ ] **Step 12: Run the full media-worker suite**
 
 Run: `./gradlew :media-worker:test`
-Expected: PASS — every test green, including `VideoProcessingServiceTransactionBoundaryTest`.
+Expected: PASS every test green, including `VideoProcessingServiceTransactionBoundaryTest`.
 
 - [ ] **Step 13: Commit**
 
@@ -1141,9 +1150,10 @@ git commit -m "fix(media-worker): move terminal FAILED write off the retryable p
 
 ---
 
-## Task 4: `UploadConfig` — expose MIME/audio/duration constraints programmatically
+## Task 4: `UploadConfig` expose MIME/audio/duration constraints programmatically
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/upload/config/UploadConfig.java`
 
 Adds the lookups the new `/uploads/constraints` endpoint (Task 5) needs, reusing the existing `ALLOWED_MIME_TYPES`/`MAX_BYTES` maps so the endpoint can never drift from what's actually enforced. Also duplicates the max-duration value, which currently exists only in media-worker's `WorkerProperties`.
@@ -1154,7 +1164,7 @@ In `UploadConfig.java`, add after the existing `MULTIPART_SESSION_TTL` constant:
 
 ```java
     // Must stay in sync with worker.processing.max-duration-seconds (media-worker's
-    // WorkerProperties.Processing.maxDurationSeconds) — media-worker is the sole actual
+    // WorkerProperties.Processing.maxDurationSeconds)  media-worker is the sole actual
     // enforcer (checked post-upload via ffprobe, during processing). This copy only powers
     // the /uploads/constraints endpoint so partner-web can warn before a multi-GB upload
     // that would otherwise only fail hours later.
@@ -1176,7 +1186,7 @@ And add after the existing `getMaxBytes` method:
 - [ ] **Step 2: Compile to confirm there are no errors**
 
 Run: `./gradlew :api-service:compileJava`
-Expected: BUILD SUCCESSFUL (no test yet — Task 5 exercises these methods through the controller)
+Expected: BUILD SUCCESSFUL (no test yet Task 5 exercises these methods through the controller)
 
 - [ ] **Step 3: Commit**
 
@@ -1190,11 +1200,12 @@ git commit -m "feat(api-service): expose UploadConfig's MIME/audio/duration cons
 ## Task 5: `GET /uploads/constraints` endpoint
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/dto/UploadConstraintsResponse.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/upload/controller/UploadController.java`
 - Create: `api-service/src/test/java/com/tinniestudio/api/modules/upload/controller/UploadControllerTest.java`
 
-New authenticated (same as every other `/uploads/**` route — no `SecurityConfig.PUBLIC_ENDPOINTS` entry needed) endpoint returning the constraints `UploadConfig` already enforces, so partner-web never hardcodes numbers that can drift from what the server actually accepts.
+New authenticated (same as every other `/uploads/**` route no `SecurityConfig.PUBLIC_ENDPOINTS` entry needed) endpoint returning the constraints `UploadConfig` already enforces, so partner-web never hardcodes numbers that can drift from what the server actually accepts.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1257,7 +1268,7 @@ class UploadControllerTest {
 - [ ] **Step 2: Run the test to confirm it fails to compile**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.upload.controller.UploadControllerTest"`
-Expected: FAIL — `UploadConstraintsResponse` doesn't exist yet, and `UploadController`'s constructor doesn't take a `UploadConfig`.
+Expected: FAIL `UploadConstraintsResponse` doesn't exist yet, and `UploadController`'s constructor doesn't take a `UploadConfig`.
 
 - [ ] **Step 3: Create the response DTO**
 
@@ -1327,5 +1338,5 @@ git commit -m "feat(api-service): add GET /uploads/constraints endpoint for clie
 ## Self-Review Notes
 
 - **Spec coverage:** All three media-worker defects (duration-blind timeout, retry no-op, unique-constraint crash) map to Tasks 1–3. The backend half of format guidance (new endpoint + duplicated duration constant) maps to Tasks 4–5. Testing section's three media-worker asks (getOrCreateJob reuse, timeout-scaling calculation, retry-then-succeed integration test) are covered by Task 2 Step 1, Task 1 Step 16, and Task 3 Step 10 respectively. api-service's "unit test for the constraints endpoint" is Task 5.
-- **Known pre-existing regression test correction:** `VideoProcessingServiceTransactionBoundaryTest`'s original assertion (asset ends up `FAILED` after a retryable error) encoded the *old, buggy* behavior this plan removes — Task 3 Step 1 corrects it to assert the new, correct behavior (asset stays `PROCESSING`; the `ProcessingJob` row carries the error) while preserving its original transactional-boundary intent (the write must survive the exception, not roll back).
+- **Known pre-existing regression test correction:** `VideoProcessingServiceTransactionBoundaryTest`'s original assertion (asset ends up `FAILED` after a retryable error) encoded the _old, buggy_ behavior this plan removes Task 3 Step 1 corrects it to assert the new, correct behavior (asset stays `PROCESSING`; the `ProcessingJob` row carries the error) while preserving its original transactional-boundary intent (the write must survive the exception, not roll back).
 - **Type/signature consistency:** `ProcessRunner.run(List<String>, long)` is consistent across `SystemProcessRunner`, `FFmpegRunner`, `FFprobeRunner`, and `StartupValidator` from Task 1 onward. `FFmpegRunner.transcode(...)`/`generateThumbnail(...)` consistently take a trailing `long timeoutSeconds` from Task 1 onward, matching every call site including the two new tests. `VideoProcessingService.markTerminallyFailed(UUID, String, String)` matches exactly between its Task 3 definition and `VideoProcessingConsumer`'s call site and `VideoProcessingConsumerTest`'s verification.

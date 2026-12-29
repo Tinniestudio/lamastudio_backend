@@ -16,9 +16,12 @@ public final class DomainEnums {
     }
 
     /**
-     * Fixed, non-admin-editable — unlike ContentType itself (see the ContentType entity), this
-     * is what upload/season logic actually branches on. Adding LIVE here later (once live
-     * streaming is built) is a one-line addition; the content_types.structural_kind column is
+     * Fixed, non-admin-editable unlike ContentType itself (see the ContentType
+     * entity), this
+     * is what upload/season logic actually branches on. Adding LIVE here later
+     * (once live
+     * streaming is built) is a one-line addition; the content_types.structural_kind
+     * column is
      * string-backed, so no migration is needed when that happens.
      */
     public enum StructuralKind {
@@ -27,11 +30,16 @@ public final class DomainEnums {
     }
 
     /**
-     * Independent of ContentType/structuralKind by design — a MULTI_EPISODE title is typically
-     * TV_SHOWS, but nothing enforces it (e.g. a SINGLE_VIDEO kids film is KIDS, not MOVIES).
-     * Fixed at exactly these 4 values; "Lives" is deliberately excluded until live-streaming
-     * infrastructure exists (see StructuralKind's LIVE comment above). External representation
-     * (API JSON, query params) is the slug below, not the Java constant name — TV_SHOWS
+     * Independent of ContentType/structuralKind by design a MULTI_EPISODE title is
+     * typically
+     * TV_SHOWS, but nothing enforces it (e.g. a SINGLE_VIDEO kids film is KIDS, not
+     * MOVIES).
+     * Fixed at exactly these 4 values; "Lives" is deliberately excluded until
+     * live-streaming
+     * infrastructure exists (see StructuralKind's LIVE comment above). External
+     * representation
+     * (API JSON, query params) is the slug below, not the Java constant name
+     * TV_SHOWS
      * serializes/deserializes as "tv-shows" everywhere outside this enum.
      */
     public enum MainCategory {
@@ -50,10 +58,14 @@ public final class DomainEnums {
             return slug;
         }
 
-        /** @throws IllegalArgumentException if slug doesn't match any value — callers translate this to a 400. */
+        /**
+         * @throws IllegalArgumentException if slug doesn't match any value callers
+         *                                  translate this to a 400.
+         */
         public static MainCategory fromSlug(String slug) {
             for (MainCategory mc : values()) {
-                if (mc.slug.equals(slug)) return mc;
+                if (mc.slug.equals(slug))
+                    return mc;
             }
             throw new IllegalArgumentException("Unknown mainCategory: " + slug);
         }
@@ -66,8 +78,10 @@ public final class DomainEnums {
         PUBLISHED,
         REJECTED,
         ARCHIVED,
-        // Terminal state set only by ContentService.delete() (soft-delete). Not reachable through
-        // transitionStatus()/validateTransition() — moderation delete is a distinct action from
+        // Terminal state set only by ContentService.delete() (soft-delete). Not
+        // reachable through
+        // transitionStatus()/validateTransition() moderation delete is a distinct
+        // action from
         // the normal DRAFT→REVIEW→...→PUBLISHED lifecycle, not a transition within it.
         DELETED
     }
@@ -105,8 +119,10 @@ public final class DomainEnums {
         PROCESSING,
         READY,
         FAILED,
-        // Set synchronously by PartnerVideoService.cancel() the instant a partner cancels — not
-        // by media-worker, which only ever reads this value (see VideoProcessingService.isCancelled)
+        // Set synchronously by PartnerVideoService.cancel() the instant a partner
+        // cancels not
+        // by media-worker, which only ever reads this value (see
+        // VideoProcessingService.isCancelled)
         // to decide whether to stop before its next stage. Never reachable via
         // VideoActivationService or any admin-moderation transition.
         CANCELLED
@@ -154,7 +170,8 @@ public final class DomainEnums {
         CONTENT,
         SEASON,
         EPISODE,
-        // For UploadType.SUBTITLE: targetEntityId is the VideoAsset the subtitle track attaches
+        // For UploadType.SUBTITLE: targetEntityId is the VideoAsset the subtitle track
+        // attaches
         // to, not a Content/Season/Episode id.
         VIDEO_ASSET
     }

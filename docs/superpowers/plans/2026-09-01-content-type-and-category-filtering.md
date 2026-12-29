@@ -9,53 +9,57 @@
 **Tech Stack:** Spring Boot, Spring Data JPA (Specifications + native `@Query`), Flyway, PostgreSQL, JUnit 5 + Mockito + AssertJ, Testcontainers (for the one real-DB regression test).
 
 **Covers specs:**
+
 - `docs/superpowers/specs/2026-09-01-dynamic-content-type-design.md`
 - `docs/superpowers/specs/2026-09-01-multi-category-content-filtering-design.md`
 
-**Note on the specs' text:** the dynamic-content-type spec says slugs are "admin-supplied, same convention as Category.slug." That was based on a wrong reading of `CategoryService` — the *real* mechanism (verified against `V16__add_categories.sql`) is a Postgres trigger (`slugify()` + a collision-retry loop) that generates the slug from `name` server-side, overriding anything the Java layer sets. This plan follows the real mechanism, not the spec text.
+**Note on the specs' text:** the dynamic-content-type spec says slugs are "admin-supplied, same convention as Category.slug." That was based on a wrong reading of `CategoryService` the _real_ mechanism (verified against `V16__add_categories.sql`) is a Postgres trigger (`slugify()` + a collision-retry loop) that generates the slug from `name` server-side, overriding anything the Java layer sets. This plan follows the real mechanism, not the spec text.
 
 ---
 
 ## File Structure
 
 **Create:**
-- `src/main/resources/db/migration/V53__add_content_types.sql` — table, seed rows, `contents.content_type_id` FK, backfill, drop old `type` column
-- `src/main/java/com/tinniestudio/api/shared/entity/ContentType.java` — JPA entity
+
+- `src/main/resources/db/migration/V53__add_content_types.sql` table, seed rows, `contents.content_type_id` FK, backfill, drop old `type` column
+- `src/main/java/com/tinniestudio/api/shared/entity/ContentType.java` JPA entity
 - `src/main/java/com/tinniestudio/api/modules/contenttype/repository/ContentTypeRepository.java`
 - `src/main/java/com/tinniestudio/api/modules/contenttype/dto/ContentTypeResponse.java`
 - `src/main/java/com/tinniestudio/api/modules/contenttype/dto/CreateContentTypeRequest.java`
 - `src/main/java/com/tinniestudio/api/modules/contenttype/dto/UpdateContentTypeRequest.java`
 - `src/main/java/com/tinniestudio/api/modules/contenttype/service/ContentTypeService.java`
-- `src/main/java/com/tinniestudio/api/modules/contenttype/controller/ContentTypeController.java` — public `GET /content-types`
-- `src/main/java/com/tinniestudio/api/modules/contenttype/controller/AdminContentTypeController.java` — `/admin/content-types` CRUD
+- `src/main/java/com/tinniestudio/api/modules/contenttype/controller/ContentTypeController.java` public `GET /content-types`
+- `src/main/java/com/tinniestudio/api/modules/contenttype/controller/AdminContentTypeController.java` `/admin/content-types` CRUD
 - Tests: `src/test/java/com/tinniestudio/api/modules/contenttype/service/ContentTypeServiceTest.java`
 - Tests: `src/test/java/com/tinniestudio/api/modules/contenttype/controller/AdminContentTypeControllerTest.java`
 
 **Modify:**
-- `src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java` — add `StructuralKind`, remove old `ContentType` enum (last step, once nothing references it)
-- `src/main/java/com/tinniestudio/api/shared/entity/Content.java` — `type` field → `contentType` FK
-- `src/main/java/com/tinniestudio/api/modules/content/repository/ContentSpecifications.java` — `hasType` becomes slug-join; add `hasCategories`
-- `src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java` — 3 native search queries
-- `src/main/java/com/tinniestudio/api/modules/content/service/ContentService.java` — `list()` signature, category-splitting
-- `src/main/java/com/tinniestudio/api/modules/content/controller/ContentController.java` — `list()` param types
-- `src/main/java/com/tinniestudio/api/modules/content/dto/CreateContentRequest.java` — `type` → `contentTypeId`
-- `src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java` — `type` string → nested `contentType`
-- `src/main/java/com/tinniestudio/api/modules/content/dto/ContentSummaryResponse.java` — same
-- `src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerContentResponse.java` — same, both factory methods
-- `src/main/java/com/tinniestudio/api/modules/search/dto/SearchRequest.java` — `type` enum → `typeSlug` String
-- `src/main/java/com/tinniestudio/api/modules/search/service/SearchServiceImpl.java` — pass `typeSlug` through
-- `src/main/java/com/tinniestudio/api/modules/season/service/SeasonService.java` — structural-kind guard in `create()`
-- 13 existing test files (listed in Task 10) — one-line fixture fix each
-- `src/test/java/com/tinniestudio/api/modules/content/service/ContentServiceTest.java` — `list()`/`create()` tests updated for new signatures
-- `src/test/java/com/tinniestudio/api/modules/content/controller/ContentControllerTest.java` — same
-- `src/test/java/com/tinniestudio/api/modules/season/service/SeasonServiceTest.java` — new structural-kind-guard tests
-- `src/test/java/com/tinniestudio/api/modules/search/service/SearchServiceTest.java` — `typeSlug` param
+
+- `src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java` add `StructuralKind`, remove old `ContentType` enum (last step, once nothing references it)
+- `src/main/java/com/tinniestudio/api/shared/entity/Content.java` `type` field → `contentType` FK
+- `src/main/java/com/tinniestudio/api/modules/content/repository/ContentSpecifications.java` `hasType` becomes slug-join; add `hasCategories`
+- `src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java` 3 native search queries
+- `src/main/java/com/tinniestudio/api/modules/content/service/ContentService.java` `list()` signature, category-splitting
+- `src/main/java/com/tinniestudio/api/modules/content/controller/ContentController.java` `list()` param types
+- `src/main/java/com/tinniestudio/api/modules/content/dto/CreateContentRequest.java` `type` → `contentTypeId`
+- `src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java` `type` string → nested `contentType`
+- `src/main/java/com/tinniestudio/api/modules/content/dto/ContentSummaryResponse.java` same
+- `src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerContentResponse.java` same, both factory methods
+- `src/main/java/com/tinniestudio/api/modules/search/dto/SearchRequest.java` `type` enum → `typeSlug` String
+- `src/main/java/com/tinniestudio/api/modules/search/service/SearchServiceImpl.java` pass `typeSlug` through
+- `src/main/java/com/tinniestudio/api/modules/season/service/SeasonService.java` structural-kind guard in `create()`
+- 13 existing test files (listed in Task 10) one-line fixture fix each
+- `src/test/java/com/tinniestudio/api/modules/content/service/ContentServiceTest.java` `list()`/`create()` tests updated for new signatures
+- `src/test/java/com/tinniestudio/api/modules/content/controller/ContentControllerTest.java` same
+- `src/test/java/com/tinniestudio/api/modules/season/service/SeasonServiceTest.java` new structural-kind-guard tests
+- `src/test/java/com/tinniestudio/api/modules/search/service/SearchServiceTest.java` `typeSlug` param
 
 ---
 
 ### Task 1: `StructuralKind` enum + `ContentType` entity
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Create: `src/main/java/com/tinniestudio/api/shared/entity/ContentType.java`
 
@@ -65,7 +69,7 @@ Add this nested enum anywhere alongside the other nested enums in `DomainEnums.j
 
 ```java
     /**
-     * Fixed, non-admin-editable — unlike ContentType itself (see the ContentType entity), this
+     * Fixed, non-admin-editable  unlike ContentType itself (see the ContentType entity), this
      * is what upload/season logic actually branches on. Adding LIVE here later (once live
      * streaming is built) is a one-line addition; the content_types.structural_kind column is
      * string-backed, so no migration is needed when that happens.
@@ -127,15 +131,16 @@ git commit -m "feat: add StructuralKind enum and ContentType entity"
 
 ---
 
-### Task 2: Migration — `content_types` table, seed, backfill, drop old column
+### Task 2: Migration `content_types` table, seed, backfill, drop old column
 
 **Files:**
+
 - Create: `src/main/resources/db/migration/V53__add_content_types.sql`
-- Modify: `src/test/java/com/tinniestudio/api/modules/content/repository/ContentSearchRepositoryTest.java` (verification only, no code change yet — this task just proves the migration itself runs)
+- Modify: `src/test/java/com/tinniestudio/api/modules/content/repository/ContentSearchRepositoryTest.java` (verification only, no code change yet this task just proves the migration itself runs)
 
 - [ ] **Step 1: Write the migration**
 
-Mirrors `V16__add_categories.sql`'s table+trigger shape, plus the `contents` backfill. `content_type_id` is added as nullable first (so the backfill UPDATE has something to target), then flipped to `NOT NULL` after backfill — the standard safe order for adding a required column to a populated table.
+Mirrors `V16__add_categories.sql`'s table+trigger shape, plus the `contents` backfill. `content_type_id` is added as nullable first (so the backfill UPDATE has something to target), then flipped to `NOT NULL` after backfill the standard safe order for adding a required column to a populated table.
 
 ```sql
 CREATE TABLE IF NOT EXISTS content_types (
@@ -179,12 +184,12 @@ CREATE TRIGGER trg_content_type_slug
     FOR EACH ROW EXECUTE FUNCTION set_content_type_slug();
 
 -- Seed the two types today's fixed structural set actually needs. The trigger above fires on
--- these inserts too, computing slug from name — no need to specify it manually.
+-- these inserts too, computing slug from name  no need to specify it manually.
 INSERT INTO content_types (name, structural_kind, display_order) VALUES
     ('Movie', 'SINGLE_VIDEO', 0),
     ('Series', 'MULTI_EPISODE', 1);
 
--- Add nullable first — a NOT NULL column can't be added to a populated table without a default
+-- Add nullable first  a NOT NULL column can't be added to a populated table without a default
 -- or a two-step add-then-backfill-then-constrain, and there's no sensible single default here
 -- since it must vary per row based on the existing `type` value.
 ALTER TABLE contents ADD COLUMN content_type_id UUID;
@@ -207,11 +212,11 @@ ALTER TABLE contents DROP COLUMN type;
 
 - [ ] **Step 2: Verify the migration runs cleanly against a real Postgres**
 
-This repo already has a Testcontainers-backed integration test (`ContentSearchRepositoryTest`) that boots Flyway against a real Postgres container — the fastest way to prove V53 is syntactically and semantically correct before touching any Java code that depends on it. Don't edit the test yet (it still calls `content.setType(...)`, which won't compile once Task 3 lands) — just run Flyway's own validation:
+This repo already has a Testcontainers-backed integration test (`ContentSearchRepositoryTest`) that boots Flyway against a real Postgres container the fastest way to prove V53 is syntactically and semantically correct before touching any Java code that depends on it. Don't edit the test yet (it still calls `content.setType(...)`, which won't compile once Task 3 lands) just run Flyway's own validation:
 
 Run: `cd api-service && ./gradlew flywayValidate -Dflyway.url=<local-test-db-url> -Dflyway.user=test -Dflyway.password=test`
 
-If no local Postgres is available for a manual check, skip straight to Task 3 — `ContentSearchRepositoryTest` (updated in Task 10) will exercise this migration for real via Testcontainers, which is the authoritative check.
+If no local Postgres is available for a manual check, skip straight to Task 3 `ContentSearchRepositoryTest` (updated in Task 10) will exercise this migration for real via Testcontainers, which is the authoritative check.
 
 - [ ] **Step 3: Commit**
 
@@ -222,14 +227,16 @@ git commit -m "feat: add content_types table, migrate contents.type to content_t
 
 ---
 
-### Task 3: `Content` entity — `type` → `contentType`
+### Task 3: `Content` entity `type` → `contentType`
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/shared/entity/Content.java`
 
 - [ ] **Step 1: Replace the field**
 
 Find:
+
 ```java
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -237,18 +244,19 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "content_type_id", nullable = false)
     private ContentType contentType;
 ```
 
-`ContentType` here resolves to `com.tinniestudio.api.shared.entity.ContentType` (same package as `Content`, no import needed) instead of the old `DomainEnums.ContentType` import — if `Content.java` has an explicit `import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;` (or a wildcard `DomainEnums.*` import used only for this), remove it; check whether `DomainEnums.ContentStatus`/`MaturityRating` etc. are still needed via a separate import statement and keep those.
+`ContentType` here resolves to `com.tinniestudio.api.shared.entity.ContentType` (same package as `Content`, no import needed) instead of the old `DomainEnums.ContentType` import if `Content.java` has an explicit `import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;` (or a wildcard `DomainEnums.*` import used only for this), remove it; check whether `DomainEnums.ContentStatus`/`MaturityRating` etc. are still needed via a separate import statement and keep those.
 
-- [ ] **Step 2: Confirm it does not compile yet (expected — downstream callers still reference `getType()`/`setType()`)**
+- [ ] **Step 2: Confirm it does not compile yet (expected downstream callers still reference `getType()`/`setType()`)**
 
 Run: `cd api-service && ./gradlew compileJava`
-Expected: FAIL — "cannot find symbol: method setType" / "getType" in `ContentService`, `ContentSpecifications`, DTOs, etc. This is expected; the remaining tasks fix each caller. Do not attempt to fix them all in this step — that's Tasks 4–8.
+Expected: FAIL "cannot find symbol: method setType" / "getType" in `ContentService`, `ContentSpecifications`, DTOs, etc. This is expected; the remaining tasks fix each caller. Do not attempt to fix them all in this step that's Tasks 4–8.
 
 - [ ] **Step 3: Commit anyway (deliberate broken intermediate state, matching the plan's task order)**
 
@@ -259,14 +267,16 @@ git commit -m "refactor: Content.type -> Content.contentType (callers fixed in f
 
 ---
 
-### Task 4: `ContentSpecifications` — slug-based type filter + multi-category filter
+### Task 4: `ContentSpecifications` slug-based type filter + multi-category filter
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/repository/ContentSpecifications.java`
 
 - [ ] **Step 1: Replace `hasType`**
 
 Find:
+
 ```java
     public static Specification<Content> hasType(ContentType type) {
         return (root, query, cb) -> type == null ? cb.conjunction()
@@ -275,6 +285,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     public static Specification<Content> hasType(String contentTypeSlug) {
         return (root, query, cb) -> contentTypeSlug == null ? cb.conjunction()
@@ -289,7 +300,7 @@ Add this new method near `hasCategory`/`hasAnyCategory`:
 ```java
     /**
      * AND semantics: content must belong to ALL given category slugs, not just one of them.
-     * One join per slug — each loop iteration gets its own alias in Hibernate's Criteria API, so
+     * One join per slug  each loop iteration gets its own alias in Hibernate's Criteria API, so
      * N slugs correctly requires N distinct category memberships (the standard tag-AND-filter
      * pattern). Contrast with hasAnyCategory, which is OR-by-id and used elsewhere.
      */
@@ -310,6 +321,7 @@ Add this new method near `hasCategory`/`hasAnyCategory`:
 - [ ] **Step 3: Remove the now-unused `ContentType` import, add `ContentType` isn't needed at all in this file anymore**
 
 Find and delete:
+
 ```java
 import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 ```
@@ -323,9 +335,10 @@ git commit -m "feat: slug-based type filter, add multi-category AND filter"
 
 ---
 
-### Task 5: `ContentService.list()` — new signature, category-splitting
+### Task 5: `ContentService.list()` new signature, category-splitting
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/service/ContentService.java`
 - Modify: `src/test/java/com/tinniestudio/api/modules/content/service/ContentServiceTest.java`
 
@@ -344,7 +357,7 @@ Add to `ContentServiceTest`'s `ListTests` nested class:
 
             verify(contentRepository).findAll(any(Specification.class), any(Pageable.class));
             // Behavior itself (the AND join) is proven by ContentSpecificationsTest / the
-            // Testcontainers search test — this test only proves list() doesn't choke on commas
+            // Testcontainers search test  this test only proves list() doesn't choke on commas
             // and still delegates through the repository as before.
         }
 
@@ -363,11 +376,12 @@ Add to `ContentServiceTest`'s `ListTests` nested class:
 - [ ] **Step 2: Run to verify these fail to compile**
 
 Run: `cd api-service && ./gradlew test --tests ContentServiceTest`
-Expected: FAIL to compile — `ContentService.list`'s first param is still `ContentType type`, and `ContentServiceTest` line 84's existing call (`contentService.list(null, null, null, null, ...)`) still works positionally, but `type` param type needs to change everywhere it's referenced with a real value. (Since all existing callers pass `null` for type, this specific compile failure will actually be about `hasType` from Task 4 already expecting `String`, not `ContentType` — confirm the failure is exactly that.)
+Expected: FAIL to compile `ContentService.list`'s first param is still `ContentType type`, and `ContentServiceTest` line 84's existing call (`contentService.list(null, null, null, null, ...)`) still works positionally, but `type` param type needs to change everywhere it's referenced with a real value. (Since all existing callers pass `null` for type, this specific compile failure will actually be about `hasType` from Task 4 already expecting `String`, not `ContentType` confirm the failure is exactly that.)
 
 - [ ] **Step 3: Update `list()`'s signature and add category-splitting**
 
 Find:
+
 ```java
     @Transactional(readOnly = true)
     public Page<ContentSummaryResponse> list(
@@ -386,6 +400,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Transactional(readOnly = true)
     public Page<ContentSummaryResponse> list(
@@ -406,7 +421,7 @@ Replace with:
 
     /**
      * "category" is a comma-separated list of slugs, AND-matched (Multi-Category Content
-     * Filtering spec). A single slug with no comma behaves exactly as before — this is fully
+     * Filtering spec). A single slug with no comma behaves exactly as before  this is fully
      * backward compatible, no new query param name.
      */
     private List<String> splitCategorySlugs(String category) {
@@ -421,6 +436,7 @@ Replace with:
 - [ ] **Step 4: Remove the now-unused `ContentType` import from `ContentService.java`**
 
 Find and delete:
+
 ```java
 import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 ```
@@ -428,7 +444,7 @@ import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 - [ ] **Step 5: Run the tests**
 
 Run: `cd api-service && ./gradlew test --tests ContentServiceTest`
-Expected: still FAIL — `content.setType(ContentType.MOVIE)` in `ContentServiceTest`'s `@BeforeEach` no longer compiles. This is Task 10's job. Leave it failing and move to Task 6; Task 10 sweeps every broken fixture (including this file) in one pass and is where this test suite goes green.
+Expected: still FAIL `content.setType(ContentType.MOVIE)` in `ContentServiceTest`'s `@BeforeEach` no longer compiles. This is Task 10's job. Leave it failing and move to Task 6; Task 10 sweeps every broken fixture (including this file) in one pass and is where this test suite goes green.
 
 - [ ] **Step 6: Commit**
 
@@ -439,9 +455,10 @@ git commit -m "feat: ContentService.list() takes typeSlug + comma-separated cate
 
 ---
 
-### Task 6: `ContentController` — param types, `CreateContentRequest`
+### Task 6: `ContentController` param types, `CreateContentRequest`
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/controller/ContentController.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/dto/CreateContentRequest.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/service/ContentService.java` (`create()`)
@@ -450,6 +467,7 @@ git commit -m "feat: ContentService.list() takes typeSlug + comma-separated cate
 - [ ] **Step 1: Update `ContentController.list()`'s `type` param**
 
 Find:
+
 ```java
     public ResponseEntity<Page<ContentSummaryResponse>> list(
             @RequestParam(required = false) ContentType type,
@@ -457,6 +475,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     public ResponseEntity<Page<ContentSummaryResponse>> list(
             @RequestParam(required = false) String type,
@@ -464,6 +483,7 @@ Replace with:
 ```
 
 Remove the now-unused import:
+
 ```java
 import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 ```
@@ -471,6 +491,7 @@ import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 - [ ] **Step 2: Update `CreateContentRequest`**
 
 Find:
+
 ```java
 public record CreateContentRequest(
     @NotBlank String title,
@@ -486,6 +507,7 @@ public record CreateContentRequest(
 ```
 
 Replace with:
+
 ```java
 public record CreateContentRequest(
     @NotBlank String title,
@@ -501,6 +523,7 @@ public record CreateContentRequest(
 ```
 
 Remove the now-unused import:
+
 ```java
 import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 ```
@@ -510,6 +533,7 @@ import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 `ContentService` needs a `ContentTypeRepository` to look up `req.contentTypeId()`. Add the dependency and use it:
 
 Find:
+
 ```java
     private final ContentRepository contentRepository;
     private final CategoryRepository categoryRepository;
@@ -517,6 +541,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     private final ContentRepository contentRepository;
     private final CategoryRepository categoryRepository;
@@ -525,6 +550,7 @@ Replace with:
 ```
 
 Find (inside `create()`):
+
 ```java
         Content content = new Content();
         content.setTitle(req.title());
@@ -532,6 +558,7 @@ Find (inside `create()`):
 ```
 
 Replace with:
+
 ```java
         Content content = new Content();
         content.setTitle(req.title());
@@ -544,12 +571,12 @@ Replace with:
 
 - [ ] **Step 4: Update the existing `ContentControllerTest` for the new `type` param type**
 
-Find any occurrence of `ContentType.MOVIE`/`ContentType.SERIES` used as a request param value or import in `ContentControllerTest.java` and replace with the equivalent string (`"MOVIE"` → `"movie"`, matching the seeded slug from Task 2's migration) or remove the type-specific assertion if it was only there to exercise the parameter binding generically — read the file first to see the exact usage before editing, since this file wasn't read in full during planning; the fix is mechanical (enum literal → slug string) but the exact line depends on what's actually there.
+Find any occurrence of `ContentType.MOVIE`/`ContentType.SERIES` used as a request param value or import in `ContentControllerTest.java` and replace with the equivalent string (`"MOVIE"` → `"movie"`, matching the seeded slug from Task 2's migration) or remove the type-specific assertion if it was only there to exercise the parameter binding generically read the file first to see the exact usage before editing, since this file wasn't read in full during planning; the fix is mechanical (enum literal → slug string) but the exact line depends on what's actually there.
 
 - [ ] **Step 5: Run the tests**
 
 Run: `cd api-service && ./gradlew test --tests ContentControllerTest --tests ContentServiceTest`
-Expected: still failing on the `setType` fixture issue (Task 10). Confirm no *new* failures beyond that one known cause.
+Expected: still failing on the `setType` fixture issue (Task 10). Confirm no _new_ failures beyond that one known cause.
 
 - [ ] **Step 6: Commit**
 
@@ -560,10 +587,11 @@ git commit -m "feat: ContentController/CreateContentRequest use contentTypeId, n
 
 ---
 
-### Task 7: Response DTOs — nested `contentType` instead of raw `type` string
+### Task 7: Response DTOs nested `contentType` instead of raw `type` string
 
 **Files:**
-- Create: `src/main/java/com/tinniestudio/api/modules/contenttype/dto/ContentTypeResponse.java` (needed by the other DTOs below — create first even though the rest of the ContentType CRUD module lands in Task 8)
+
+- Create: `src/main/java/com/tinniestudio/api/modules/contenttype/dto/ContentTypeResponse.java` (needed by the other DTOs below create first even though the rest of the ContentType CRUD module lands in Task 8)
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/dto/ContentSummaryResponse.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerContentResponse.java`
@@ -597,6 +625,7 @@ public record ContentTypeResponse(
 - [ ] **Step 2: Update `ContentResponse`**
 
 Find:
+
 ```java
 public record ContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -624,6 +653,7 @@ public record ContentResponse(
 ```
 
 Replace with:
+
 ```java
 public record ContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -655,6 +685,7 @@ public record ContentResponse(
 - [ ] **Step 3: Update `ContentSummaryResponse`** (same transformation)
 
 Find:
+
 ```java
 public record ContentSummaryResponse(
     UUID id, String title, String slug, String shortDescription,
@@ -676,6 +707,7 @@ public record ContentSummaryResponse(
 ```
 
 Replace with:
+
 ```java
 public record ContentSummaryResponse(
     UUID id, String title, String slug, String shortDescription,
@@ -701,6 +733,7 @@ public record ContentSummaryResponse(
 - [ ] **Step 4: Update `PartnerContentResponse`** (both factory methods)
 
 Find:
+
 ```java
 public record PartnerContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -741,6 +774,7 @@ public record PartnerContentResponse(
 ```
 
 Replace with:
+
 ```java
 public record PartnerContentResponse(
     UUID id, String title, String slug, String description, String shortDescription,
@@ -785,7 +819,7 @@ public record PartnerContentResponse(
 - [ ] **Step 5: Compile check**
 
 Run: `cd api-service && ./gradlew compileJava`
-Expected: BUILD SUCCESSFUL for `main` (test failures from `setType` fixtures are expected and handled in Task 10 — this step only checks production code).
+Expected: BUILD SUCCESSFUL for `main` (test failures from `setType` fixtures are expected and handled in Task 10 this step only checks production code).
 
 - [ ] **Step 6: Commit**
 
@@ -799,6 +833,7 @@ git commit -m "feat: response DTOs expose nested contentType instead of raw type
 ### Task 8: `ContentType` admin CRUD + public read endpoint
 
 **Files:**
+
 - Create: `src/main/java/com/tinniestudio/api/modules/contenttype/repository/ContentTypeRepository.java`
 - Create: `src/main/java/com/tinniestudio/api/modules/contenttype/dto/CreateContentTypeRequest.java`
 - Create: `src/main/java/com/tinniestudio/api/modules/contenttype/dto/UpdateContentTypeRequest.java`
@@ -954,7 +989,7 @@ class ContentTypeServiceTest {
 - [ ] **Step 2: Run to verify it fails**
 
 Run: `cd api-service && ./gradlew test --tests ContentTypeServiceTest`
-Expected: FAIL to compile — none of `ContentTypeRepository`/`ContentTypeService`/DTOs exist yet.
+Expected: FAIL to compile none of `ContentTypeRepository`/`ContentTypeService`/DTOs exist yet.
 
 - [ ] **Step 3: Create `ContentTypeRepository`**
 
@@ -1188,7 +1223,7 @@ public class AdminContentTypeController {
 
 - [ ] **Step 8: Write and run the admin controller test**
 
-Mirror the existing `AdminCategoryController`'s test file structure if one exists (check `src/test/java/.../category/controller/` first — if none exists there either, use a standard `@WebMvcTest`-style controller test consistent with `ContentControllerTest`'s pattern for request/response shape assertions). At minimum, cover: `POST` with a valid body returns 201, `POST` with a duplicate name returns 409, `PATCH` on a missing id returns 404, `DELETE` returns 200.
+Mirror the existing `AdminCategoryController`'s test file structure if one exists (check `src/test/java/.../category/controller/` first if none exists there either, use a standard `@WebMvcTest`-style controller test consistent with `ContentControllerTest`'s pattern for request/response shape assertions). At minimum, cover: `POST` with a valid body returns 201, `POST` with a duplicate name returns 409, `PATCH` on a missing id returns 404, `DELETE` returns 200.
 
 Run: `cd api-service && ./gradlew test --tests AdminContentTypeControllerTest`
 Expected: PASS
@@ -1205,6 +1240,7 @@ git commit -m "feat: ContentType admin CRUD + public read endpoint"
 ### Task 9: `SearchRequest`/`SearchServiceImpl`/native search queries
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/search/dto/SearchRequest.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/search/service/SearchServiceImpl.java`
 - Modify: `src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java`
@@ -1213,16 +1249,19 @@ git commit -m "feat: ContentType admin CRUD + public read endpoint"
 - [ ] **Step 1: Update `SearchRequest`**
 
 Find:
+
 ```java
     private ContentType type;           // null = all types
 ```
 
 Replace with:
+
 ```java
     private String type;                // content-type slug, null = all types
 ```
 
 Remove the now-unused import:
+
 ```java
 import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 ```
@@ -1230,20 +1269,23 @@ import com.tinniestudio.api.shared.entity.DomainEnums.ContentType;
 - [ ] **Step 2: Update `SearchServiceImpl`**
 
 Find:
+
 ```java
         String typeStr      = request.getType() != null ? request.getType().name() : null;
 ```
 
 Replace with:
+
 ```java
         String typeStr      = request.getType();
 ```
 
 - [ ] **Step 3: Fix the three native search queries in `ContentRepository`**
 
-Each of `searchByRelevance`/`searchByLatest`/`searchByPopular` (both the `value` and `countQuery`) currently selects `c.type` and filters `(:type IS NULL OR c.type = :type)` against the now-removed column. Replace `c.type,` in each SELECT list with `c.content_type_id,` (this is how a native query populates a `@ManyToOne` association when mapping to an entity result — Hibernate resolves it as the FK id and lazy-loads `Content.contentType` on access), join `content_types`, and filter on its slug.
+Each of `searchByRelevance`/`searchByLatest`/`searchByPopular` (both the `value` and `countQuery`) currently selects `c.type` and filters `(:type IS NULL OR c.type = :type)` against the now-removed column. Replace `c.type,` in each SELECT list with `c.content_type_id,` (this is how a native query populates a `@ManyToOne` association when mapping to an entity result Hibernate resolves it as the FK id and lazy-loads `Content.contentType` on access), join `content_types`, and filter on its slug.
 
 For `searchByRelevance`, find:
+
 ```java
     @Query(
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +
@@ -1281,6 +1323,7 @@ For `searchByRelevance`, find:
 ```
 
 Replace with:
+
 ```java
     @Query(
         value = "SELECT c.id, c.title, c.slug, c.description, c.short_description," +
@@ -1319,29 +1362,37 @@ Replace with:
     Page<Content> searchByRelevance(
 ```
 
-Apply the exact same three edits (SELECT column, JOIN, WHERE clause — in both `value` and `countQuery`) to `searchByLatest` and `searchByPopular`. The `ORDER BY` clauses (`ts_rank(...)`, `c.published_at DESC NULLS LAST`, `c.view_count DESC`) and method signatures are unchanged in all three.
+Apply the exact same three edits (SELECT column, JOIN, WHERE clause in both `value` and `countQuery`) to `searchByLatest` and `searchByPopular`. The `ORDER BY` clauses (`ts_rank(...)`, `c.published_at DESC NULLS LAST`, `c.view_count DESC`) and method signatures are unchanged in all three.
 
 - [ ] **Step 4: Update `SearchServiceTest`**
 
-The two lines flagged by the earlier grep (`c.setType(ContentType.MOVIE)` at line 45, `req.setType(ContentType.MOVIE)` at line 151) need the same treatment as Task 10's sweep — fix them here since this file is already open for the `typeStr` signature change; don't leave them for Task 10 to avoid re-touching this file twice. Replace:
+The two lines flagged by the earlier grep (`c.setType(ContentType.MOVIE)` at line 45, `req.setType(ContentType.MOVIE)` at line 151) need the same treatment as Task 10's sweep fix them here since this file is already open for the `typeStr` signature change; don't leave them for Task 10 to avoid re-touching this file twice. Replace:
+
 ```java
         c.setType(ContentType.MOVIE);
 ```
+
 with (using the same inline `ContentType` entity construction pattern established in Task 10):
+
 ```java
         com.tinniestudio.api.shared.entity.ContentType movieType = new com.tinniestudio.api.shared.entity.ContentType();
         movieType.setSlug("movie");
         movieType.setStructuralKind(com.tinniestudio.api.shared.entity.DomainEnums.StructuralKind.SINGLE_VIDEO);
         c.setContentType(movieType);
 ```
+
 And:
+
 ```java
             req.setType(ContentType.MOVIE);
 ```
+
 with:
+
 ```java
             req.setType("movie");
 ```
+
 Remove the now-unused `ContentType` import from this file if nothing else in it references `DomainEnums.ContentType`.
 
 - [ ] **Step 5: Run the tests**
@@ -1350,7 +1401,7 @@ Run: `cd api-service && ./gradlew test --tests SearchServiceTest`
 Expected: PASS
 
 Run: `cd api-service && ./gradlew test --tests ContentSearchRepositoryTest`
-Expected: still FAIL on `content.setType(ContentType.MOVIE)` at this test's own line 61 — that's Task 10's fix, not this task's. Confirm the failure is exactly that (a compile error on `setType`), not a query error — that's the signal the native SQL rewrite itself is correct.
+Expected: still FAIL on `content.setType(ContentType.MOVIE)` at this test's own line 61 that's Task 10's fix, not this task's. Confirm the failure is exactly that (a compile error on `setType`), not a query error that's the signal the native SQL rewrite itself is correct.
 
 - [ ] **Step 6: Commit**
 
@@ -1364,6 +1415,7 @@ git commit -m "feat: search type filter uses content-type slug, fix native queri
 ### Task 10: Fix the remaining 12 broken test fixtures + delete the old enum
 
 **Files:**
+
 - Modify: `src/test/java/com/tinniestudio/api/modules/content/service/ContentServiceTest.java`
 - Modify: `src/test/java/com/tinniestudio/api/modules/content/controller/AdminContentOwnershipControllerTest.java`
 - Modify: `src/test/java/com/tinniestudio/api/modules/content/repository/ContentSearchRepositoryTest.java`
@@ -1376,28 +1428,34 @@ git commit -m "feat: search type filter uses content-type slug, fix native queri
 - Modify: `src/test/java/com/tinniestudio/api/modules/season/service/SeasonServiceTest.java`
 - Modify: `src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java` (delete the old enum, final step)
 
-Every file below constructs a `Content` fixture purely as setup for unrelated behavior (favorites, watch history, discover, episodes, partner ownership, analytics) — none of them are testing type-filtering itself, so the fix is mechanical: replace the `.setType(ContentType.X)` line with a locally-constructed `ContentType` entity instance and `.setContentType(...)`, matching the inline-construction pattern (no shared test utility exists in this codebase to introduce one for — see `SeasonServiceTest.principalFor()` for the established convention of local-to-the-test-class helpers instead of a shared utility).
+Every file below constructs a `Content` fixture purely as setup for unrelated behavior (favorites, watch history, discover, episodes, partner ownership, analytics) none of them are testing type-filtering itself, so the fix is mechanical: replace the `.setType(ContentType.X)` line with a locally-constructed `ContentType` entity instance and `.setContentType(...)`, matching the inline-construction pattern (no shared test utility exists in this codebase to introduce one for see `SeasonServiceTest.principalFor()` for the established convention of local-to-the-test-class helpers instead of a shared utility).
 
 - [ ] **Step 1: Fix each `MOVIE`-typed fixture**
 
 In each of `ContentServiceTest.java` (line 64), `AdminContentOwnershipControllerTest.java` (line 50), `ContentSearchRepositoryTest.java` (line 61), `DiscoverServiceTest.java` (line 46), `FavoriteServiceTest.java` (line 62), `WatchHistoryServiceTest.java` (line 63), `PartnerServiceTest.java` (line 204), `AnalyticsAtomicityIntegrationTest.java` (line 86):
 
 Find:
+
 ```java
         content.setType(ContentType.MOVIE);
 ```
-(the exact receiver variable name varies — `content`, `c`, etc.; use whatever the surrounding fixture already uses)
+
+(the exact receiver variable name varies `content`, `c`, etc.; use whatever the surrounding fixture already uses)
 
 Replace with, immediately before that line:
+
 ```java
         com.tinniestudio.api.shared.entity.ContentType movieType = new com.tinniestudio.api.shared.entity.ContentType();
         movieType.setSlug("movie");
         movieType.setStructuralKind(com.tinniestudio.api.shared.entity.DomainEnums.StructuralKind.SINGLE_VIDEO);
 ```
+
 and change the original line to:
+
 ```java
         content.setContentType(movieType);
 ```
+
 (substituting the correct receiver variable name per file).
 
 - [ ] **Step 2: Fix the two `SERIES`-typed fixtures**
@@ -1405,18 +1463,23 @@ and change the original line to:
 In `EpisodeServiceTest.java` (line 64) and `SeasonServiceTest.java` (line 58):
 
 Find:
+
 ```java
         content.setType(ContentType.SERIES);
 ```
-(again, actual receiver variable name may differ — `seriesContent` in `SeasonServiceTest.java`)
+
+(again, actual receiver variable name may differ `seriesContent` in `SeasonServiceTest.java`)
 
 Replace with, immediately before:
+
 ```java
         com.tinniestudio.api.shared.entity.ContentType seriesType = new com.tinniestudio.api.shared.entity.ContentType();
         seriesType.setSlug("series");
         seriesType.setStructuralKind(com.tinniestudio.api.shared.entity.DomainEnums.StructuralKind.MULTI_EPISODE);
 ```
+
 and:
+
 ```java
         seriesContent.setContentType(seriesType);
 ```
@@ -1428,9 +1491,9 @@ In each of the 10 files above, if `import com.tinniestudio.api.shared.entity.Dom
 - [ ] **Step 4: Run the full test suite**
 
 Run: `cd api-service && ./gradlew test`
-Expected: BUILD SUCCESSFUL — every test across the whole module compiles and passes, including `ContentSearchRepositoryTest`'s real Testcontainers run of migration V53 and the rewritten native search queries.
+Expected: BUILD SUCCESSFUL every test across the whole module compiles and passes, including `ContentSearchRepositoryTest`'s real Testcontainers run of migration V53 and the rewritten native search queries.
 
-If `ContentSearchRepositoryTest` fails at this point, that's the first real signal something in Task 2's migration or Task 9's native query rewrite is wrong — debug against the actual Postgres container output before proceeding; don't paper over it by skipping the test.
+If `ContentSearchRepositoryTest` fails at this point, that's the first real signal something in Task 2's migration or Task 9's native query rewrite is wrong debug against the actual Postgres container output before proceeding; don't paper over it by skipping the test.
 
 - [ ] **Step 5: Delete the old `ContentType` enum from `DomainEnums`**
 
@@ -1440,12 +1503,14 @@ Run: `grep -rn "DomainEnums.ContentType\|DomainEnums\.\*.*ContentType" api-servi
 Expected: no output.
 
 Then delete the enum block:
+
 ```java
     public enum ContentType {
         MOVIE,
         SERIES
     }
 ```
+
 from `DomainEnums.java`.
 
 - [ ] **Step 6: Final full build**
@@ -1465,12 +1530,13 @@ git commit -m "fix: repair 12 test fixtures broken by contentType migration, del
 ### Task 11: Season structural-kind integrity check
 
 **Files:**
+
 - Modify: `src/main/java/com/tinniestudio/api/modules/season/service/SeasonService.java`
 - Modify: `src/test/java/com/tinniestudio/api/modules/season/service/SeasonServiceTest.java`
 
 - [ ] **Step 1: Write the failing test**
 
-Add to `SeasonServiceTest`'s tests for `create()` (find the existing `@Nested` class covering `create()`, or add a new one if creation tests aren't grouped — follow whatever grouping convention the file already uses):
+Add to `SeasonServiceTest`'s tests for `create()` (find the existing `@Nested` class covering `create()`, or add a new one if creation tests aren't grouped follow whatever grouping convention the file already uses):
 
 ```java
         @Test
@@ -1492,16 +1558,17 @@ Add to `SeasonServiceTest`'s tests for `create()` (find the existing `@Nested` c
         }
 ```
 
-(Check `CreateSeasonRequest`'s actual constructor arg order/count against `src/main/java/com/tinniestudio/api/modules/season/dto/CreateSeasonRequest.java` before finalizing this test — the plan's exploration didn't read that file's exact fields, so confirm the record signature matches at edit time.)
+(Check `CreateSeasonRequest`'s actual constructor arg order/count against `src/main/java/com/tinniestudio/api/modules/season/dto/CreateSeasonRequest.java` before finalizing this test the plan's exploration didn't read that file's exact fields, so confirm the record signature matches at edit time.)
 
 - [ ] **Step 2: Run to verify it fails**
 
 Run: `cd api-service && ./gradlew test --tests SeasonServiceTest`
-Expected: FAIL — no such check exists yet, so this either doesn't throw or throws the wrong status.
+Expected: FAIL no such check exists yet, so this either doesn't throw or throws the wrong status.
 
 - [ ] **Step 3: Add the check to `SeasonService.create()`**
 
 Find (in `create()`, right after the existing ownership check):
+
 ```java
         Content content = contentRepository.findById(contentId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
@@ -1511,6 +1578,7 @@ Find (in `create()`, right after the existing ownership check):
 ```
 
 Replace with:
+
 ```java
         Content content = contentRepository.findById(contentId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
@@ -1539,6 +1607,6 @@ git commit -m "feat: reject creating a Season under non-MULTI_EPISODE content"
 
 ## Self-Review Notes
 
-- **Spec coverage:** Dynamic Content Type spec — data model ✓ (Task 2), admin CRUD ✓ (Task 8), public read ✓ (Task 8), API surface updates ✓ (Tasks 5–7, 9), season integrity check ✓ (Task 11). Multi-Category spec — `hasCategories` ✓ (Task 4), comma-split param ✓ (Task 5), backward-compatible single-slug ✓ (same task). Both specs' "no LIVE yet" / "no partner-web changes" non-goals are respected — nothing here touches partner-web or adds a third structural kind.
-- **Corrected from the spec text:** slug generation is a DB trigger, not app-level `generateSlug()` — see the note under Goal above.
+- **Spec coverage:** Dynamic Content Type spec data model ✓ (Task 2), admin CRUD ✓ (Task 8), public read ✓ (Task 8), API surface updates ✓ (Tasks 5–7, 9), season integrity check ✓ (Task 11). Multi-Category spec `hasCategories` ✓ (Task 4), comma-split param ✓ (Task 5), backward-compatible single-slug ✓ (same task). Both specs' "no LIVE yet" / "no partner-web changes" non-goals are respected nothing here touches partner-web or adds a third structural kind.
+- **Corrected from the spec text:** slug generation is a DB trigger, not app-level `generateSlug()` see the note under Goal above.
 - **Full blast radius verified:** every file in the codebase referencing `ContentType` or calling `.setType(` was enumerated via `grep -rl`/`grep -rn` before writing tasks, not assumed from the original spec's file list.

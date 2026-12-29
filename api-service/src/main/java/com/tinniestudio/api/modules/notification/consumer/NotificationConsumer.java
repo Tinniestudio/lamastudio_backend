@@ -25,13 +25,20 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationConsumer {
 
-    // Not released after processing (unlike a mutual-exclusion job lock) — this is a dedup/seen
-    // marker, not a concurrency lock. A given (eventType, dedupId) is only ever meant to be
-    // broadcast once, ever, so the lock should simply outlive any realistic redelivery window
-    // rather than being deleted in a finally block. Known tradeoff: if a failure (e.g. a transient
-    // DB error from findAllActiveUserIds, or a crash mid-fan-out) happens after the lock is
-    // acquired, that exact broadcast cannot be retried for the full TTL — not even by a human
-    // manually republishing the same message. Recovering from that requires deleting the
+    // Not released after processing (unlike a mutual-exclusion job lock) this is a
+    // dedup/seen
+    // marker, not a concurrency lock. A given (eventType, dedupId) is only ever
+    // meant to be
+    // broadcast once, ever, so the lock should simply outlive any realistic
+    // redelivery window
+    // rather than being deleted in a finally block. Known tradeoff: if a failure
+    // (e.g. a transient
+    // DB error from findAllActiveUserIds, or a crash mid-fan-out) happens after the
+    // lock is
+    // acquired, that exact broadcast cannot be retried for the full TTL not even by
+    // a human
+    // manually republishing the same message. Recovering from that requires
+    // deleting the
     // "tinnie:lock:notif-broadcast:*" key directly in Redis.
     private static final Duration BROADCAST_DEDUP_TTL = Duration.ofHours(24);
 
@@ -51,9 +58,12 @@ public class NotificationConsumer {
             case "EPISODE_PUBLISHED" -> handleBroadcast(message, NotificationEventType.EPISODE_PUBLISHED);
             case "DEVICE_LOGGED_OUT" -> handleDeviceLoggedOut(message);
             case "TICKET_REPLIED" -> handleTicketReplied(message);
-            // A message with no "type" key (type == null here) must not reach a plain switch on a
-            // String — that throws NullPointerException, and with no DLX configured on this queue
-            // and AcknowledgeMode.AUTO, an uncaught exception here means an immediate tight-loop
+            // A message with no "type" key (type == null here) must not reach a plain
+            // switch on a
+            // String that throws NullPointerException, and with no DLX configured on this
+            // queue
+            // and AcknowledgeMode.AUTO, an uncaught exception here means an immediate
+            // tight-loop
             // requeue instead of a graceful ignore.
             case null, default -> log.debug("Ignoring notification event type: {}", type);
         }
@@ -76,20 +86,20 @@ public class NotificationConsumer {
                 // Auto-retire: this asset becomes "the" active one for its (content, assetType)
                 // pair, every sibling that was previously active gets flipped off. Guarded on
                 // asset.getContent() != null because a video processed before B6 (video-linking
-                // fix) landed may have no content link at all — nothing to retire against, and
+                // fix) landed may have no content link at all nothing to retire against, and
                 // no isActive semantics apply to an unlinked asset.
                 //
                 // Delegated to VideoActivationService so the sibling-retire UPDATE and this
-                // asset's own save() commit in one transaction — done inline in the same method
+                // asset's own save() commit in one transaction done inline in the same method
                 // (no enclosing @Transactional here), a crash between the two writes could
                 // otherwise leave zero active assets for this (content, assetType) pair.
                 // processingStatus was already set above on this same in-memory entity, so the
-                // service's own save() persists both fields together — no separate save needed.
+                // service's own save() persists both fields together no separate save needed.
                 videoActivationService.activateAndRetireSiblings(asset);
             } else {
                 if (succeeded) {
                     log.warn("VideoAsset {} processed successfully but has no content link " +
-                            "(pre-B6 legacy data?) — cannot activate", assetId);
+                            "(pre-B6 legacy data?)  cannot activate", assetId);
                 }
                 videoAssetRepo.save(asset);
             }
@@ -99,33 +109,45 @@ public class NotificationConsumer {
                 log.warn("Content not found for notification: {}", contentId);
                 return;
             }
-            // CONTENT, not VIDEO_ASSET: the notification is about a piece of content finishing
-            // processing, and the frontend has a content page to deep-link to — it has no
-            // video-asset detail view. contentId was already resolved above (it's how we found
-            // the recipient), it just wasn't what got sent as the reference before this fix.
+            // CONTENT, not VIDEO_ASSET: the notification is about a piece of content
+            // finishing
+            // processing, and the frontend has a content page to deep-link to it has no
+            // video-asset detail view. contentId was already resolved above (it's how we
+            // found
+            // the recipient), it just wasn't what got sent as the reference before this
+            // fix.
             //
-            // Known limitation: media-worker's publisher (VideoProcessingService) only includes a
-            // real contentId in this message when VideoAsset.contentId is set, which nothing in
-            // the upload-completion path populates yet (see UploadService.completeSession) — so
-            // in practice this branch is rarely reached today; contentRepo.findById(contentId)
-            // above returns empty and we return early instead. That's the video-upload-to-content
-            // linking gap (tracked separately, not fixed here) — this fix is still correct for the
-            // day that gap closes, and is a strict improvement over the old VIDEO_ASSET reference,
+            // Known limitation: media-worker's publisher (VideoProcessingService) only
+            // includes a
+            // real contentId in this message when VideoAsset.contentId is set, which
+            // nothing in
+            // the upload-completion path populates yet (see UploadService.completeSession)
+            // so
+            // in practice this branch is rarely reached today;
+            // contentRepo.findById(contentId)
+            // above returns empty and we return early instead. That's the
+            // video-upload-to-content
+            // linking gap (tracked separately, not fixed here) this fix is still correct
+            // for the
+            // day that gap closes, and is a strict improvement over the old VIDEO_ASSET
+            // reference,
             // which could never deep-link correctly even with a valid id.
             notificationService.sendNotification(
-                content.getCreatedBy(),
-                NotificationEventType.CONTENT_PROCESSED,
-                "CONTENT",
-                contentId
-            );
+                    content.getCreatedBy(),
+                    NotificationEventType.CONTENT_PROCESSED,
+                    "CONTENT",
+                    contentId);
         } catch (Exception e) {
             log.error("Error processing CONTENT_PROCESSED notification: {}", e.getMessage(), e);
         }
     }
 
-    // Unlike handleBroadcast, this targets exactly one user (the one who just got signed out of
-    // a device) — no fan-out over findAllActiveUserIds(), and no dedup lock, since a given login
-    // resolution can only ever fire this once (the resolution token is single-use, enforced in
+    // Unlike handleBroadcast, this targets exactly one user (the one who just got
+    // signed out of
+    // a device) no fan-out over findAllActiveUserIds(), and no dedup lock, since a
+    // given login
+    // resolution can only ever fire this once (the resolution token is single-use,
+    // enforced in
     // AuthService before this message is even published).
     private void handleDeviceLoggedOut(Map<String, Object> message) {
         try {
@@ -136,22 +158,24 @@ public class NotificationConsumer {
                     NotificationEventType.DEVICE_LOGGED_OUT,
                     "ACCOUNT_SECURITY",
                     userId,
-                    Map.of("deviceName", deviceName)
-            );
+                    Map.of("deviceName", deviceName));
         } catch (Exception e) {
             log.error("Error processing DEVICE_LOGGED_OUT notification: {}", e.getMessage(), e);
         }
     }
 
-    // Single-target, same style as handleDeviceLoggedOut — the ticket reply itself is the only
-    // event that can ever fire this for a given (ticketId, replyAt) occurrence, so no dedup lock
+    // Single-target, same style as handleDeviceLoggedOut the ticket reply itself is
+    // the only
+    // event that can ever fire this for a given (ticketId, replyAt) occurrence, so
+    // no dedup lock
     // is needed.
     private void handleTicketReplied(Map<String, Object> message) {
         try {
             UUID userId = UUID.fromString((String) message.get("userId"));
             UUID ticketId = UUID.fromString((String) message.get("ticketId"));
-            // getOrDefault, not a bare get: Map.of() below throws NullPointerException on a null
-            // value, which this method's catch would swallow as a generic error — silently
+            // getOrDefault, not a bare get: Map.of() below throws NullPointerException on a
+            // null
+            // value, which this method's catch would swallow as a generic error silently
             // dropping the user's reply notification with no retry, same failure mode
             // handleDeviceLoggedOut's deviceName fallback exists to avoid.
             String subject = (String) message.getOrDefault("subject", "your ticket");
@@ -160,8 +184,7 @@ public class NotificationConsumer {
                     NotificationEventType.TICKET_REPLIED,
                     "TICKET",
                     ticketId,
-                    Map.of("subject", subject)
-            );
+                    Map.of("subject", subject));
         } catch (Exception e) {
             log.error("Error processing TICKET_REPLIED notification: {}", e.getMessage(), e);
         }
@@ -173,10 +196,13 @@ public class NotificationConsumer {
             String referenceType = (String) message.get("referenceType");
             UUID referenceId = UUID.fromString((String) message.get("referenceId"));
             // dedupId identifies THIS broadcast occurrence, distinct from referenceId (the
-            // notification's deep-link target). For CONTENT_PUBLISHED they're equal (a content
-            // id really is one-time), but for EPISODE_PUBLISHED referenceId is the parent show's
-            // id — reused across every episode added to that show — while dedupId is the
-            // specific season/episode's own id, so adding episode 2 doesn't collide with and get
+            // notification's deep-link target). For CONTENT_PUBLISHED they're equal (a
+            // content
+            // id really is one-time), but for EPISODE_PUBLISHED referenceId is the parent
+            // show's
+            // id reused across every episode added to that show while dedupId is the
+            // specific season/episode's own id, so adding episode 2 doesn't collide with
+            // and get
             // silently dropped by episode 1's still-live lock.
             String dedupId = (String) message.getOrDefault("dedupId", message.get("referenceId"));
 
@@ -192,7 +218,8 @@ public class NotificationConsumer {
                 try {
                     notificationService.sendNotification(userId, eventType, referenceType, referenceId, placeholders);
                 } catch (Exception e) {
-                    log.warn("Broadcast notification failed for user {} event {}: {}", userId, eventType, e.getMessage());
+                    log.warn("Broadcast notification failed for user {} event {}: {}", userId, eventType,
+                            e.getMessage());
                 }
             }
             log.info("Broadcast {} for {} {} sent to {} users", eventType, referenceType, referenceId, userIds.size());

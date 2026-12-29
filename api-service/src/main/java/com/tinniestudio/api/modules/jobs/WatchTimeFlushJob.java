@@ -21,15 +21,23 @@ import java.util.Collections;
 import java.util.UUID;
 
 /**
- * Drains the Redis watch-time buffer (see WatchTimeBufferService) into Postgres every 60s.
+ * Drains the Redis watch-time buffer (see WatchTimeBufferService) into Postgres
+ * every 60s.
  *
- * <p>No JobLogger/job_execution_log entry here, unlike WeeklyAnalyticsRollupJob — that table is
- * for infrequent, audited jobs; logging every 60s run would add ~1440 rows/day for a routine
+ * <p>
+ * No JobLogger/job_execution_log entry here, unlike WeeklyAnalyticsRollupJob
+ * that table is
+ * for infrequent, audited jobs; logging every 60s run would add ~1440 rows/day
+ * for a routine
  * drain loop. Plain SLF4J logging is enough.
  *
- * <p>No @SchedulerLock either: the GET+DEL Lua script below is atomic per-key even with multiple
- * app instances flushing concurrently, so two instances just safely split the work rather than
- * double-counting (both running SCAN every cycle is mildly redundant, not incorrect).
+ * <p>
+ * No @SchedulerLock either: the GET+DEL Lua script below is atomic per-key even
+ * with multiple
+ * app instances flushing concurrently, so two instances just safely split the
+ * work rather than
+ * double-counting (both running SCAN every cycle is mildly redundant, not
+ * incorrect).
  */
 @Slf4j
 @Component
@@ -39,17 +47,22 @@ public class WatchTimeFlushJob {
     private final RedisTemplate<String, Object> redisTemplate;
     private final AnalyticsEventProcessor eventProcessor;
 
-    // Atomically read-and-clear a counter in one round trip: no window where a concurrent
-    // INCRBY (a heartbeat landing mid-flush) could be read then immediately wiped by a plain DEL.
+    // Atomically read-and-clear a counter in one round trip: no window where a
+    // concurrent
+    // INCRBY (a heartbeat landing mid-flush) could be read then immediately wiped
+    // by a plain DEL.
     private static final RedisScript<Long> GET_AND_DELETE_SCRIPT = new DefaultRedisScript<>(
             "local v = redis.call('GET', KEYS[1]) " +
-            "if v then redis.call('DEL', KEYS[1]) end " +
-            "return v",
+                    "if v then redis.call('DEL', KEYS[1]) end " +
+                    "return v",
             Long.class);
 
-    // Same gotcha RedisRateLimiterService already documents: the shared template's default
-    // value serializer is JSON, but INCRBY writes (and this script reads) a plain Redis integer
-    // string — script args/result need plain wire-type serializers, never the template's JSON
+    // Same gotcha RedisRateLimiterService already documents: the shared template's
+    // default
+    // value serializer is JSON, but INCRBY writes (and this script reads) a plain
+    // Redis integer
+    // string script args/result need plain wire-type serializers, never the
+    // template's JSON
     // default, or deserialization fails.
     private static final RedisSerializer<String> SCRIPT_ARGS_SERIALIZER = new StringRedisSerializer();
     private static final RedisSerializer<Long> SCRIPT_RESULT_SERIALIZER = new GenericToStringSerializer<>(Long.class);
@@ -67,14 +80,15 @@ public class WatchTimeFlushJob {
                 Long delta = redisTemplate.execute(GET_AND_DELETE_SCRIPT,
                         SCRIPT_ARGS_SERIALIZER, SCRIPT_RESULT_SERIALIZER,
                         Collections.singletonList(key));
-                if (delta == null || delta <= 0) continue;
+                if (delta == null || delta <= 0)
+                    continue;
 
                 UUID contentId = UUID.fromString(key.substring(WatchTimeBufferService.BUFFER_KEY_PREFIX.length()));
                 eventProcessor.processWatchTimeEvent(contentId, delta);
                 flushed++;
             }
         } catch (Exception e) {
-            log.error("WatchTimeFlushJob failed mid-flush — remaining keys retried next cycle: {}", e.getMessage(), e);
+            log.error("WatchTimeFlushJob failed mid-flush  remaining keys retried next cycle: {}", e.getMessage(), e);
         }
         if (flushed > 0) {
             log.debug("WatchTimeFlushJob flushed {} content watch-time buffer(s)", flushed);

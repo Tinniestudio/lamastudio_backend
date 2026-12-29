@@ -14,6 +14,7 @@ Feature 002 (User Profile + Settings & Subscription Billing) is fully implemente
 ## Status: Implementation Complete (93/95 tasks done)
 
 ### What was built
+
 - `UserProfile` entity + V9 migration (`user_profiles` table)
 - `Payment` entity + V10 migration (`payments` table)
 - V11 migration (`cancelled_at` on `user_subscriptions`)
@@ -29,15 +30,18 @@ Feature 002 (User Profile + Settings & Subscription Billing) is fully implemente
 - Email methods added to `EmailService` for subscription events
 
 ### Pre-existing bugs fixed
-- `OAuth2Service` was missing `SessionService` injection (auth refactor gap) — fixed; now creates sessions + FREE subscription on first OAuth login
-- `AuthServiceTest` missing `AuthProfileService` mock — fixed
-- `AuthControllerTest` mocking `AuthResponse` instead of `AuthProfileResponse` — fixed
+
+- `OAuth2Service` was missing `SessionService` injection (auth refactor gap) fixed; now creates sessions + FREE subscription on first OAuth login
+- `AuthServiceTest` missing `AuthProfileService` mock fixed
+- `AuthControllerTest` mocking `AuthResponse` instead of `AuthProfileResponse` fixed
 
 ### Remaining (T093, T095)
+
 - T093: Full end-to-end checkout integration test (needs live Stripe + Testcontainers Redis)
 - T095: `quickstart.md` validation on local environment
 
 ### Key files
+
 - `UserProfileController`: `/users/me/**`
 - `SubscriptionController`: `/subscriptions/**`
 - `StripeWebhookController`: `/webhooks/stripe`

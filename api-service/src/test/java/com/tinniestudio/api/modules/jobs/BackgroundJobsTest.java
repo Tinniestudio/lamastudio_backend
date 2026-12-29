@@ -29,18 +29,29 @@ import static org.mockito.Mockito.*;
 @DisplayName("Background Jobs")
 class BackgroundJobsTest {
 
-    @Mock UploadSessionRepository uploadSessionRepo;
-    @Mock VideoAssetRepository videoAssetRepo;
-    @Mock StorageService storageService;
-    @Mock NotificationRepository notificationRepo;
-    @Mock UserSessionRepository userSessionRepo;
-    @Mock JobLogger jobLogger;
+    @Mock
+    UploadSessionRepository uploadSessionRepo;
+    @Mock
+    VideoAssetRepository videoAssetRepo;
+    @Mock
+    StorageService storageService;
+    @Mock
+    NotificationRepository notificationRepo;
+    @Mock
+    UserSessionRepository userSessionRepo;
+    @Mock
+    JobLogger jobLogger;
 
-    @InjectMocks ExpiredUploadSessionCleanupJob expiredUploadJob;
-    @InjectMocks StaleVideoAssetJob staleVideoJob;
-    @InjectMocks FailedVideoAssetCleanupJob failedVideoJob;
-    @InjectMocks NotificationCleanupJob notificationCleanupJob;
-    @InjectMocks ExpiredSessionCleanupJob expiredSessionJob;
+    @InjectMocks
+    ExpiredUploadSessionCleanupJob expiredUploadJob;
+    @InjectMocks
+    StaleVideoAssetJob staleVideoJob;
+    @InjectMocks
+    FailedVideoAssetCleanupJob failedVideoJob;
+    @InjectMocks
+    NotificationCleanupJob notificationCleanupJob;
+    @InjectMocks
+    ExpiredSessionCleanupJob expiredSessionJob;
 
     private JobExecutionLog fakeLog(String name) {
         JobExecutionLog l = new JobExecutionLog();
@@ -91,7 +102,7 @@ class BackgroundJobsTest {
 
         verify(videoAssetRepo).transitionStaleProcessingAssets(
                 eq(ProcessingStatus.PROCESSING), eq(ProcessingStatus.FAILED), any());
-        // No read-then-save: the job must never load entities and call save() —
+        // No read-then-save: the job must never load entities and call save()
         // that's exactly the race the atomic UPDATE replaces.
         verify(videoAssetRepo, never()).save(any());
         verify(jobLogger).success(any(), eq(1));

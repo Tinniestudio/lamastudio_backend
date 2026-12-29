@@ -6,17 +6,18 @@
 
 **Architecture:** Part A (backend) splits session-limit checking out of `SessionServiceImpl.createSession` and into `AuthService.login()`, which now throws a new `DeviceLimitReachedException` carrying a short-lived single-use `resolutionToken` (signed via the existing `JwtTokenProvider` key, a new "purpose" claim) plus the caller's current device list. A new public `POST /auth/login/resolve-device-limit` endpoint consumes that token, revokes the chosen session, creates the new one, and fires a `DEVICE_LOGGED_OUT` notification through the existing single `@RabbitListener`. Part B (backend) adds a self-service `POST /auth/sessions/{sessionId}/revoke` endpoint with ownership/current-session/idempotency rules. Part C (frontend) widens two response layers (`backendFetch.ts`, `ApiError`) that currently drop a 409's extra fields, fixes the `BackendUser.sessions` → `BackendUser.devices.{active,max,sessions}` type mismatch, adds a `DevicePickerModal` wired into `LoginClient.tsx`, and adds a "Manage Devices" card to `ProfilePanelSecurity.tsx`.
 
-**Tech Stack:** Spring Boot / Java / JPA / RabbitMQ / jjwt (server), Next.js / React / TypeScript / React Query (tinniestudio-client-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (frontend — no test framework in this repo).
+**Tech Stack:** Spring Boot / Java / JPA / RabbitMQ / jjwt (server), Next.js / React / TypeScript / React Query (tinniestudio-client-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (frontend no test framework in this repo).
 
 **Spec:** `docs/superpowers/specs/2026-11-11-device-login-limit-design.md`
 
 ---
 
-## Part A — Login-time device limit (409 + picker + resolve)
+## Part A Login-time device limit (409 + picker + resolve)
 
-### Task 1: `SessionServiceImpl` — remove silent eviction, expose limit-check methods
+### Task 1: `SessionServiceImpl` remove silent eviction, expose limit-check methods
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/user/service/SessionService.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/user/service/SessionServiceImpl.java`
 - Create: `server/api-service/src/test/java/com/tinniestudio/api/modules/auth/user/service/SessionServiceImplTest.java`
@@ -73,7 +74,7 @@ class SessionServiceImplTest {
     }
 
     @Test
-    @DisplayName("createSession no longer evicts — just creates, even past the old limit")
+    @DisplayName("createSession no longer evicts  just creates, even past the old limit")
     void createSession_doesNotEvictAnyoneRegardlessOfCount() {
         UUID userId = UUID.randomUUID();
         when(passwordEncoder.encode(any())).thenReturn("hashed");
@@ -213,12 +214,12 @@ In `SessionService.java`, add after `getActiveSessions`:
 
     /**
      * Self-service revoke with three rules the admin-facing revokeSession() doesn't need:
-     * (1) the session must belong to userId — a session that exists for a DIFFERENT user and one
+     * (1) the session must belong to userId  a session that exists for a DIFFERENT user and one
      *     that doesn't exist at all are deliberately indistinguishable (404 either way, so this
      *     endpoint never leaks whether a given sessionId belongs to someone else);
-     * (2) an already-revoked session is a successful no-op (idempotent — the caller's goal, "this
+     * (2) an already-revoked session is a successful no-op (idempotent  the caller's goal, "this
      *     device is signed out," is already true);
-     * (3) the caller's OWN current session (currentSessionId) cannot be revoked this way — use
+     * (3) the caller's OWN current session (currentSessionId) cannot be revoked this way  use
      *     logout instead, which also clears cookies.
      */
     void selfRevokeSession(UUID userId, UUID sessionId, UUID currentSessionId);
@@ -230,7 +231,7 @@ In `UserSessionRepository.java`, add after `findByUserIdAndIdAndRevokedFalse`:
 
 ```java
     /**
-     * Unlike findByUserIdAndIdAndRevokedFalse, this does NOT filter on revoked state — needed by
+     * Unlike findByUserIdAndIdAndRevokedFalse, this does NOT filter on revoked state  needed by
      * selfRevokeSession to distinguish "wrong owner" (empty here too) from "right owner, already
      * revoked" (present here, revoked=true), which the revoked-filtered query can't tell apart.
      */
@@ -296,7 +297,7 @@ Add these three methods after `getActiveSessions` (before the `// ── Helpers
         if (session.getId().equals(currentSessionId)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "Cannot revoke your current session this way — use logout instead");
+                    "Cannot revoke your current session this way  use logout instead");
         }
 
         session.revoke(null);
@@ -334,9 +335,10 @@ git commit -m "feat: replace silent session eviction with explicit limit-check +
 
 ---
 
-### Task 2: `JwtTokenProvider` — single-purpose device-limit resolution token
+### Task 2: `JwtTokenProvider` single-purpose device-limit resolution token
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/shared/security/jwt/JwtTokenProvider.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/auth/jwt/JwtTokenProviderTest.java`
 
@@ -379,7 +381,7 @@ Append to `JwtTokenProviderTest.java` (inside the `JwtTokenProviderTest` class):
 ./gradlew :api-service:test --tests "com.tinniestudio.api.auth.jwt.JwtTokenProviderTest"
 ```
 
-Expected: compile error — `generateDeviceLimitResolutionToken` etc. don't exist yet.
+Expected: compile error `generateDeviceLimitResolutionToken` etc. don't exist yet.
 
 - [ ] **Step 3: Implement in `JwtTokenProvider.java`**
 
@@ -397,7 +399,7 @@ Add methods after the Refresh Token section, before `// ── Expiry helpers �
     // ── Device Limit Resolution Token ────────────────────────────────────────
     // Single-use, 5-minute-lived token handed to the client in a 409 DEVICE_LIMIT_REACHED
     // response. Signed with the access-token key (no new secret needed) but carries a "purpose"
-    // claim so it can never be mistaken for — or substituted with — a real access token: an
+    // claim so it can never be mistaken for  or substituted with  a real access token: an
     // attacker who captured one couldn't use it to authenticate, only to complete the one
     // specific "pick a device to sign out" action it was issued for.
 
@@ -455,6 +457,7 @@ git commit -m "feat: add single-use device-limit resolution token to JwtTokenPro
 ### Task 3: `DeviceLimitReachedException` + `GlobalExceptionHandler` mapping
 
 **Files:**
+
 - Create: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/exception/DeviceLimitReachedException.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/shared/exception/GlobalExceptionHandler.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/shared/exception/GlobalExceptionHandlerTest.java`
@@ -495,7 +498,7 @@ Append to `GlobalExceptionHandlerTest.java` (inside the class, add imports for `
 ./gradlew :api-service:test --tests "com.tinniestudio.api.shared.exception.GlobalExceptionHandlerTest"
 ```
 
-Expected: compile error — `DeviceLimitReachedException` and `handleDeviceLimitReached` don't exist yet.
+Expected: compile error `DeviceLimitReachedException` and `handleDeviceLimitReached` don't exist yet.
 
 - [ ] **Step 3: Create the exception**
 
@@ -509,8 +512,8 @@ import java.util.List;
 /**
  * Thrown by AuthService.login() when the user is already at their subscription's device cap.
  * Carries everything the frontend's device-picker modal needs: how many devices are allowed,
- * the current list to choose from, and a single-use token that proves — without re-sending the
- * password — that whichever device gets picked next really was chosen by the same login attempt.
+ * the current list to choose from, and a single-use token that proves  without re-sending the
+ * password  that whichever device gets picked next really was chosen by the same login attempt.
  */
 public class DeviceLimitReachedException extends RuntimeException {
     private final int maxDevices;
@@ -585,13 +588,14 @@ git commit -m "feat: add DeviceLimitReachedException with 409 handler"
 ### Task 4: `DEVICE_LOGGED_OUT` notification event type
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/notification/consumer/NotificationConsumer.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/notification/consumer/NotificationConsumerTest.java`
 
 - [ ] **Step 1: Write the failing test**
 
-Add to `NotificationConsumerTest.java` (follow the existing test class's mock/setup pattern already in that file — inject the same mocks the class already has: `notificationService`, `userRepository`, `cacheService`, etc.):
+Add to `NotificationConsumerTest.java` (follow the existing test class's mock/setup pattern already in that file inject the same mocks the class already has: `notificationService`, `userRepository`, `cacheService`, etc.):
 
 ```java
     @Test
@@ -637,7 +641,7 @@ Add to `NotificationConsumerTest.java` (follow the existing test class's mock/se
     }
 ```
 
-Add `import static org.mockito.ArgumentMatchers.any;` to the test file's imports if not already present (check existing import block in that file before adding — do not duplicate).
+Add `import static org.mockito.ArgumentMatchers.any;` to the test file's imports if not already present (check existing import block in that file before adding do not duplicate).
 
 - [ ] **Step 2: Run to verify it fails**
 
@@ -645,7 +649,7 @@ Add `import static org.mockito.ArgumentMatchers.any;` to the test file's imports
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.consumer.NotificationConsumerTest"
 ```
 
-Expected: compile error — `DomainEnums.NotificationEventType.DEVICE_LOGGED_OUT` doesn't exist, and `"DEVICE_LOGGED_OUT"` isn't handled by the switch yet (so the test fails even once it compiles, since `sendNotification` is never called).
+Expected: compile error `DomainEnums.NotificationEventType.DEVICE_LOGGED_OUT` doesn't exist, and `"DEVICE_LOGGED_OUT"` isn't handled by the switch yet (so the test fails even once it compiles, since `sendNotification` is never called).
 
 - [ ] **Step 3: Add the enum value**
 
@@ -704,7 +708,7 @@ Add the new handler method after `handleContentProcessed` (before `handleBroadca
 
 ```java
     // Unlike handleBroadcast, this targets exactly one user (the one who just got signed out of
-    // a device) — no fan-out over findAllActiveUserIds(), and no dedup lock, since a given login
+    // a device)  no fan-out over findAllActiveUserIds(), and no dedup lock, since a given login
     // resolution can only ever fire this once (the resolution token is single-use, enforced in
     // AuthService before this message is even published).
     private void handleDeviceLoggedOut(Map<String, Object> message) {
@@ -743,9 +747,10 @@ git commit -m "feat: add DEVICE_LOGGED_OUT notification event, dispatched to the
 
 ---
 
-### Task 5: `AuthService.login()` — check limit before creating a session
+### Task 5: `AuthService.login()` check limit before creating a session
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/service/AuthService.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/auth/service/AuthServiceTest.java`
 
@@ -828,7 +833,7 @@ Add to `AuthServiceTest.java`. First add `@Mock private org.springframework.amqp
 ./gradlew :api-service:test --tests "com.tinniestudio.api.auth.service.AuthServiceTest"
 ```
 
-Expected: compile error (constructor arg count mismatch — `rabbitTemplate` not yet a real dependency) and/or the first new test failing because `login()` doesn't check the limit yet.
+Expected: compile error (constructor arg count mismatch `rabbitTemplate` not yet a real dependency) and/or the first new test failing because `login()` doesn't check the limit yet.
 
 - [ ] **Step 3: Add the `RabbitTemplate` dependency and the limit check**
 
@@ -918,7 +923,7 @@ Add the `resolveDeviceLimit` method right after `login()` (before `// ── Ref
         return authProfileService.getProfile(userId, newSessionId, "Login successful");
     }
 
-    // Best-effort, same non-critical-failure handling as ContentService's publish helpers — a
+    // Best-effort, same non-critical-failure handling as ContentService's publish helpers  a
     // failed notification must never block the login this method is in the middle of completing.
     private void publishDeviceLoggedOutNotification(UUID userId, String deviceName) {
         try {
@@ -939,7 +944,7 @@ Add the `resolveDeviceLimit` method right after `login()` (before `// ── Ref
     private final com.tinniestudio.api.shared.cache.CacheService cacheService;
 ```
 
-(Lombok's `@RequiredArgsConstructor` will pick this up automatically from the field — no manual constructor to edit.)
+(Lombok's `@RequiredArgsConstructor` will pick this up automatically from the field no manual constructor to edit.)
 
 - [ ] **Step 4: Update the test's constructor call**
 
@@ -974,6 +979,7 @@ git commit -m "feat: check device limit before creating a login session; add res
 ### Task 6: `ResolveDeviceLimitRequest` DTO + `AuthController`/`SecurityConfig` wiring
 
 **Files:**
+
 - Create: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/dto/ResolveDeviceLimitRequest.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/controller/AuthController.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java`
@@ -1011,7 +1017,7 @@ Add to `AuthControllerTest.java`:
 ./gradlew :api-service:test --tests "com.tinniestudio.api.auth.controller.AuthControllerTest"
 ```
 
-Expected: compile error — `ResolveDeviceLimitRequest` doesn't exist and the endpoint returns 404.
+Expected: compile error `ResolveDeviceLimitRequest` doesn't exist and the endpoint returns 404.
 
 - [ ] **Step 3: Create the DTO**
 
@@ -1063,7 +1069,7 @@ In `AuthController.java`, add the endpoint right after `login(...)`:
 
 - [ ] **Step 5: Add the public-endpoint allowlist entries**
 
-In `SecurityConfig.java`, add to `PUBLIC_ENDPOINTS` (this endpoint authenticates via the resolution token in the request body, not a session cookie, so it must be public exactly like `/auth/login` is — forgetting this entry is a known gotcha: `WebMvcTest`-based controller tests pass even without it, since they don't load the real security filter chain):
+In `SecurityConfig.java`, add to `PUBLIC_ENDPOINTS` (this endpoint authenticates via the resolution token in the request body, not a session cookie, so it must be public exactly like `/auth/login` is forgetting this entry is a known gotcha: `WebMvcTest`-based controller tests pass even without it, since they don't load the real security filter chain):
 
 ```java
         "/auth/login/resolve-device-limit",
@@ -1100,11 +1106,12 @@ git commit -m "feat: wire resolve-device-limit endpoint, allowlist it as a publi
 
 ---
 
-## Part B — Self-service device management
+## Part B Self-service device management
 
-### Task 7: `SessionController` — authenticated self-revoke endpoint
+### Task 7: `SessionController` authenticated self-revoke endpoint
 
 **Files:**
+
 - Create: `server/api-service/src/main/java/com/tinniestudio/api/modules/auth/controller/SessionController.java`
 - Create: `server/api-service/src/test/java/com/tinniestudio/api/auth/controller/SessionControllerTest.java`
 
@@ -1182,7 +1189,7 @@ class SessionControllerTest {
 ./gradlew :api-service:test --tests "com.tinniestudio.api.auth.controller.SessionControllerTest"
 ```
 
-Expected: compile error — `SessionController` doesn't exist yet.
+Expected: compile error `SessionController` doesn't exist yet.
 
 - [ ] **Step 3: Implement the controller**
 
@@ -1214,7 +1221,7 @@ public class SessionController {
 
     private final SessionService sessionService;
 
-    @Operation(summary = "Revoke one of your own sessions", description = "Signs out a specific device. Already-revoked sessions are a no-op; your own current session cannot be revoked this way — use logout instead.")
+    @Operation(summary = "Revoke one of your own sessions", description = "Signs out a specific device. Already-revoked sessions are a no-op; your own current session cannot be revoked this way  use logout instead.")
     @PostMapping("/{sessionId}/revoke")
     public ResponseEntity<Map<String, String>> revoke(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -1236,7 +1243,7 @@ public class SessionController {
 ./gradlew :api-service:test --tests "com.tinniestudio.api.auth.controller.SessionControllerTest"
 ```
 
-Expected: pass. (No `SecurityConfig` changes needed — this endpoint is authenticated by default, same as `/auth/me`.)
+Expected: pass. (No `SecurityConfig` changes needed this endpoint is authenticated by default, same as `/auth/me`.)
 
 - [ ] **Step 5: Run the full module suite**
 
@@ -1256,17 +1263,18 @@ git commit -m "feat: add authenticated self-service session revoke endpoint"
 
 ---
 
-## Part C — Frontend (tinniestudio-client-web)
+## Part C Frontend (tinniestudio-client-web)
 
 ### Task 8: Widen `backendFetch.ts` and `ApiError` to carry extra error-body fields
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/lib/server/backendFetch.ts`
 - Modify: `tinniestudio-client-web/src/lib/errors/api-error.ts`
 
 - [ ] **Step 1: Edit `backendFetch.ts`'s axios-error-mapping catch block**
 
-Both `backendFetch.ts` (server-side, in the BFF layer) and `ApiError` (browser-side) currently extract only `message` from a non-2xx backend response and discard everything else. A 409 `DEVICE_LIMIT_REACHED` response's `maxDevices`/`resolutionToken`/`devices` fields would silently vanish at the FIRST of these two layers before ever reaching the browser — this step fixes that layer.
+Both `backendFetch.ts` (server-side, in the BFF layer) and `ApiError` (browser-side) currently extract only `message` from a non-2xx backend response and discard everything else. A 409 `DEVICE_LIMIT_REACHED` response's `maxDevices`/`resolutionToken`/`devices` fields would silently vanish at the FIRST of these two layers before ever reaching the browser this step fixes that layer.
 
 Replace:
 
@@ -1303,7 +1311,7 @@ with:
       const backendErrorCode = (responseData?.error as { code?: string } | undefined)?.code;
       return {
         // Spread first so extra top-level fields the backend added (e.g. maxDevices,
-        // resolutionToken, devices on a DEVICE_LIMIT_REACHED 409) survive the proxy hop —
+        // resolutionToken, devices on a DEVICE_LIMIT_REACHED 409) survive the proxy hop
         // the explicit fields below then override with correctly-typed values.
         ...(responseData ?? {}),
         success: false,
@@ -1377,7 +1385,7 @@ type ApiErrorOptions = {
   status?: number;
   details?: Record<string, string[]>;
   // Full backend response body, for error responses that carry extra fields beyond
-  // {code, message, details} — e.g. DEVICE_LIMIT_REACHED's {maxDevices, resolutionToken, devices}.
+  // {code, message, details}  e.g. DEVICE_LIMIT_REACHED's {maxDevices, resolutionToken, devices}.
   raw?: Record<string, unknown>;
   cause?: unknown;
 };
@@ -1443,11 +1451,12 @@ git commit -m "fix: preserve full backend error body through backendFetch and Ap
 ### Task 9: Fix `BackendUser` device-shape mismatch + add device-limit types
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/types/auth.type.ts`
 
 - [ ] **Step 1: Fix the type**
 
-The backend's `AuthProfileResponse` has always returned `devices: { active, max, sessions }` (confirmed by reading `AuthProfileResponse.java`) — the frontend type's flat top-level `sessions: DeviceSession[]` field never matched what the backend actually sends, so no consumer could ever have worked against real data. Replace:
+The backend's `AuthProfileResponse` has always returned `devices: { active, max, sessions }` (confirmed by reading `AuthProfileResponse.java`) the frontend type's flat top-level `sessions: DeviceSession[]` field never matched what the backend actually sends, so no consumer could ever have worked against real data. Replace:
 
 ```ts
 export interface BackendUser {
@@ -1521,7 +1530,7 @@ export interface DeviceSession {
 }
 
 // Extra top-level fields the backend adds to a 409 DEVICE_LIMIT_REACHED response body
-// (see ApiError.raw) — picked up by LoginClient's device-picker flow.
+// (see ApiError.raw)  picked up by LoginClient's device-picker flow.
 export interface DeviceLimitErrorPayload {
   maxDevices: number;
   resolutionToken: string;
@@ -1555,6 +1564,7 @@ git commit -m "fix: correct BackendUser.sessions to the backend's real devices.{
 ### Task 10: `resolveDeviceLimit` mutation + BFF route
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/auth/constants/auth.ts`
 - Create: `tinniestudio-client-web/src/app/api/auth/login/resolve-device-limit/route.ts`
 - Modify: `tinniestudio-client-web/src/features/auth/service/mutations.ts`
@@ -1570,26 +1580,31 @@ In `auth.ts`, add to `AUTH_CONSTANTS`:
 - [ ] **Step 2: Create the BFF route**
 
 ```ts
-import backendFetch from '@/lib/server/backendFetch';
-import { AUTH_CONSTANTS } from '@/features/auth/constants/auth';
-import { buildProxyResponse, forwardCredentials } from '@/lib/server/bff';
-import { NextResponse } from 'next/server';
+import backendFetch from "@/lib/server/backendFetch";
+import { AUTH_CONSTANTS } from "@/features/auth/constants/auth";
+import { buildProxyResponse, forwardCredentials } from "@/lib/server/bff";
+import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
-  const resolutionToken = typeof body?.resolutionToken === 'string' ? body.resolutionToken : null;
-  const sessionIdToRevoke = typeof body?.sessionIdToRevoke === 'string' ? body.sessionIdToRevoke : null;
+  const resolutionToken =
+    typeof body?.resolutionToken === "string" ? body.resolutionToken : null;
+  const sessionIdToRevoke =
+    typeof body?.sessionIdToRevoke === "string" ? body.sessionIdToRevoke : null;
 
   if (!resolutionToken || !sessionIdToRevoke) {
-    const message = 'resolutionToken and sessionIdToRevoke are required';
-    return NextResponse.json({ success: false, error: { code: 'VALIDATION', message }, message }, { status: 400 });
+    const message = "resolutionToken and sessionIdToRevoke are required";
+    return NextResponse.json(
+      { success: false, error: { code: "VALIDATION", message }, message },
+      { status: 400 },
+    );
   }
 
   const resp = await backendFetch({
     url: AUTH_CONSTANTS.RESOLVE_DEVICE_LIMIT,
-    method: 'POST',
+    method: "POST",
     data: { resolutionToken, sessionIdToRevoke },
-    headers: forwardCredentials(req)
+    headers: forwardCredentials(req),
   });
 
   return buildProxyResponse(resp);
@@ -1613,10 +1628,12 @@ import type {
 ```
 
 ```ts
-export async function resolveDeviceLimit(payload: ResolveDeviceLimitRequest): Promise<LoginResponse> {
-  return bffFetch<LoginResponse>('/api/auth/login/resolve-device-limit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+export async function resolveDeviceLimit(
+  payload: ResolveDeviceLimitRequest,
+): Promise<LoginResponse> {
+  return bffFetch<LoginResponse>("/api/auth/login/resolve-device-limit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
 }
@@ -1645,17 +1662,18 @@ git commit -m "feat: add resolveDeviceLimit mutation and BFF proxy route"
 ### Task 11: `DevicePickerModal` + wire into `LoginClient.tsx`
 
 **Files:**
+
 - Create: `tinniestudio-client-web/src/features/auth/components/DevicePickerModal.tsx`
 - Modify: `tinniestudio-client-web/src/features/auth/components/LoginClient.tsx`
-- Modify: `tinniestudio-client-web/src/features/auth/service/mutations.ts` (export check only — already exported in Task 10)
+- Modify: `tinniestudio-client-web/src/features/auth/service/mutations.ts` (export check only already exported in Task 10)
 
 - [ ] **Step 1: Create the modal**
 
 ```tsx
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Laptop, Smartphone, Monitor } from 'lucide-react';
+import { useState } from "react";
+import { Laptop, Smartphone, Monitor } from "lucide-react";
 
 import {
   Dialog,
@@ -1664,9 +1682,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import type { DeviceSession } from '@/types';
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import type { DeviceSession } from "@/types";
 
 interface DevicePickerModalProps {
   open: boolean;
@@ -1680,8 +1698,13 @@ interface DevicePickerModalProps {
 
 function deviceIcon(deviceName: string) {
   const lower = deviceName.toLowerCase();
-  if (lower.includes('ios') || lower.includes('android')) return Smartphone;
-  if (lower.includes('windows') || lower.includes('macos') || lower.includes('linux')) return Laptop;
+  if (lower.includes("ios") || lower.includes("android")) return Smartphone;
+  if (
+    lower.includes("windows") ||
+    lower.includes("macos") ||
+    lower.includes("linux")
+  )
+    return Laptop;
   return Monitor;
 }
 
@@ -1694,38 +1717,43 @@ export function DevicePickerModal({
   onConfirm,
   onOpenChange,
 }: DevicePickerModalProps) {
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
+    null,
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='bg-tls-primary2 border-white/10'>
+      <DialogContent className="bg-tls-primary2 border-white/10">
         <DialogHeader>
-          <DialogTitle className='text-white'>Device limit reached</DialogTitle>
-          <DialogDescription className='text-white/60'>
-            Your plan allows {maxDevices} active device{maxDevices === 1 ? '' : 's'}. Choose one to
-            sign out to continue logging in on this device.
+          <DialogTitle className="text-white">Device limit reached</DialogTitle>
+          <DialogDescription className="text-white/60">
+            Your plan allows {maxDevices} active device
+            {maxDevices === 1 ? "" : "s"}. Choose one to sign out to continue
+            logging in on this device.
           </DialogDescription>
         </DialogHeader>
 
-        <div className='space-y-2 max-h-72 overflow-y-auto'>
-          {devices.map(device => {
+        <div className="space-y-2 max-h-72 overflow-y-auto">
+          {devices.map((device) => {
             const Icon = deviceIcon(device.deviceName);
             const isSelected = selectedSessionId === device.sessionId;
             return (
               <button
                 key={device.sessionId}
-                type='button'
+                type="button"
                 onClick={() => setSelectedSessionId(device.sessionId)}
                 className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
                   isSelected
-                    ? 'border-tls-secondary bg-tls-secondary/10'
-                    : 'border-white/10 hover:bg-white/5'
+                    ? "border-tls-secondary bg-tls-secondary/10"
+                    : "border-white/10 hover:bg-white/5"
                 }`}
               >
-                <Icon className='w-5 h-5 text-white/60 shrink-0' />
-                <div className='flex-1 min-w-0'>
-                  <p className='text-sm font-medium text-white truncate'>{device.deviceName}</p>
-                  <p className='text-xs text-white/40'>{device.ipAddress}</p>
+                <Icon className="w-5 h-5 text-white/60 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-white truncate">
+                    {device.deviceName}
+                  </p>
+                  <p className="text-xs text-white/40">{device.ipAddress}</p>
                 </div>
               </button>
             );
@@ -1733,7 +1761,7 @@ export function DevicePickerModal({
         </div>
 
         {error && (
-          <p role='alert' className='text-red-400 text-sm'>
+          <p role="alert" className="text-red-400 text-sm">
             {error}
           </p>
         )}
@@ -1743,9 +1771,11 @@ export function DevicePickerModal({
             onClick={() => selectedSessionId && onConfirm(selectedSessionId)}
             disabled={!selectedSessionId || isSubmitting}
             aria-busy={isSubmitting}
-            className='bg-tls-secondary hover:bg-tls-secondary/90 text-tls-primary rounded-sm w-full'
+            className="bg-tls-secondary hover:bg-tls-secondary/90 text-tls-primary rounded-sm w-full"
           >
-            {isSubmitting ? 'Signing out device…' : 'Sign out this device and continue'}
+            {isSubmitting
+              ? "Signing out device…"
+              : "Sign out this device and continue"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1759,21 +1789,24 @@ export function DevicePickerModal({
 Add imports:
 
 ```ts
-import { ApiError } from '@/lib/errors';
-import type { DeviceLimitErrorPayload } from '@/types';
-import { DevicePickerModal } from './DevicePickerModal';
-import { resolveDeviceLimit } from '../service/mutations';
+import { ApiError } from "@/lib/errors";
+import type { DeviceLimitErrorPayload } from "@/types";
+import { DevicePickerModal } from "./DevicePickerModal";
+import { resolveDeviceLimit } from "../service/mutations";
 ```
 
 Add state and a second mutation, right after the existing `mutation` declaration:
 
 ```ts
-  const [deviceLimitPayload, setDeviceLimitPayload] = useState<DeviceLimitErrorPayload | null>(null);
-  const [resolveError, setResolveError] = useState<string | null>(null);
+const [deviceLimitPayload, setDeviceLimitPayload] =
+  useState<DeviceLimitErrorPayload | null>(null);
+const [resolveError, setResolveError] = useState<string | null>(null);
 
-  const resolveMutation = useApiMutation(async (vars: { resolutionToken: string; sessionIdToRevoke: string }) => {
+const resolveMutation = useApiMutation(
+  async (vars: { resolutionToken: string; sessionIdToRevoke: string }) => {
     return resolveDeviceLimit(vars);
-  });
+  },
+);
 ```
 
 Replace the `catch` block in `onSubmit` from:
@@ -1810,27 +1843,29 @@ to:
 Add a handler function and render the modal. Add the handler right after `onSubmit`:
 
 ```ts
-  async function onResolveDeviceLimit(sessionIdToRevoke: string) {
-    if (!deviceLimitPayload) return;
-    setResolveError(null);
-    try {
-      const resp = await resolveMutation.mutateAsync({
-        resolutionToken: deviceLimitPayload.resolutionToken,
-        sessionIdToRevoke,
-      });
-      setAuth(resp);
-      setDeviceLimitPayload(null);
-      toast.success('Login successful!');
-      const cookieReturnTo = getReturnToFromCookie();
-      const redirectTo = getSafeReturnTo(cookieReturnTo || safeReturnTo);
-      clearReturnToCookie();
-      router.push(redirectTo);
-    } catch (err: unknown) {
-      setResolveError(
-        err instanceof Error ? err.message : 'Could not sign out that device. Please try again.'
-      );
-    }
+async function onResolveDeviceLimit(sessionIdToRevoke: string) {
+  if (!deviceLimitPayload) return;
+  setResolveError(null);
+  try {
+    const resp = await resolveMutation.mutateAsync({
+      resolutionToken: deviceLimitPayload.resolutionToken,
+      sessionIdToRevoke,
+    });
+    setAuth(resp);
+    setDeviceLimitPayload(null);
+    toast.success("Login successful!");
+    const cookieReturnTo = getReturnToFromCookie();
+    const redirectTo = getSafeReturnTo(cookieReturnTo || safeReturnTo);
+    clearReturnToCookie();
+    router.push(redirectTo);
+  } catch (err: unknown) {
+    setResolveError(
+      err instanceof Error
+        ? err.message
+        : "Could not sign out that device. Please try again.",
+    );
   }
+}
 ```
 
 Finally, render the modal right before the closing `</Card>` tag at the end of the component's JSX:
@@ -1855,7 +1890,7 @@ Finally, render the modal right before the closing `</Card>` tag at the end of t
     </Card>
 ```
 
-(This replaces the final standalone `</Card>` — keep everything else in the existing JSX unchanged.)
+(This replaces the final standalone `</Card>` keep everything else in the existing JSX unchanged.)
 
 - [ ] **Step 3: Type-check and lint**
 
@@ -1887,6 +1922,7 @@ git commit -m "feat: show device-picker modal on 409 DEVICE_LIMIT_REACHED during
 ### Task 12: `NotificationBell` deep-link for `ACCOUNT_SECURITY`
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/notifications/components/NotificationBell.tsx`
 
 - [ ] **Step 1: Add the case**
@@ -1896,10 +1932,12 @@ In `resolveHref`, add a case before `default`:
 ```ts
 function resolveHref(notification: NotificationResponse): string | null {
   switch (notification.referenceType) {
-    case 'CONTENT':
-      return notification.referenceId ? `/watch/${notification.referenceId}` : null;
-    case 'ACCOUNT_SECURITY':
-      return '/account?action=security';
+    case "CONTENT":
+      return notification.referenceId
+        ? `/watch/${notification.referenceId}`
+        : null;
+    case "ACCOUNT_SECURITY":
+      return "/account?action=security";
     default:
       return null;
   }
@@ -1927,6 +1965,7 @@ git commit -m "feat: deep-link DEVICE_LOGGED_OUT notifications to the account se
 ### Task 13: "Manage Devices" card in `ProfilePanelSecurity.tsx`
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/account/components/ProfilePanelSecurity.tsx`
 
 - [ ] **Step 1: Add the self-revoke mutation**
@@ -1934,26 +1973,34 @@ git commit -m "feat: deep-link DEVICE_LOGGED_OUT notifications to the account se
 In `tinniestudio-client-web/src/features/account/service/mutations.ts`, add:
 
 ```ts
-export async function revokeSession(sessionId: string): Promise<{ message?: string } | void> {
-  return bffFetch<{ message?: string } | void>(`/api/account/sessions/${sessionId}/revoke`, {
-    method: 'POST',
-  });
+export async function revokeSession(
+  sessionId: string,
+): Promise<{ message?: string } | void> {
+  return bffFetch<{ message?: string } | void>(
+    `/api/account/sessions/${sessionId}/revoke`,
+    {
+      method: "POST",
+    },
+  );
 }
 ```
 
-(Check the top of that file for the existing `bffFetch` import and add `revokeSession` alongside the other exported functions — do not duplicate the import.)
+(Check the top of that file for the existing `bffFetch` import and add `revokeSession` alongside the other exported functions do not duplicate the import.)
 
 Create the BFF route `tinniestudio-client-web/src/app/api/account/sessions/[sessionId]/revoke/route.ts`:
 
 ```ts
-import backendFetch from '@/lib/server/backendFetch';
-import { buildProxyResponse, forwardCredentials } from '@/lib/server/bff';
+import backendFetch from "@/lib/server/backendFetch";
+import { buildProxyResponse, forwardCredentials } from "@/lib/server/bff";
 
-export async function POST(req: Request, { params }: { params: Promise<{ sessionId: string }> }) {
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ sessionId: string }> },
+) {
   const { sessionId } = await params;
   const resp = await backendFetch({
     url: `/auth/sessions/${sessionId}/revoke`,
-    method: 'POST',
+    method: "POST",
     headers: forwardCredentials(req),
   });
 
@@ -1963,13 +2010,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ session
 
 - [ ] **Step 2: Add a `useApiMutation` hook for it**
 
-In `tinniestudio-client-web/src/features/account/service/queries.ts` or wherever the panel imports its hooks from — add to `mutations.ts` directly since this is a mutation, not a query:
+In `tinniestudio-client-web/src/features/account/service/queries.ts` or wherever the panel imports its hooks from add to `mutations.ts` directly since this is a mutation, not a query:
 
 ```ts
-import { useApiMutation } from '@/hooks';
+import { useApiMutation } from "@/hooks";
 ```
 
-(Only add this import if it isn't already imported in that file — check first.)
+(Only add this import if it isn't already imported in that file check first.)
 
 ```ts
 export function useRevokeSession() {
@@ -1982,9 +2029,9 @@ export function useRevokeSession() {
 Add imports:
 
 ```tsx
-import { useState } from 'react';
-import { Laptop, Smartphone, Monitor, LogOut } from 'lucide-react';
-import { useRevokeSession } from '../service/mutations';
+import { useState } from "react";
+import { Laptop, Smartphone, Monitor, LogOut } from "lucide-react";
+import { useRevokeSession } from "../service/mutations";
 ```
 
 (Merge `useState` into the existing React import if one already exists in the file; merge the lucide icons into the existing `lucide-react` import line rather than adding a second one.)
@@ -1992,93 +2039,103 @@ import { useRevokeSession } from '../service/mutations';
 Add state near the top of the component body, right after `const changePasswordMutation = useChangePassword();`:
 
 ```tsx
-  const [localDevices, setLocalDevices] = useState(user.devices.sessions);
-  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
-  const revokeSessionMutation = useRevokeSession();
+const [localDevices, setLocalDevices] = useState(user.devices.sessions);
+const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+const revokeSessionMutation = useRevokeSession();
 
-  const handleRevoke = async (sessionId: string) => {
-    setRevokingSessionId(sessionId);
-    try {
-      await revokeSessionMutation.mutateAsync(sessionId);
-      setLocalDevices(prev => prev.filter(d => d.sessionId !== sessionId));
-      toast.success('Device signed out');
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to sign out device';
-      toast.error(message);
-    } finally {
-      setRevokingSessionId(null);
-    }
-  };
-
-  function deviceIcon(deviceName: string) {
-    const lower = deviceName.toLowerCase();
-    if (lower.includes('ios') || lower.includes('android')) return Smartphone;
-    if (lower.includes('windows') || lower.includes('macos') || lower.includes('linux')) return Laptop;
-    return Monitor;
+const handleRevoke = async (sessionId: string) => {
+  setRevokingSessionId(sessionId);
+  try {
+    await revokeSessionMutation.mutateAsync(sessionId);
+    setLocalDevices((prev) => prev.filter((d) => d.sessionId !== sessionId));
+    toast.success("Device signed out");
+  } catch (err: unknown) {
+    const message =
+      err instanceof Error ? err.message : "Failed to sign out device";
+    toast.error(message);
+  } finally {
+    setRevokingSessionId(null);
   }
+};
+
+function deviceIcon(deviceName: string) {
+  const lower = deviceName.toLowerCase();
+  if (lower.includes("ios") || lower.includes("android")) return Smartphone;
+  if (
+    lower.includes("windows") ||
+    lower.includes("macos") ||
+    lower.includes("linux")
+  )
+    return Laptop;
+  return Monitor;
+}
 ```
 
 Add a new `Card` right after the closing `</Card>` of the "Authentication" card and before the "System Logs" `<Card>`:
 
 ```tsx
-      <Card className='bg-white/5 border-white/10 backdrop-blur-md rounded-3xl overflow-hidden'>
-        <CardHeader className='p-4 md:p-8 pb-4'>
-          <div className='flex items-center gap-3'>
-            <div className='p-2 rounded-xl bg-tls-secondary/10 border border-tls-secondary/20'>
-              <Laptop className='w-5 h-5 text-tls-secondary' />
-            </div>
-            <div>
-              <CardTitle className='text-xl font-semibold text-white font-manrope'>
-                Active Devices
-              </CardTitle>
-              <p className='text-sm text-white/40'>
-                {localDevices.length} of {user.devices.max} device
-                {user.devices.max === 1 ? '' : 's'} in use.
+<Card className="bg-white/5 border-white/10 backdrop-blur-md rounded-3xl overflow-hidden">
+  <CardHeader className="p-4 md:p-8 pb-4">
+    <div className="flex items-center gap-3">
+      <div className="p-2 rounded-xl bg-tls-secondary/10 border border-tls-secondary/20">
+        <Laptop className="w-5 h-5 text-tls-secondary" />
+      </div>
+      <div>
+        <CardTitle className="text-xl font-semibold text-white font-manrope">
+          Active Devices
+        </CardTitle>
+        <p className="text-sm text-white/40">
+          {localDevices.length} of {user.devices.max} device
+          {user.devices.max === 1 ? "" : "s"} in use.
+        </p>
+      </div>
+    </div>
+  </CardHeader>
+  <CardContent className="p-4 md:p-8 pt-4 space-y-3">
+    {localDevices.length === 0 ? (
+      <p className="text-sm text-white/40">No active devices.</p>
+    ) : (
+      localDevices.map((device) => {
+        const Icon = deviceIcon(device.deviceName);
+        return (
+          <div
+            key={device.sessionId}
+            className="flex items-center gap-4 p-4 rounded-2xl bg-white/5 border border-white/10"
+          >
+            <Icon className="w-5 h-5 text-white/60 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-white flex items-center gap-2">
+                {device.deviceName}
+                {device.current && (
+                  <span className="text-xs font-normal text-tls-secondary">
+                    This device
+                  </span>
+                )}
+              </p>
+              <p className="text-xs text-white/40">
+                {device.ipAddress} · Last active {formatDate(device.lastUsedAt)}
               </p>
             </div>
+            {!device.current && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={revokingSessionId === device.sessionId}
+                onClick={() => handleRevoke(device.sessionId)}
+                className="border-white/10 text-white/70 hover:bg-white/10 rounded-xl"
+              >
+                <LogOut className="w-4 h-4 mr-2" />
+                {revokingSessionId === device.sessionId
+                  ? "Signing out…"
+                  : "Sign out"}
+              </Button>
+            )}
           </div>
-        </CardHeader>
-        <CardContent className='p-4 md:p-8 pt-4 space-y-3'>
-          {localDevices.length === 0 ? (
-            <p className='text-sm text-white/40'>No active devices.</p>
-          ) : (
-            localDevices.map(device => {
-              const Icon = deviceIcon(device.deviceName);
-              return (
-                <div
-                  key={device.sessionId}
-                  className='flex items-center gap-4 p-4 rounded-2xl bg-white/5 border border-white/10'
-                >
-                  <Icon className='w-5 h-5 text-white/60 shrink-0' />
-                  <div className='flex-1 min-w-0'>
-                    <p className='text-sm font-semibold text-white flex items-center gap-2'>
-                      {device.deviceName}
-                      {device.current && (
-                        <span className='text-xs font-normal text-tls-secondary'>This device</span>
-                      )}
-                    </p>
-                    <p className='text-xs text-white/40'>
-                      {device.ipAddress} · Last active {formatDate(device.lastUsedAt)}
-                    </p>
-                  </div>
-                  {!device.current && (
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      disabled={revokingSessionId === device.sessionId}
-                      onClick={() => handleRevoke(device.sessionId)}
-                      className='border-white/10 text-white/70 hover:bg-white/10 rounded-xl'
-                    >
-                      <LogOut className='w-4 h-4 mr-2' />
-                      {revokingSessionId === device.sessionId ? 'Signing out…' : 'Sign out'}
-                    </Button>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
+        );
+      })
+    )}
+  </CardContent>
+</Card>
 ```
 
 - [ ] **Step 4: Type-check and lint**
@@ -2112,6 +2169,6 @@ git commit -m "feat: add self-service Manage Devices card to account security se
 
 ## Self-Review Notes
 
-- **Spec coverage:** Part A (409 response shape, resolution token, resolve endpoint, DEVICE_LOGGED_OUT notification, frontend picker modal) — Tasks 1–6, 8–11. Part B (BackendUser.devices fix, self-revoke endpoint, Manage Devices UI) — Tasks 7, 9, 13. The "passive — next API call fails" eviction behavior falls out naturally from `isSessionActive` already being checked on every authenticated request; no new code needed for that part of the spec.
-- **Plumbing fix justified:** Tasks 8 was added after tracing the exact response path and confirming TWO layers (`backendFetch.ts`, `ApiError`) silently dropped the 409's extra fields — without it, Task 11's modal would never receive `maxDevices`/`resolutionToken`/`devices` no matter how correct the backend is.
+- **Spec coverage:** Part A (409 response shape, resolution token, resolve endpoint, DEVICE_LOGGED_OUT notification, frontend picker modal) Tasks 1–6, 8–11. Part B (BackendUser.devices fix, self-revoke endpoint, Manage Devices UI) Tasks 7, 9, 13. The "passive next API call fails" eviction behavior falls out naturally from `isSessionActive` already being checked on every authenticated request; no new code needed for that part of the spec.
+- **Plumbing fix justified:** Tasks 8 was added after tracing the exact response path and confirming TWO layers (`backendFetch.ts`, `ApiError`) silently dropped the 409's extra fields without it, Task 11's modal would never receive `maxDevices`/`resolutionToken`/`devices` no matter how correct the backend is.
 - **Type consistency check:** `DeviceLimitErrorPayload` (Task 9) matches exactly what `GlobalExceptionHandler.handleDeviceLimitReached` (Task 3) puts on the response body (`maxDevices`, `resolutionToken`, `devices`). `ResolveDeviceLimitRequest` (frontend, Task 9) matches `ResolveDeviceLimitRequest` (backend DTO, Task 6) field-for-field (`resolutionToken`, `sessionIdToRevoke`). `SessionDto.deviceName/ipAddress/lastUsedAt/sessionId/current` (backend) matches `DeviceSession` (frontend) field-for-field.

@@ -38,7 +38,7 @@ public class AdminEpisodeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(episodeService.create(seasonId, req, principal));
     }
 
-    @Operation(summary = "List episodes for own (or, as admin, any) season — works regardless of content status")
+    @Operation(summary = "List episodes for own (or, as admin, any) season  works regardless of content status")
     @GetMapping
     public ResponseEntity<List<EpisodeResponse>> list(
             @PathVariable UUID seasonId,
@@ -46,7 +46,7 @@ public class AdminEpisodeController {
         return ResponseEntity.ok(episodeService.listBySeasonForOwnerOrAdmin(seasonId, principal));
     }
 
-    @Operation(summary = "Get one episode of own (or, as admin, any) season — works regardless of content status")
+    @Operation(summary = "Get one episode of own (or, as admin, any) season  works regardless of content status")
     @GetMapping("/{id}")
     public ResponseEntity<EpisodeResponse> get(
             @PathVariable UUID seasonId,
@@ -73,7 +73,7 @@ public class AdminEpisodeController {
         return ResponseEntity.ok(Map.of("message", "Episode deleted successfully"));
     }
 
-    @Operation(summary = "Reorder episodes — provide episodeIds in desired 1..N order")
+    @Operation(summary = "Reorder episodes  provide episodeIds in desired 1..N order")
     @PatchMapping("/reorder")
     public ResponseEntity<Object> reorder(
             @PathVariable UUID seasonId,

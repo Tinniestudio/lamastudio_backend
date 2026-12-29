@@ -16,7 +16,7 @@ public interface AdminSubscriptionService {
 
     AdminPlanResponse updatePlan(UUID planId, AdminPlanRequest request);
 
-    /** Soft delete — sets isActive = false. Never removes the row. */
+    /** Soft delete sets isActive = false. Never removes the row. */
     void deletePlan(UUID planId);
 
     void restorePlan(UUID planId);

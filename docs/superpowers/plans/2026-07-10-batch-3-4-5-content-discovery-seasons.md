@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the full content system — categories, homepage sections, content CRUD with Netflix-style filters, discovery endpoints, seasons, and episodes — so the platform can ingest and surface video content.
+**Goal:** Build the full content system categories, homepage sections, content CRUD with Netflix-style filters, discovery endpoints, seasons, and episodes so the platform can ingest and surface video content.
 
 **Architecture:** Feature modules under `com.tinniestudio.api.modules.*`, each with `dto/`, `repository/`, `service/`, `controller/` sub-packages, following the existing billing/user module pattern. Shared entities live in `api/shared/entity/`. DB state driven by Flyway V15–V24. Redis caching via existing `RedisConfig` CacheManager with per-cache TTL overrides.
 
@@ -13,6 +13,7 @@
 ## File Map
 
 **New migrations:**
+
 - `api-service/src/main/resources/db/migration/V15__add_slugify_function.sql`
 - `api-service/src/main/resources/db/migration/V16__add_categories.sql`
 - `api-service/src/main/resources/db/migration/V17__add_homepage_sections.sql`
@@ -25,21 +26,24 @@
 - `api-service/src/main/resources/db/migration/V24__seed_homepage_sections.sql`
 
 **Modified shared files:**
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java` — add REVIEW, REJECTED, MaturityRating, SectionType
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Category.java` — add posterUrl, displayOrder
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Content.java` — add viewCount, comingSoon, maturityRating, durationSeconds
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/WatchProgress.java` — add videoAssetId, completionPercentage, deviceType
-- `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageService.java` — add uploadFile
-- `api-service/src/main/java/com/tinniestudio/api/shared/storage/MinioStorageService.java` — implement uploadFile
-- `api-service/src/main/java/com/tinniestudio/api/shared/storage/NoOpStorageService.java` — stub uploadFile
-- `api-service/src/main/java/com/tinniestudio/api/shared/config/RedisConfig.java` — add per-cache TTL overrides
-- `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java` — add public endpoints
+
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java` add REVIEW, REJECTED, MaturityRating, SectionType
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Category.java` add posterUrl, displayOrder
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Content.java` add viewCount, comingSoon, maturityRating, durationSeconds
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/WatchProgress.java` add videoAssetId, completionPercentage, deviceType
+- `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageService.java` add uploadFile
+- `api-service/src/main/java/com/tinniestudio/api/shared/storage/MinioStorageService.java` implement uploadFile
+- `api-service/src/main/java/com/tinniestudio/api/shared/storage/NoOpStorageService.java` stub uploadFile
+- `api-service/src/main/java/com/tinniestudio/api/shared/config/RedisConfig.java` add per-cache TTL overrides
+- `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java` add public endpoints
 
 **New shared entities:**
+
 - `api-service/src/main/java/com/tinniestudio/api/shared/entity/HomepageSection.java`
 - `api-service/src/main/java/com/tinniestudio/api/shared/entity/ContentCast.java`
 
 **New category module:**
+
 - `api-service/src/main/java/com/tinniestudio/api/modules/category/dto/CreateCategoryRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/category/dto/UpdateCategoryRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/category/dto/CategoryResponse.java`
@@ -49,6 +53,7 @@
 - `api-service/src/main/java/com/tinniestudio/api/modules/category/controller/AdminCategoryController.java`
 
 **New homepage module:**
+
 - `api-service/src/main/java/com/tinniestudio/api/modules/homepage/dto/CreateSectionRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/homepage/dto/UpdateSectionRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/homepage/dto/SectionResponse.java`
@@ -58,6 +63,7 @@
 - `api-service/src/main/java/com/tinniestudio/api/modules/homepage/controller/AdminHomepageSectionController.java`
 
 **New content module:**
+
 - `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/CreateContentRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/UpdateContentRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java`
@@ -69,10 +75,12 @@
 - `api-service/src/main/java/com/tinniestudio/api/modules/content/controller/AdminContentController.java`
 
 **New discover module:**
+
 - `api-service/src/main/java/com/tinniestudio/api/modules/discover/service/DiscoverService.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/discover/controller/DiscoverController.java`
 
 **New season module:**
+
 - `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/CreateSeasonRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/UpdateSeasonRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/season/dto/SeasonResponse.java`
@@ -82,6 +90,7 @@
 - `api-service/src/main/java/com/tinniestudio/api/modules/season/controller/AdminSeasonController.java`
 
 **New episode module:**
+
 - `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/CreateEpisodeRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/UpdateEpisodeRequest.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/episode/dto/EpisodeResponse.java`
@@ -96,6 +105,7 @@
 ## Task 1: DB Migrations V15–V24
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V15__add_slugify_function.sql`
 - Create: `api-service/src/main/resources/db/migration/V16__add_categories.sql`
 - Create: `api-service/src/main/resources/db/migration/V17__add_homepage_sections.sql`
@@ -107,7 +117,7 @@
 - Create: `api-service/src/main/resources/db/migration/V23__seed_categories.sql`
 - Create: `api-service/src/main/resources/db/migration/V24__seed_homepage_sections.sql`
 
-- [ ] **Step 1: Write V15 — slugify function**
+- [ ] **Step 1: Write V15 slugify function**
 
 ```sql
 -- V15__add_slugify_function.sql
@@ -123,7 +133,7 @@ END;
 $$ LANGUAGE plpgsql IMMUTABLE;
 ```
 
-- [ ] **Step 2: Write V16 — categories table**
+- [ ] **Step 2: Write V16 categories table**
 
 ```sql
 -- V16__add_categories.sql
@@ -169,7 +179,7 @@ CREATE TRIGGER trg_category_slug
     FOR EACH ROW EXECUTE FUNCTION set_category_slug();
 ```
 
-- [ ] **Step 3: Write V17 — homepage_sections table**
+- [ ] **Step 3: Write V17 homepage_sections table**
 
 ```sql
 -- V17__add_homepage_sections.sql
@@ -187,7 +197,7 @@ CREATE TABLE IF NOT EXISTS homepage_sections (
 CREATE INDEX idx_homepage_sections_order ON homepage_sections(display_order);
 ```
 
-- [ ] **Step 4: Write V18 — contents table**
+- [ ] **Step 4: Write V18 contents table**
 
 ```sql
 -- V18__add_contents.sql
@@ -249,7 +259,7 @@ CREATE TRIGGER trg_content_slug
     FOR EACH ROW EXECUTE FUNCTION set_content_slug();
 ```
 
-- [ ] **Step 5: Write V19 — content_categories join + content_cast**
+- [ ] **Step 5: Write V19 content_categories join + content_cast**
 
 ```sql
 -- V19__add_content_associations.sql
@@ -276,7 +286,7 @@ CREATE TABLE IF NOT EXISTS content_cast (
 CREATE INDEX idx_content_cast_content ON content_cast(content_id);
 ```
 
-- [ ] **Step 6: Write V20 — seasons table**
+- [ ] **Step 6: Write V20 seasons table**
 
 ```sql
 -- V20__add_seasons.sql
@@ -297,7 +307,7 @@ CREATE TABLE IF NOT EXISTS seasons (
 CREATE INDEX idx_seasons_content_id ON seasons(content_id);
 ```
 
-- [ ] **Step 7: Write V21 — episodes table**
+- [ ] **Step 7: Write V21 episodes table**
 
 ```sql
 -- V21__add_episodes.sql
@@ -318,7 +328,7 @@ CREATE TABLE IF NOT EXISTS episodes (
 CREATE INDEX idx_episodes_season_id ON episodes(season_id);
 ```
 
-- [ ] **Step 8: Write V22 — watch_progress table**
+- [ ] **Step 8: Write V22 watch_progress table**
 
 ```sql
 -- V22__add_watch_progress.sql
@@ -344,7 +354,7 @@ CREATE UNIQUE INDEX idx_watch_progress_user_ep    ON watch_progress(user_id, epi
 CREATE UNIQUE INDEX idx_watch_progress_user_movie ON watch_progress(user_id, content_id)  WHERE episode_id IS NULL;
 ```
 
-- [ ] **Step 9: Write V23 — seed 18 categories**
+- [ ] **Step 9: Write V23 seed 18 categories**
 
 ```sql
 -- V23__seed_categories.sql
@@ -371,7 +381,7 @@ INSERT INTO categories (name, display_order) VALUES
 ON CONFLICT (name) DO NOTHING;
 ```
 
-- [ ] **Step 10: Write V24 — seed homepage sections**
+- [ ] **Step 10: Write V24 seed homepage sections**
 
 ```sql
 -- V24__seed_homepage_sections.sql
@@ -396,7 +406,7 @@ Expected: `Successfully applied 10 migrations to schema "public"` (V15–V24). N
 
 ```bash
 git add api-service/src/main/resources/db/migration/
-git commit -m "feat(db): add V15-V24 migrations — content, category, discovery schema + seeds"
+git commit -m "feat(db): add V15-V24 migrations  content, category, discovery schema + seeds"
 ```
 
 ---
@@ -404,6 +414,7 @@ git commit -m "feat(db): add V15-V24 migrations — content, category, discovery
 ## Task 2: Entity + Enum Updates + StorageService.uploadFile
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/Category.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/Content.java`
@@ -450,7 +461,7 @@ class UploadFileTests {
 ```
 
 Run: `./gradlew :api-service:test --tests "*.MinioStorageServiceTest" -i`
-Expected: FAIL — `uploadFile` not yet on interface.
+Expected: FAIL `uploadFile` not yet on interface.
 
 - [ ] **Step 2: Add uploadFile to StorageService interface**
 
@@ -497,7 +508,7 @@ public String uploadFile(String key, byte[] content, String contentType) {
 }
 ```
 
-- [ ] **Step 5: Run uploadFile tests — verify they pass**
+- [ ] **Step 5: Run uploadFile tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.MinioStorageServiceTest" -i
@@ -505,11 +516,12 @@ public String uploadFile(String key, byte[] content, String contentType) {
 
 Expected: all tests PASS (13 total including 2 new).
 
-- [ ] **Step 6: Update DomainEnums — add enums**
+- [ ] **Step 6: Update DomainEnums add enums**
 
 In `DomainEnums.java`, make the following changes:
 
 Replace `ContentStatus`:
+
 ```java
 public enum ContentStatus {
     DRAFT,
@@ -522,6 +534,7 @@ public enum ContentStatus {
 ```
 
 Add after `ContentType`:
+
 ```java
 public enum MaturityRating {
     G,
@@ -544,6 +557,7 @@ public enum SectionType {
 - [ ] **Step 7: Update Category entity**
 
 Add fields to `Category.java`:
+
 ```java
 private String posterUrl;
 
@@ -570,6 +584,7 @@ private Integer durationSeconds;
 ```
 
 Also update `@Table` indexes to include view_count:
+
 ```java
 @Table(name = "contents", indexes = {
     @Index(name = "idx_content_slug",        columnList = "slug",        unique = true),
@@ -582,6 +597,7 @@ Also update `@Table` indexes to include view_count:
 - [ ] **Step 9: Update WatchProgress entity**
 
 Add fields to `WatchProgress.java`:
+
 ```java
 private UUID videoAssetId;
 
@@ -663,7 +679,7 @@ public class ContentCast extends BaseEntity {
 }
 ```
 
-- [ ] **Step 12: Update RedisConfig — add per-cache TTL overrides**
+- [ ] **Step 12: Update RedisConfig add per-cache TTL overrides**
 
 In `RedisConfig.cacheManager()`, replace the `return` statement with:
 
@@ -705,6 +721,7 @@ git commit -m "feat(entities): update enums, entities, StorageService.uploadFile
 ## Task 3: Category Module
 
 **Files:**
+
 - Create: `dto/CreateCategoryRequest.java`, `dto/UpdateCategoryRequest.java`, `dto/CategoryResponse.java`
 - Create: `repository/CategoryRepository.java`
 - Create: `service/CategoryService.java`
@@ -827,11 +844,12 @@ class CategoryServiceTest {
 ```
 
 Run: `./gradlew :api-service:test --tests "*.CategoryServiceTest" -i`
-Expected: FAIL — classes not yet created.
+Expected: FAIL classes not yet created.
 
 - [ ] **Step 2: Create DTOs**
 
 `CreateCategoryRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.category.dto;
 
@@ -846,6 +864,7 @@ public record CreateCategoryRequest(
 ```
 
 `UpdateCategoryRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.category.dto;
 
@@ -860,6 +879,7 @@ public record UpdateCategoryRequest(
 ```
 
 `CategoryResponse.java`:
+
 ```java
 package com.tinniestudio.api.modules.category.dto;
 
@@ -1007,7 +1027,7 @@ public class CategoryService {
 }
 ```
 
-- [ ] **Step 5: Run CategoryService tests — verify they pass**
+- [ ] **Step 5: Run CategoryService tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.CategoryServiceTest" -i
@@ -1149,6 +1169,7 @@ git commit -m "feat(category): add category CRUD with multipart poster upload an
 ## Task 4: Homepage Sections Module
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/homepage/dto/CreateSectionRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/homepage/dto/UpdateSectionRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/homepage/dto/SectionResponse.java`
@@ -1214,6 +1235,7 @@ Expected: FAIL.
 - [ ] **Step 2: Create DTOs**
 
 `CreateSectionRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.homepage.dto;
 
@@ -1232,6 +1254,7 @@ public record CreateSectionRequest(
 ```
 
 `UpdateSectionRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.homepage.dto;
 
@@ -1248,6 +1271,7 @@ public record UpdateSectionRequest(
 ```
 
 `SectionResponse.java`:
+
 ```java
 package com.tinniestudio.api.modules.homepage.dto;
 
@@ -1369,7 +1393,7 @@ public class HomepageSectionService {
 }
 ```
 
-- [ ] **Step 5: Run HomepageSectionService tests — verify they pass**
+- [ ] **Step 5: Run HomepageSectionService tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.HomepageSectionServiceTest" -i
@@ -1500,6 +1524,7 @@ git commit -m "feat(homepage): add homepage sections module with admin CRUD and 
 ## Task 5: Content Module
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/CreateContentRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/UpdateContentRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/content/dto/ContentResponse.java`
@@ -1616,7 +1641,8 @@ Expected: FAIL.
 
 - [ ] **Step 2: Create DTOs**
 
-`ContentSummaryResponse.java` (list view — no cast/description):
+`ContentSummaryResponse.java` (list view no cast/description):
+
 ```java
 package com.tinniestudio.api.modules.content.dto;
 
@@ -1651,6 +1677,7 @@ public record ContentSummaryResponse(
 ```
 
 `ContentResponse.java` (full detail view):
+
 ```java
 package com.tinniestudio.api.modules.content.dto;
 
@@ -1697,6 +1724,7 @@ public record ContentResponse(
 ```
 
 `CreateContentRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.content.dto;
 
@@ -1722,6 +1750,7 @@ public record CreateContentRequest(
 ```
 
 `UpdateContentRequest.java`:
+
 ```java
 package com.tinniestudio.api.modules.content.dto;
 
@@ -1749,6 +1778,7 @@ public record UpdateContentRequest(
 - [ ] **Step 3: Create ContentRepository and ContentSpecifications**
 
 `ContentRepository.java`:
+
 ```java
 package com.tinniestudio.api.modules.content.repository;
 
@@ -1775,6 +1805,7 @@ public interface ContentRepository extends JpaRepository<Content, UUID>, JpaSpec
 ```
 
 `ContentSpecifications.java`:
+
 ```java
 package com.tinniestudio.api.modules.content.repository;
 
@@ -1979,7 +2010,7 @@ public class ContentService {
 }
 ```
 
-- [ ] **Step 5: Run ContentService tests — verify they pass**
+- [ ] **Step 5: Run ContentService tests verify they pass**
 
 ```bash
 ./gradlew :api-service:test --tests "*.ContentServiceTest" -i
@@ -2104,7 +2135,7 @@ public class AdminContentController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Approve content for processing (REVIEW → PROCESSING) — admin only")
+    @Operation(summary = "Approve content for processing (REVIEW → PROCESSING)  admin only")
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> approve(@PathVariable UUID id) {
@@ -2112,7 +2143,7 @@ public class AdminContentController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Reject content (REVIEW → REJECTED) — admin only")
+    @Operation(summary = "Reject content (REVIEW → REJECTED)  admin only")
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> reject(@PathVariable UUID id) {
@@ -2120,7 +2151,7 @@ public class AdminContentController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Publish content (PROCESSING → PUBLISHED) — admin only")
+    @Operation(summary = "Publish content (PROCESSING → PUBLISHED)  admin only")
     @PostMapping("/{id}/publish")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> publish(@PathVariable UUID id) {
@@ -2128,7 +2159,7 @@ public class AdminContentController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Archive content — admin only")
+    @Operation(summary = "Archive content  admin only")
     @PostMapping("/{id}/archive")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> archive(@PathVariable UUID id) {
@@ -2136,7 +2167,7 @@ public class AdminContentController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Toggle featured flag — admin only")
+    @Operation(summary = "Toggle featured flag  admin only")
     @PatchMapping("/{id}/feature")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> toggleFeatured(@PathVariable UUID id) {
@@ -2176,4 +2207,4 @@ git commit -m "feat(content): add content module with CRUD, status workflow, Net
 
 ---
 
-*Phase 1 complete — Tasks 1–5. Continue with Phase 2 for Tasks 6–9 (Discovery, Season, Episode modules).*
+_Phase 1 complete Tasks 1–5. Continue with Phase 2 for Tasks 6–9 (Discovery, Season, Episode modules)._

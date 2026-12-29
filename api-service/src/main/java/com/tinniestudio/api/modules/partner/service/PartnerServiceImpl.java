@@ -39,7 +39,7 @@ public class PartnerServiceImpl implements PartnerService {
 
     private PartnerProfile requireProfile(UUID userId) {
         return profileRepo.findByUserId(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("Partner profile not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Partner profile not found"));
     }
 
     @Override
@@ -52,25 +52,31 @@ public class PartnerServiceImpl implements PartnerService {
     @Transactional
     public PartnerProfileResponse updateProfile(UUID userId, UpdatePartnerProfileRequest req) {
         PartnerProfile profile = requireProfile(userId);
-        if (req.getCompanyName() != null) profile.setCompanyName(req.getCompanyName());
-        if (req.getWebsiteUrl() != null) profile.setWebsiteUrl(req.getWebsiteUrl());
-        if (req.getBio() != null) profile.setBio(req.getBio());
-        // Set after the caller completes a presigned upload (uploadType=PARTNER_LOGO) — same
+        if (req.getCompanyName() != null)
+            profile.setCompanyName(req.getCompanyName());
+        if (req.getWebsiteUrl() != null)
+            profile.setWebsiteUrl(req.getWebsiteUrl());
+        if (req.getBio() != null)
+            profile.setBio(req.getBio());
+        // Set after the caller completes a presigned upload (uploadType=PARTNER_LOGO)
+        // same
         // pattern as Content.posterUrl/thumbnailUrl. No separate multipart upload path.
-        if (req.getLogoUrl() != null) profile.setLogoUrl(req.getLogoUrl());
+        if (req.getLogoUrl() != null)
+            profile.setLogoUrl(req.getLogoUrl());
         return PartnerProfileResponse.from(profileRepo.save(profile));
     }
 
-     @Override
+    @Override
     @Transactional(readOnly = true)
     public PartnerDashboardResponse getDashboard(UUID userId) {
         requireProfile(userId);
-        long published  = contentRepo.countByCreatedByAndStatus(userId, ContentStatus.PUBLISHED);
-        long inReview   = contentRepo.countByCreatedByAndStatus(userId, ContentStatus.REVIEW);
-        long processing = videoAssetRepo.countByContent_CreatedByAndProcessingStatus(userId, ProcessingStatus.PROCESSING);
-        Long viewsLong  = contentRepo.sumViewCountByCreatedBy(userId);
+        long published = contentRepo.countByCreatedByAndStatus(userId, ContentStatus.PUBLISHED);
+        long inReview = contentRepo.countByCreatedByAndStatus(userId, ContentStatus.REVIEW);
+        long processing = videoAssetRepo.countByContent_CreatedByAndProcessingStatus(userId,
+                ProcessingStatus.PROCESSING);
+        Long viewsLong = contentRepo.sumViewCountByCreatedBy(userId);
         long totalViews = viewsLong != null ? viewsLong : 0L;
-        Long watchLong  = contentRepo.sumWatchTimeSecondsByCreatedBy(userId);
+        Long watchLong = contentRepo.sumWatchTimeSecondsByCreatedBy(userId);
         long totalWatch = watchLong != null ? watchLong : 0L;
 
         return new PartnerDashboardResponse(published, inReview, processing, totalViews, totalWatch);
@@ -80,32 +86,37 @@ public class PartnerServiceImpl implements PartnerService {
     @Transactional(readOnly = true)
     public Page<PartnerUploadSummaryResponse> getUploads(UUID userId, Pageable pageable) {
         return uploadSessionRepo.findByUserIdOrderByCreatedAtDesc(userId, pageable)
-            .map(PartnerUploadSummaryResponse::from);
+                .map(PartnerUploadSummaryResponse::from);
     }
 
     @Override
     @Transactional
     public PartnerProfileResponse adminUpdateProfile(UUID userId, AdminUpdatePartnerProfileRequest req, UUID adminId) {
         PartnerProfile profile = requireProfile(userId);
-        if (req.getIsVerified() != null) profile.setIsVerified(req.getIsVerified());
-        if (req.getRevenueSharePercentage() != null) profile.setRevenueSharePercentage(req.getRevenueSharePercentage());
+        if (req.getIsVerified() != null)
+            profile.setIsVerified(req.getIsVerified());
+        if (req.getRevenueSharePercentage() != null)
+            profile.setRevenueSharePercentage(req.getRevenueSharePercentage());
         PartnerProfileResponse response = PartnerProfileResponse.from(profileRepo.save(profile));
         auditLogService.log("PARTNER_PROFILE_UPDATED_BY_ADMIN", adminId, "PARTNER_PROFILE", userId, null, null);
         return response;
     }
 
     // -----------------------------------------------------------------------
-    // Content — merged listing + management (CLAUDE.md Batch 13 #7/#8/#10):
-    // filter/search/sort via one flexible GET, POST to create, PATCH to update, always scoped to
-    // the calling partner's own content, mapped through the partner-only PartnerContentResponse.
+    // Content merged listing + management (CLAUDE.md Batch 13 #7/#8/#10):
+    // filter/search/sort via one flexible GET, POST to create, PATCH to update,
+    // always scoped to
+    // the calling partner's own content, mapped through the partner-only
+    // PartnerContentResponse.
     // -----------------------------------------------------------------------
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PartnerContentResponse> listContents(UUID partnerId, ContentStatus status, String q, Pageable pageable) {
+    public Page<PartnerContentResponse> listContents(UUID partnerId, ContentStatus status, String q,
+            Pageable pageable) {
         Specification<Content> spec = ContentSpecifications.hasCreatedBy(partnerId)
-            .and(ContentSpecifications.hasStatus(status))
-            .and(ContentSpecifications.titleContains(q));
+                .and(ContentSpecifications.hasStatus(status))
+                .and(ContentSpecifications.titleContains(q));
         return contentRepo.findAll(spec, pageable).map(PartnerContentResponse::from);
     }
 
@@ -131,14 +142,18 @@ public class PartnerServiceImpl implements PartnerService {
     }
 
     /**
-     * 404 (not 403) on a content id the caller doesn't own — same enumeration-safe pattern as
-     * AdminContentController.assertOwnedByCallerOrAdmin and AnalyticsServiceImpl's ownership
-     * checks: a partner probing other partners' content ids can't distinguish "doesn't exist"
+     * 404 (not 403) on a content id the caller doesn't own same enumeration-safe
+     * pattern as
+     * AdminContentController.assertOwnedByCallerOrAdmin and AnalyticsServiceImpl's
+     * ownership
+     * checks: a partner probing other partners' content ids can't distinguish
+     * "doesn't exist"
      * from "exists but isn't yours".
      */
     private Content requireOwnedContent(UUID partnerId, UUID contentId) {
         Content content = contentRepo.findById(contentId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
         if (!partnerId.equals(content.getCreatedBy())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId);
         }

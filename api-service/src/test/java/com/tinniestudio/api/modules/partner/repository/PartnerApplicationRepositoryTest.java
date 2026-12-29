@@ -22,10 +22,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression test for PartnerApplicationServiceImpl.apply's upsert logic: findByUserId must
- * resolve to exactly one row per user once the reuse-the-same-row fix is in place (previously
- * apply() blindly inserted, so a user could accumulate multiple rows — this proves the new
- * single-row-per-user invariant holds at the repository layer, independent of the service's
+ * Regression test for PartnerApplicationServiceImpl.apply's upsert logic:
+ * findByUserId must
+ * resolve to exactly one row per user once the reuse-the-same-row fix is in
+ * place (previously
+ * apply() blindly inserted, so a user could accumulate multiple rows this
+ * proves the new
+ * single-row-per-user invariant holds at the repository layer, independent of
+ * the service's
  * own logic being correct).
  */
 @DataJpaTest
@@ -50,8 +54,10 @@ class PartnerApplicationRepositoryTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private PartnerApplicationRepository applicationRepo;
-    @Autowired private UserRepository userRepo;
+    @Autowired
+    private PartnerApplicationRepository applicationRepo;
+    @Autowired
+    private UserRepository userRepo;
 
     private UUID newUser() {
         User user = new User();
@@ -89,7 +95,7 @@ class PartnerApplicationRepositoryTest {
         applicationRepo.saveAndFlush(saved);
 
         long countForUser = applicationRepo.findByUserId(userId)
-            .map(a -> 1L).orElse(0L);
+                .map(a -> 1L).orElse(0L);
         assertThat(countForUser).isEqualTo(1L);
         assertThat(applicationRepo.findByUserId(userId).get().getCompanyName()).isEqualTo("Second Attempt");
         assertThat(applicationRepo.findByUserId(userId).get().getId()).isEqualTo(saved.getId());

@@ -33,7 +33,8 @@ class CardSetupRequiredMigrationTest {
 
     @Test
     void existingUsersAreBackfilledExempt_newUsersDefaultRequired() throws Exception {
-        // Migrate to the version immediately before the one under test, then seed data that
+        // Migrate to the version immediately before the one under test, then seed data
+        // that
         // represents accounts which already existed when V60 ships.
         flywayTo("59").migrate();
 
@@ -42,11 +43,14 @@ class CardSetupRequiredMigrationTest {
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("INSERT INTO users (id, email) VALUES ('" + legacyWithProfile + "', 'legacy-with-profile@example.com')");
+                Statement stmt = conn.createStatement()) {
+            stmt.execute("INSERT INTO users (id, email) VALUES ('" + legacyWithProfile
+                    + "', 'legacy-with-profile@example.com')");
             stmt.execute("INSERT INTO user_profiles (user_id) VALUES ('" + legacyWithProfile + "')");
-            stmt.execute("INSERT INTO users (id, email) VALUES ('" + legacyWithoutProfile + "', 'legacy-without-profile@example.com')");
-            // legacyWithoutProfile intentionally gets no user_profiles row — simulates the lazy-creation gap.
+            stmt.execute("INSERT INTO users (id, email) VALUES ('" + legacyWithoutProfile
+                    + "', 'legacy-without-profile@example.com')");
+            // legacyWithoutProfile intentionally gets no user_profiles row simulates the
+            // lazy-creation gap.
         }
 
         // Now apply V60.
@@ -54,24 +58,26 @@ class CardSetupRequiredMigrationTest {
 
         try (Connection conn = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-             Statement stmt = conn.createStatement()) {
+                Statement stmt = conn.createStatement()) {
             ResultSet rs1 = stmt.executeQuery(
-                "SELECT card_setup_required FROM user_profiles WHERE user_id = '" + legacyWithProfile + "'");
+                    "SELECT card_setup_required FROM user_profiles WHERE user_id = '" + legacyWithProfile + "'");
             assertThat(rs1.next()).isTrue();
             assertThat(rs1.getBoolean("card_setup_required")).isFalse();
 
             ResultSet rs2 = stmt.executeQuery(
-                "SELECT card_setup_required FROM user_profiles WHERE user_id = '" + legacyWithoutProfile + "'");
+                    "SELECT card_setup_required FROM user_profiles WHERE user_id = '" + legacyWithoutProfile + "'");
             assertThat(rs2.next()).isTrue();
             assertThat(rs2.getBoolean("card_setup_required")).isFalse();
 
-            // A brand-new user created after V60 ships gets a profile with no explicit value —
-            // the column default (TRUE) must apply, proving new signups still require a card.
+            // A brand-new user created after V60 ships gets a profile with no explicit
+            // value
+            // the column default (TRUE) must apply, proving new signups still require a
+            // card.
             UUID newUser = UUID.randomUUID();
             stmt.execute("INSERT INTO users (id, email) VALUES ('" + newUser + "', 'new-user@example.com')");
             stmt.execute("INSERT INTO user_profiles (user_id) VALUES ('" + newUser + "')");
             ResultSet rs3 = stmt.executeQuery(
-                "SELECT card_setup_required FROM user_profiles WHERE user_id = '" + newUser + "'");
+                    "SELECT card_setup_required FROM user_profiles WHERE user_id = '" + newUser + "'");
             assertThat(rs3.next()).isTrue();
             assertThat(rs3.getBoolean("card_setup_required")).isTrue();
         }

@@ -95,9 +95,9 @@ class AuthIntegrationTest {
         String email = "integration+register@example.com";
         RegisterRequest request = buildRegisterRequest(email);
 
-    mockMvc.perform(postWithContext("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+        mockMvc.perform(postWithContext("/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated());
 
         assertThat(userRepository.findByEmail(email.toLowerCase())).isPresent();
@@ -114,12 +114,12 @@ class AuthIntegrationTest {
         login.setEmail(email);
         login.setPassword(password);
 
-    mockMvc.perform(postWithContext("/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(login)))
-        .andExpect(status().isOk())
-        .andExpect(cookie().exists("access_token"))
-        .andExpect(cookie().exists("refresh_token"));
+        mockMvc.perform(postWithContext("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isOk())
+                .andExpect(cookie().exists("access_token"))
+                .andExpect(cookie().exists("refresh_token"));
     }
 
     @Test
@@ -134,8 +134,8 @@ class AuthIntegrationTest {
         login.setPassword(password);
 
         MvcResult loginResult = mockMvc.perform(postWithContext("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(login)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isOk())
                 .andReturn();
 
@@ -153,15 +153,19 @@ class AuthIntegrationTest {
         RegisterRequest request = buildRegisterRequest(email);
         request.setPassword(password);
         MvcResult result = mockMvc.perform(postWithContext("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andReturn();
 
-        // Registration auto-authenticates and creates a session, consuming one device slot.
-        // This helper's callers test the LOGIN endpoint next, on a fresh explicit login — log the
-        // registration session out immediately so it doesn't compete for a slot against that
-        // login on a single-device test plan (a real registering user never leaves this throwaway
+        // Registration auto-authenticates and creates a session, consuming one device
+        // slot.
+        // This helper's callers test the LOGIN endpoint next, on a fresh explicit login
+        // log the
+        // registration session out immediately so it doesn't compete for a slot against
+        // that
+        // login on a single-device test plan (a real registering user never leaves this
+        // throwaway
         // session alive the way this test setup incidentally would).
         mockMvc.perform(postWithContext("/auth/logout").cookie(result.getResponse().getCookies()));
     }

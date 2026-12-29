@@ -108,7 +108,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // Stripe Customer
         // that was actually created for THIS user. Checked unconditionally against
         // Stripe Customer
-        // metadata (set at creation time in startPaymentSetup) — not merely against
+        // metadata (set at creation time in startPaymentSetup) not merely against
         // whatever happens
         // to already be stored on an existing row, which fails open whenever that
         // column is null
@@ -179,7 +179,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // Retry-with-new-card: update the saved method and, if the paid-through period
         // has already
         // elapsed or the last renewal failed, attempt a fresh charge before access is
-        // restored —
+        // restored
         // otherwise paymentSetup flipping to true would grant access without ever
         // actually billing
         // the new card (mirrors enableCard's periodExpired check).
@@ -217,7 +217,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .orElseThrow(() -> new ResourceNotFoundException("No subscription found"));
 
         // An account that never completed card setup (no Stripe customer/payment method
-        // at all —
+        // at all
         // e.g. a grandfathered legacy subscriber, see
         // docs/superpowers/specs/2026-10-26-legacy-
         // card-setup-grandfathering-design.md) has nothing to "re-enable." Without this
@@ -226,7 +226,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // normal
         // PAST_DUE status update by processRenewal, and this method would return
         // successfully
-        // anyway — the client then shows "Card re-enabled!" for a card that was never
+        // anyway the client then shows "Card re-enabled!" for a card that was never
         // added.
         if (sub.getStripeCustomerId() == null || sub.getStripePaymentMethodId() == null) {
             throw new BadRequestException("No card on file to re-enable add a new card instead");
@@ -244,7 +244,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 user.getFirstName() != null ? user.getFirstName() : user.getEmail()));
 
         if (expired) {
-            // Auto-renew is already turned back on and saved above — a renewal-charge
+            // Auto-renew is already turned back on and saved above a renewal-charge
             // failure here
             // (Stripe outage, declined card, etc.) shouldn't turn "re-enable my card" into
             // a 500 for
@@ -274,13 +274,13 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         processRenewal(sub.getId());
         // processRenewal() doesn't throw or otherwise signal failure if the retried
         // charge is
-        // declined again — it swallows that into a PAST_DUE status + log.warn. This
+        // declined again it swallows that into a PAST_DUE status + log.warn. This
         // email fires
         // unconditionally after processRenewal() returns, mirroring the frontend's
         // pre-existing
         // "Payment succeeded!" toast, which has the exact same
         // always-fires-if-no-exception
-        // behavior. Not fixed here — a pre-existing quirk, out of scope for this
+        // behavior. Not fixed here a pre-existing quirk, out of scope for this
         // migration.
         userRepository.findById(userId).ifPresent(user -> emailService.sendPaymentSucceededEmail(user.getEmail(),
                 user.getFirstName() != null ? user.getFirstName() : user.getEmail()));
@@ -339,7 +339,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // The card-required-before-access policy (V59, 2026-10-18) only applies to
         // accounts
         // created after it shipped. V60 backfilled every pre-existing user's profile to
-        // cardSetupRequired=false, so this flag — not isFreePlan/paymentSetup alone —
+        // cardSetupRequired=false, so this flag not isFreePlan/paymentSetup alone
         // is what
         // actually distinguishes a genuinely new blocked signup from a grandfathered
         // legacy
@@ -356,7 +356,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             blockReason = "PAST_DUE";
             hasAccess = false;
         } else if (periodExpired) {
-            // Elapsed paid-through period blocks access regardless of paymentSetup —
+            // Elapsed paid-through period blocks access regardless of paymentSetup
             // otherwise
             // adding a new card (which flips paymentSetup to true) would grant access even
             // if the
@@ -400,7 +400,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     // never the
     // caller's already-succeeded changes (e.g. confirmPaymentSetup's card save, or
     // enableCard's
-    // auto-renew flip) — see applyPaymentMethod/enableCard's try/catch around the
+    // auto-renew flip) see applyPaymentMethod/enableCard's try/catch around the
     // call to this.
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void processRenewal(UUID subscriptionId) {
@@ -417,8 +417,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // job runs if one exceeds its lock duration) may have already advanced
         // nextRenewalAt into
         // the future by the time this call acquires the row lock above. Re-checking
-        // here — rather
-        // than trusting the batch SELECT that happened before the lock — prevents a
+        // here rather
+        // than trusting the batch SELECT that happened before the lock prevents a
         // stale duplicate
         // call from charging the card a second time for the same period: the
         // idempotency key is
@@ -427,7 +427,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // different key and genuinely double-charge instead of being deduplicated by
         // Stripe.
         if (sub.getNextRenewalAt() != null && sub.getNextRenewalAt().isAfter(Instant.now())) {
-            log.info("Subscription {} already renewed (nextRenewalAt is in the future) — "
+            log.info("Subscription {} already renewed (nextRenewalAt is in the future)  "
                     + "skipping duplicate processRenewal call", subscriptionId);
             return;
         }
@@ -437,7 +437,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             if (newPlan != null) {
                 sub.setPlan(newPlan);
             } else {
-                log.warn("Subscription {} had pendingPlanId {} that no longer resolves to a plan — "
+                log.warn("Subscription {} had pendingPlanId {} that no longer resolves to a plan  "
                         + "switch dropped, staying on the current plan", subscriptionId, sub.getPendingPlanId());
             }
             sub.setPendingPlanId(null);
@@ -451,7 +451,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         long amountCents = amount.multiply(BigDecimal.valueOf(100)).longValue();
         // nextRenewalAt is null for any row created before
         // V59__add_recurring_billing_fields.sql
-        // added the column (no backfill ran) — the dedup guard above already treats
+        // added the column (no backfill ran) the dedup guard above already treats
         // null as "not
         // in the future" (i.e. proceed), so mirror that here instead of dereferencing
         // it directly.
@@ -474,7 +474,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             // reached once
             // nextRenewalAt <= now (see the dedup guard above), so "on time" and "lapsed"
             // renewals
-            // both land here with nextRenewalAt in the past — for an on-time renewal that's
+            // both land here with nextRenewalAt in the past for an on-time renewal that's
             // just the
             // cron's processing lag (minutes/hours), but for a subscription that lapsed
             // (declined
@@ -517,7 +517,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             sub.setPendingDiscountAmount(null);
             // The new paid-through period is always N days from the moment the charge
             // actually
-            // succeeded, not from the (possibly long-stale) nextRenewalAt — see the comment
+            // succeeded, not from the (possibly long-stale) nextRenewalAt see the comment
             // above
             // for why this is important. N is configurable
             // (app.subscription.renewal-period-days,
@@ -531,9 +531,22 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             subscriptionRepository.save(sub);
             log.info("Renewal succeeded: subscriptionId={}, nextRenewalAt={}", subscriptionId, sub.getNextRenewalAt());
         } else {
+            // Only notify on the transition into PAST_DUE, not on every subsequent daily
+            // retry attempt while the card is still bad the retry query
+            // (findByAutoRenewTrueAndNextRenewalAtLessThanEqual) doesn't filter by status
+            // and nextRenewalAt isn't advanced on failure, so this branch runs again every
+            // day until the user fixes their card; without this guard they'd get a fresh
+            // "payment failed" email every single day.
+            boolean alreadyPastDue = sub.getStatus() == SubscriptionStatus.PAST_DUE;
             sub.setStatus(SubscriptionStatus.PAST_DUE);
             subscriptionRepository.save(sub);
             log.warn("Renewal failed: subscriptionId={}, reason={}", subscriptionId, result.failureReason());
+            if (!alreadyPastDue) {
+                userRepository.findById(sub.getUserId())
+                        .ifPresent(user -> emailService.sendPaymentFailedEmail(user.getEmail(),
+                                user.getFirstName() != null ? user.getFirstName() : user.getEmail(),
+                                plan.getName(), result.failureReason()));
+            }
         }
     }
 
@@ -554,8 +567,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     /**
      * Shared by confirmPaymentSetup's existing-subscription branch and the
      * setup_intent.succeeded
-     * webhook safety net. Re-triggers a real renewal attempt — not just a flag flip
-     * — whenever the
+     * webhook safety net. Re-triggers a real renewal attempt not just a flag flip
+     * whenever the
      * paid period already expired or the last renewal failed, so access is never
      * restored without
      * an actual successful charge (see the security-review fix in Tasks 4-5).
@@ -573,7 +586,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         });
         if (periodExpired || sub.getStatus() == SubscriptionStatus.PAST_DUE) {
             // The card itself is already saved above (stripePaymentMethodId +
-            // paymentSetup=true) —
+            // paymentSetup=true)
             // don't let a renewal-charge failure here undo that and turn "I added my card"
             // into a
             // generic 500. processRenewal runs in its own REQUIRES_NEW transaction, so a
@@ -593,7 +606,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     /**
-     * Only SILVER/GOLD are user-selectable — FREE is system-assigned, and any other
+     * Only SILVER/GOLD are user-selectable FREE is system-assigned, and any other
      * plan isn't
      * meant to be chosen directly. Enforced wherever a user supplies a planId
      * (initial card setup,

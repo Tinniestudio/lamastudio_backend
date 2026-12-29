@@ -26,7 +26,7 @@ import java.util.UUID;
 @RequestMapping("/admin/tickets")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
-@Tag(name = "Admin Support Tickets", description = "Any admin (SUPER_ADMIN, MODERATOR, or SUPPORT) can view and reply to any ticket — no per-agent assignment.")
+@Tag(name = "Admin Support Tickets", description = "Any admin (SUPER_ADMIN, MODERATOR, or SUPPORT) can view and reply to any ticket  no per-agent assignment.")
 public class AdminTicketController {
 
     private final AdminTicketService adminTicketService;

@@ -7,7 +7,7 @@
 #   ./scripts/seed-dev-data.sh
 #   BASE_URL=http://localhost:8080/api/v1 ./scripts/seed-dev-data.sh
 #
-# Requires: curl, jq. Requires an admin account to exist — bootstrap one first if needed:
+# Requires: curl, jq. Requires an admin account to exist  bootstrap one first if needed:
 #   curl -X POST $BASE_URL/auth/admin/bootstrap -H "Content-Type: application/json" \
 #     -d '{"bootstrapToken":"<ADMIN_BOOTSTRAP_TOKEN from .env>","email":"admin@tinniestudio.com","password":"AdminPass123!"}'
 
@@ -21,10 +21,10 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 log() { echo "[seed] $*"; }
 
-# jar <name> — path to a dedicated cookie jar so each persona's session stays isolated
+# jar <name>  path to a dedicated cookie jar so each persona's session stays isolated
 jar() { echo "$TMP_DIR/cookies-$1.txt"; }
 
-# api <jar-name> <method> <path> <json-body>  — prints response body, exits non-zero on network error
+# api <jar-name> <method> <path> <json-body>   prints response body, exits non-zero on network error
 api() {
   local jarname="$1" method="$2" path="$3" body="${4:-}"
   local args=(-s -X "$method" "$BASE_URL$path" -H "Content-Type: application/json" -c "$(jar "$jarname")" -b "$(jar "$jarname")")
@@ -58,7 +58,7 @@ for persona in "${VIEWERS[@]}" "$PARTNER_USER"; do
   log "Registering $email"
   resp=$(api "$persona" POST /auth/register "{\"email\":\"$email\",\"password\":\"SeedPass1!\",\"firstName\":\"${persona^}\",\"lastName\":\"Seed\"}")
   if [ "$(echo "$resp" | jq -r '.success // "null"')" != "true" ]; then
-    # Already registered from a previous run — log in instead.
+    # Already registered from a previous run  log in instead.
     resp=$(api "$persona" POST /auth/login "{\"email\":\"$email\",\"password\":\"SeedPass1!\"}")
     require_ok "$resp" "login $persona (already registered)"
   fi
@@ -75,7 +75,7 @@ if [ "$(echo "$apply_resp" | jq -r '.success // "null"')" = "true" ]; then
   approve_resp=$(api admin POST "/admin/partner-applications/$application_id/approve" "")
   require_ok "$approve_resp" "approve partner application"
 else
-  log "partner1 already has a pending/approved application — skipping apply step"
+  log "partner1 already has a pending/approved application  skipping apply step"
 fi
 
 # Re-login partner1 so the JWT picks up the newly granted ROLE_PARTNER
@@ -133,7 +133,7 @@ for persona in "${VIEWERS[@]}"; do
 done
 log "Viewers favorited movie1 + series1"
 
-api viewer1 POST "/contents/$movie1_id/reviews" '{"rating":5,"body":"Loved the heist twist — seed data review."}' >/dev/null
+api viewer1 POST "/contents/$movie1_id/reviews" '{"rating":5,"body":"Loved the heist twist  seed data review."}' >/dev/null
 api viewer2 POST "/contents/$movie1_id/reviews" '{"rating":4,"body":"Solid, would watch again."}' >/dev/null
 api viewer1 POST "/contents/$movie2_id/reviews" '{"rating":3,"body":"A few good laughs."}' >/dev/null
 log "Viewers left reviews on movie1 and movie2"

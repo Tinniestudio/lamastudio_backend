@@ -14,21 +14,22 @@
 
 ## File Structure
 
-- Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/UserProfile.java` — new field.
-- Create: `api-service/src/main/resources/db/migration/V60__add_card_setup_required.sql` — backfill migration.
-- Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java:261-272` — gate the `NEEDS_SETUP` branch on the new flag.
-- Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java` — two new cases in the `GetSubscriptionStatus` nested class.
-- Create: `api-service/src/test/java/com/tinniestudio/api/modules/billing/migration/CardSetupRequiredMigrationTest.java` — verifies the backfill against a real Postgres.
-- Modify: `tinniestudio-client-web/src/features/auth/components/AuthGuard.tsx` — narrow the redirect condition.
-- Create: `tinniestudio-client-web/src/features/account/components/CardSetupNudge.tsx` — the non-blocking banner.
-- Modify: `tinniestudio-client-web/src/app/(root)/(protected)/layout.tsx` — render the banner above `children`.
-- Modify: `tinniestudio-client-web/src/features/account/components/ProfilePanelSubscription.tsx` — add the "Add a Card" entry point the banner links to (Task 9, added after code review surfaced the gap).
+- Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/UserProfile.java` new field.
+- Create: `api-service/src/main/resources/db/migration/V60__add_card_setup_required.sql` backfill migration.
+- Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java:261-272` gate the `NEEDS_SETUP` branch on the new flag.
+- Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java` two new cases in the `GetSubscriptionStatus` nested class.
+- Create: `api-service/src/test/java/com/tinniestudio/api/modules/billing/migration/CardSetupRequiredMigrationTest.java` verifies the backfill against a real Postgres.
+- Modify: `tinniestudio-client-web/src/features/auth/components/AuthGuard.tsx` narrow the redirect condition.
+- Create: `tinniestudio-client-web/src/features/account/components/CardSetupNudge.tsx` the non-blocking banner.
+- Modify: `tinniestudio-client-web/src/app/(root)/(protected)/layout.tsx` render the banner above `children`.
+- Modify: `tinniestudio-client-web/src/features/account/components/ProfilePanelSubscription.tsx` add the "Add a Card" entry point the banner links to (Task 9, added after code review surfaced the gap).
 
 ---
 
 ### Task 1: Add `cardSetupRequired` to `UserProfile`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/UserProfile.java`
 
 - [x] **Step 1: Add the field**
@@ -60,6 +61,7 @@ git commit -m "feat: add UserProfile.cardSetupRequired field"
 ### Task 2: Flyway migration to backfill existing users
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V60__add_card_setup_required.sql`
 
 - [x] **Step 1: Write the migration**
@@ -84,14 +86,14 @@ LEFT JOIN user_profiles p ON p.user_id = u.id
 WHERE p.user_id IS NULL;
 ```
 
-Note the ordering: `UPDATE ... SET card_setup_required = FALSE` with no `WHERE` clause runs before the `INSERT`, so it only ever touches rows that existed before this migration — the newly inserted rows are added after, already `FALSE`, and are not re-touched.
+Note the ordering: `UPDATE ... SET card_setup_required = FALSE` with no `WHERE` clause runs before the `INSERT`, so it only ever touches rows that existed before this migration the newly inserted rows are added after, already `FALSE`, and are not re-touched.
 
 - [x] **Step 2: Verify the migration runs cleanly against a disposable DB**
 
-Run: `cd api-service && ../gradlew flywayMigrate -Dflyway.url=jdbc:postgresql://localhost:5432/tinniestudio_dev -Dflyway.user=<local-dev-user> -Dflyway.password=<local-dev-password>` (use whatever local Postgres the repo's existing dev setup already points at — check `api-service/src/main/resources/application.yml` / `.env` for the actual datasource if these placeholders don't match).
+Run: `cd api-service && ../gradlew flywayMigrate -Dflyway.url=jdbc:postgresql://localhost:5432/tinniestudio_dev -Dflyway.user=<local-dev-user> -Dflyway.password=<local-dev-password>` (use whatever local Postgres the repo's existing dev setup already points at check `api-service/src/main/resources/application.yml` / `.env` for the actual datasource if these placeholders don't match).
 Expected: `Successfully applied 1 migration to schema "public", now at version v60`.
 
-If there's no convenient local Postgres to hand, skip this step — Task 3's Testcontainers test exercises the same SQL and is the real verification.
+If there's no convenient local Postgres to hand, skip this step Task 3's Testcontainers test exercises the same SQL and is the real verification.
 
 - [x] **Step 3: Commit**
 
@@ -105,6 +107,7 @@ git commit -m "feat: add V60 migration backfilling card_setup_required for exist
 ### Task 3: Migration backfill test (Testcontainers)
 
 **Files:**
+
 - Create: `api-service/src/test/java/com/tinniestudio/api/modules/billing/migration/CardSetupRequiredMigrationTest.java`
 
 This test runs Flyway up to V59 directly (not via Spring Boot autoconfiguration, which always migrates to latest), inserts rows simulating pre-existing legacy data, then migrates to V60 and checks the backfill. There's no existing precedent in this repo for a versioned-migration-step test (existing Testcontainers tests like `EpisodeSlugTriggerTest` always run to latest via `@DataJpaTest`), so this uses the Flyway Java API directly instead.
@@ -160,7 +163,7 @@ class CardSetupRequiredMigrationTest {
             stmt.execute("INSERT INTO users (id, email) VALUES ('" + legacyWithProfile + "', 'legacy-with-profile@example.com')");
             stmt.execute("INSERT INTO user_profiles (user_id) VALUES ('" + legacyWithProfile + "')");
             stmt.execute("INSERT INTO users (id, email) VALUES ('" + legacyWithoutProfile + "', 'legacy-without-profile@example.com')");
-            // legacyWithoutProfile intentionally gets no user_profiles row — simulates the lazy-creation gap.
+            // legacyWithoutProfile intentionally gets no user_profiles row  simulates the lazy-creation gap.
         }
 
         // Now apply V60.
@@ -179,7 +182,7 @@ class CardSetupRequiredMigrationTest {
             assertThat(rs2.next()).isTrue();
             assertThat(rs2.getBoolean("card_setup_required")).isFalse();
 
-            // A brand-new user created after V60 ships gets a profile with no explicit value —
+            // A brand-new user created after V60 ships gets a profile with no explicit value
             // the column default (TRUE) must apply, proving new signups still require a card.
             UUID newUser = UUID.randomUUID();
             stmt.execute("INSERT INTO users (id, email) VALUES ('" + newUser + "', 'new-user@example.com')");
@@ -196,7 +199,7 @@ class CardSetupRequiredMigrationTest {
 - [x] **Step 2: Run it**
 
 Run: `cd api-service && ../gradlew test --tests "com.tinniestudio.api.modules.billing.migration.CardSetupRequiredMigrationTest"`
-Expected: `BUILD SUCCESSFUL`, 1 test passed. (Requires Docker running locally for Testcontainers — same requirement as the repo's other `@Testcontainers` tests.)
+Expected: `BUILD SUCCESSFUL`, 1 test passed. (Requires Docker running locally for Testcontainers same requirement as the repo's other `@Testcontainers` tests.)
 
 - [x] **Step 3: Commit**
 
@@ -207,9 +210,10 @@ git commit -m "test: verify V60 backfills existing users as card-setup-exempt"
 
 ---
 
-### Task 4: Gate `NEEDS_SETUP` on `cardSetupRequired` — tests first
+### Task 4: Gate `NEEDS_SETUP` on `cardSetupRequired` tests first
 
 **Files:**
+
 - Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java`
 
 - [x] **Step 1: Add two failing tests inside the existing `GetSubscriptionStatus` nested class**
@@ -276,7 +280,7 @@ Add these two methods right after the existing `getSubscriptionStatus_legacyFree
 - [x] **Step 2: Run the tests to confirm the first one currently fails**
 
 Run: `cd api-service && ../gradlew test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"`
-Expected: `getSubscriptionStatus_grandfatheredPaidPlanNoCard_stillHasAccess` FAILS (`result.isHasAccess()` is `false`, not `true` — the current code blocks it). `getSubscriptionStatus_newPaidPlanNoCard_blocksWithNeedsSetup` PASSES already (current behavior already blocks this case; the test exists to pin the behavior so Task 5 can't accidentally remove it).
+Expected: `getSubscriptionStatus_grandfatheredPaidPlanNoCard_stillHasAccess` FAILS (`result.isHasAccess()` is `false`, not `true` the current code blocks it). `getSubscriptionStatus_newPaidPlanNoCard_blocksWithNeedsSetup` PASSES already (current behavior already blocks this case; the test exists to pin the behavior so Task 5 can't accidentally remove it).
 
 - [x] **Step 3: Commit**
 
@@ -290,6 +294,7 @@ git commit -m "test: pin grandfathered-vs-new NEEDS_SETUP behavior for getSubscr
 ### Task 5: Implement the gate
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java:261-272`
 
 - [x] **Step 1: Replace the block**
@@ -301,7 +306,7 @@ Current code (`SubscriptionServiceImpl.java:261-274`):
             .map(UserProfile::isPaymentSetup).orElse(false);
 
         // A subscription still on the FREE plan never needed a card under the pre-recurring-billing
-        // model — only SILVER/GOLD (trial or paid) requires one. Without this, every legacy free
+        // model  only SILVER/GOLD (trial or paid) requires one. Without this, every legacy free
         // signup (no stripeCustomerId, payment_setup defaulted false by the V59 migration) gets
         // walled off with NEEDS_SETUP even though they never agreed to add a card.
         boolean isFreePlan = sub.getPlan() == null || "FREE".equalsIgnoreCase(sub.getPlan().getName());
@@ -322,14 +327,14 @@ Replace with:
 
         // The card-required-before-access policy (V59, 2026-10-18) only applies to accounts
         // created after it shipped. V60 backfilled every pre-existing user's profile to
-        // cardSetupRequired=false, so this flag — not isFreePlan/paymentSetup alone — is what
+        // cardSetupRequired=false, so this flag  not isFreePlan/paymentSetup alone  is what
         // actually distinguishes a genuinely new blocked signup from a grandfathered legacy
         // subscriber who was never asked for a card. See
         // docs/superpowers/specs/2026-10-26-legacy-card-setup-grandfathering-design.md.
         boolean cardSetupRequired = profile.map(UserProfile::isCardSetupRequired).orElse(true);
 
         // A subscription still on the FREE plan never needed a card under the pre-recurring-billing
-        // model — only SILVER/GOLD (trial or paid) requires one. Without this, every legacy free
+        // model  only SILVER/GOLD (trial or paid) requires one. Without this, every legacy free
         // signup (no stripeCustomerId, payment_setup defaulted false by the V59 migration) gets
         // walled off with NEEDS_SETUP even though they never agreed to add a card.
         boolean isFreePlan = sub.getPlan() == null || "FREE".equalsIgnoreCase(sub.getPlan().getName());
@@ -342,7 +347,7 @@ Replace with:
         } else if (sub.getStatus() == SubscriptionStatus.PAST_DUE) {
 ```
 
-(Everything after this `else if` is unchanged — only the opening `if` condition and the `paymentSetup`/new `cardSetupRequired` lookups above it change.)
+(Everything after this `else if` is unchanged only the opening `if` condition and the `paymentSetup`/new `cardSetupRequired` lookups above it change.)
 
 - [x] **Step 2: Run the full subscription test class**
 
@@ -361,6 +366,7 @@ git commit -m "fix: only block NEEDS_SETUP for accounts where cardSetupRequired 
 ### Task 6: Narrow `AuthGuard`'s app-wide block to `NEEDS_SETUP` only
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/auth/components/AuthGuard.tsx`
 
 - [x] **Step 1: Update the effect's redirect condition**
@@ -368,33 +374,33 @@ git commit -m "fix: only block NEEDS_SETUP for accounts where cardSetupRequired 
 Current (`AuthGuard.tsx:39-48`):
 
 ```tsx
-    // /account (and its sub-routes, including /account/billing-gate itself) is exempt — it's
-    // exactly where a blocked user needs to go to fix their billing, so it must stay reachable
-    // even when hasAccess is false. Every other protected route redirects to the gate.
-    if (
-      subscription &&
-      !subscription.hasAccess &&
-      !pathname.startsWith('/account')
-    ) {
-      router.replace('/account/billing-gate');
-    }
+// /account (and its sub-routes, including /account/billing-gate itself) is exempt  it's
+// exactly where a blocked user needs to go to fix their billing, so it must stay reachable
+// even when hasAccess is false. Every other protected route redirects to the gate.
+if (
+  subscription &&
+  !subscription.hasAccess &&
+  !pathname.startsWith("/account")
+) {
+  router.replace("/account/billing-gate");
+}
 ```
 
 Replace with:
 
 ```tsx
-    // /account (and its sub-routes, including /account/billing-gate itself) is exempt — it's
-    // exactly where a blocked user needs to go to fix their billing, so it must stay reachable
-    // even when hasAccess is false. Only NEEDS_SETUP (a genuinely new, un-migrated signup) blocks
-    // the whole app — EXPIRED/PAST_DUE users can use the rest of the platform and are gated at
-    // the point of watching content instead (see watch/[slug]/page.tsx's own access check).
-    if (
-      subscription &&
-      subscription.blockReason === 'NEEDS_SETUP' &&
-      !pathname.startsWith('/account')
-    ) {
-      router.replace('/account/billing-gate');
-    }
+// /account (and its sub-routes, including /account/billing-gate itself) is exempt  it's
+// exactly where a blocked user needs to go to fix their billing, so it must stay reachable
+// even when hasAccess is false. Only NEEDS_SETUP (a genuinely new, un-migrated signup) blocks
+// the whole app  EXPIRED/PAST_DUE users can use the rest of the platform and are gated at
+// the point of watching content instead (see watch/[slug]/page.tsx's own access check).
+if (
+  subscription &&
+  subscription.blockReason === "NEEDS_SETUP" &&
+  !pathname.startsWith("/account")
+) {
+  router.replace("/account/billing-gate");
+}
 ```
 
 - [x] **Step 2: Update the matching render guard**
@@ -402,25 +408,25 @@ Replace with:
 Current (`AuthGuard.tsx:76-82`):
 
 ```tsx
-  if (
-    subscription &&
-    !subscription.hasAccess &&
-    !pathname.startsWith('/account')
-  ) {
-    return null;
-  }
+if (
+  subscription &&
+  !subscription.hasAccess &&
+  !pathname.startsWith("/account")
+) {
+  return null;
+}
 ```
 
 Replace with:
 
 ```tsx
-  if (
-    subscription &&
-    subscription.blockReason === 'NEEDS_SETUP' &&
-    !pathname.startsWith('/account')
-  ) {
-    return null;
-  }
+if (
+  subscription &&
+  subscription.blockReason === "NEEDS_SETUP" &&
+  !pathname.startsWith("/account")
+) {
+  return null;
+}
 ```
 
 - [x] **Step 3: Type-check and lint**
@@ -440,25 +446,26 @@ git commit -m "fix: only hard-block the whole app for NEEDS_SETUP, not EXPIRED/P
 ### Task 7: Add the non-blocking card-setup nudge banner
 
 **Files:**
+
 - Create: `tinniestudio-client-web/src/features/account/components/CardSetupNudge.tsx`
 - Modify: `tinniestudio-client-web/src/app/(root)/(protected)/layout.tsx`
 
 - [x] **Step 1: Write the banner component**
 
 ```tsx
-'use client';
+"use client";
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { CreditCard, X } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { useSubscription } from '../service/queries';
+import { useState } from "react";
+import Link from "next/link";
+import { CreditCard, X } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { useSubscription } from "../service/queries";
 
 /**
  * Non-blocking nudge for grandfathered legacy subscribers (cardSetupRequired=false on the
  * backend) who are on an active, unexpired paid plan with no card on file. hasAccess is true
- * and blockReason is null for this account shape — paymentSetup=false is the only signal that
+ * and blockReason is null for this account shape  paymentSetup=false is the only signal that
  * distinguishes it, which is exactly what this banner renders on.
  */
 export function CardSetupNudge() {
@@ -476,23 +483,29 @@ export function CardSetupNudge() {
   }
 
   return (
-    <Alert className='bg-yellow-500/5 border-yellow-500/20 text-yellow-300 rounded-none border-x-0 border-t-0'>
-      <CreditCard className='h-4 w-4' />
-      <div className='ml-3 flex flex-1 flex-wrap items-center justify-between gap-3'>
-        <AlertDescription className='text-yellow-300/80'>
-          Add a card to keep your plan active — your access isn&apos;t affected right now.
+    <Alert className="bg-yellow-500/5 border-yellow-500/20 text-yellow-300 rounded-none border-x-0 border-t-0">
+      <CreditCard className="h-4 w-4" />
+      <div className="ml-3 flex flex-1 flex-wrap items-center justify-between gap-3">
+        <AlertDescription className="text-yellow-300/80">
+          Add a card to keep your plan active your access isn&apos;t affected
+          right now.
         </AlertDescription>
-        <div className='flex shrink-0 items-center gap-2'>
-          <Button asChild size='sm' variant='outline' className='h-8 rounded-lg'>
-            <Link href='/account?action=billing'>Add card</Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-lg"
+          >
+            <Link href="/account?action=billing">Add card</Link>
           </Button>
           <button
-            type='button'
-            aria-label='Dismiss'
+            type="button"
+            aria-label="Dismiss"
             onClick={() => setDismissed(true)}
-            className='text-yellow-300/60 hover:text-yellow-300'
+            className="text-yellow-300/60 hover:text-yellow-300"
           >
-            <X className='h-4 w-4' />
+            <X className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -506,8 +519,8 @@ export function CardSetupNudge() {
 Current (`app/(root)/(protected)/layout.tsx`):
 
 ```tsx
-import AuthGuard from '@/features/auth/components/AuthGuard';
-import React from 'react';
+import AuthGuard from "@/features/auth/components/AuthGuard";
+import React from "react";
 
 export default async function ProtectedLayout({
   children,
@@ -522,9 +535,9 @@ export default async function ProtectedLayout({
 Replace with:
 
 ```tsx
-import AuthGuard from '@/features/auth/components/AuthGuard';
-import { CardSetupNudge } from '@/features/account/components/CardSetupNudge';
-import React from 'react';
+import AuthGuard from "@/features/auth/components/AuthGuard";
+import { CardSetupNudge } from "@/features/account/components/CardSetupNudge";
+import React from "react";
 
 export default async function ProtectedLayout({
   children,
@@ -558,9 +571,10 @@ git commit -m "feat: add non-blocking card-setup nudge banner for grandfathered 
 
 ### Task 9: Add a working "add a card" flow for grandfathered users
 
-**Why this task exists:** code review of Task 7 found that the nudge banner's "Add card" button led to a dead end. It links to `/account?action=billing`, which opens `SubscriptionPlansPanel` in "switch plan" mode for any user whose `blockReason` isn't `NEEDS_SETUP` (`SubscriptionPlansPanel.tsx:85`, `isFirstEverSetup = subscription?.blockReason === 'NEEDS_SETUP'`) — a grandfathered user (`blockReason=null`) has no way to actually submit a card anywhere in the app. The backend already fully supports this case with no changes needed: `SubscriptionServiceImpl.confirmPaymentSetup` (`api-service/.../SubscriptionServiceImpl.java:164-169`), when called with an existing subscription and no `planId`, takes the "retry-with-new-card" branch — sets `stripeCustomerId`/`stripePaymentMethodId` and flips `paymentSetup=true` via `applyPaymentMethod`. This task only needs to add the missing frontend entry point.
+**Why this task exists:** code review of Task 7 found that the nudge banner's "Add card" button led to a dead end. It links to `/account?action=billing`, which opens `SubscriptionPlansPanel` in "switch plan" mode for any user whose `blockReason` isn't `NEEDS_SETUP` (`SubscriptionPlansPanel.tsx:85`, `isFirstEverSetup = subscription?.blockReason === 'NEEDS_SETUP'`) a grandfathered user (`blockReason=null`) has no way to actually submit a card anywhere in the app. The backend already fully supports this case with no changes needed: `SubscriptionServiceImpl.confirmPaymentSetup` (`api-service/.../SubscriptionServiceImpl.java:164-169`), when called with an existing subscription and no `planId`, takes the "retry-with-new-card" branch sets `stripeCustomerId`/`stripePaymentMethodId` and flips `paymentSetup=true` via `applyPaymentMethod`. This task only needs to add the missing frontend entry point.
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/features/account/components/ProfilePanelSubscription.tsx`
 
 - [x] **Step 1: Add the new imports**
@@ -576,7 +590,7 @@ import {
   ChevronRight,
   Sparkles,
   Receipt,
-} from 'lucide-react';
+} from "lucide-react";
 ```
 
 Add `CreditCard` to this list:
@@ -591,23 +605,25 @@ import {
   Sparkles,
   Receipt,
   CreditCard,
-} from 'lucide-react';
+} from "lucide-react";
 ```
 
 Current:
+
 ```tsx
-import { useDisableCard, useEnableCard } from '../service/mutations';
+import { useDisableCard, useEnableCard } from "../service/mutations";
 ```
 
 Replace with:
+
 ```tsx
 import {
   useDisableCard,
   useEnableCard,
   useStartPaymentSetup,
   useConfirmPaymentSetup,
-} from '../service/mutations';
-import { CardSetupForm } from './CardSetupForm';
+} from "../service/mutations";
+import { CardSetupForm } from "./CardSetupForm";
 ```
 
 - [x] **Step 2: Add the new hooks and state**
@@ -615,22 +631,24 @@ import { CardSetupForm } from './CardSetupForm';
 Current (lines ~61-64):
 
 ```tsx
-  const router = useRouter();
-  const disableMutation = useDisableCard();
-  const enableMutation = useEnableCard();
-  const [isPlansOpen, setIsPlansOpen] = useState(openPlansDialog || false);
+const router = useRouter();
+const disableMutation = useDisableCard();
+const enableMutation = useEnableCard();
+const [isPlansOpen, setIsPlansOpen] = useState(openPlansDialog || false);
 ```
 
 Replace with:
 
 ```tsx
-  const router = useRouter();
-  const disableMutation = useDisableCard();
-  const enableMutation = useEnableCard();
-  const startSetup = useStartPaymentSetup();
-  const confirmSetup = useConfirmPaymentSetup();
-  const [isPlansOpen, setIsPlansOpen] = useState(openPlansDialog || false);
-  const [addCardClientSecret, setAddCardClientSecret] = useState<string | null>(null);
+const router = useRouter();
+const disableMutation = useDisableCard();
+const enableMutation = useEnableCard();
+const startSetup = useStartPaymentSetup();
+const confirmSetup = useConfirmPaymentSetup();
+const [isPlansOpen, setIsPlansOpen] = useState(openPlansDialog || false);
+const [addCardClientSecret, setAddCardClientSecret] = useState<string | null>(
+  null,
+);
 ```
 
 - [x] **Step 3: Add the two handler functions**
@@ -638,35 +656,37 @@ Replace with:
 Add directly after the existing `handleEnableCard` function (right before the `return (` that starts the main `hasAccess=true` JSX, i.e. after what's currently the closing `};` of `handleEnableCard`):
 
 ```tsx
-  const handleStartAddCard = async () => {
-    try {
-      const intent = await startSetup.mutateAsync();
-      setAddCardClientSecret(intent.clientSecret);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Could not start card setup';
-      toast.error(message);
-    }
-  };
+const handleStartAddCard = async () => {
+  try {
+    const intent = await startSetup.mutateAsync();
+    setAddCardClientSecret(intent.clientSecret);
+  } catch (err: unknown) {
+    const message =
+      err instanceof Error ? err.message : "Could not start card setup";
+    toast.error(message);
+  }
+};
 
-  // No planId sent here — SubscriptionServiceImpl.confirmPaymentSetup takes its
-  // "retry-with-new-card" branch for any existing subscription, which is exactly
-  // "add a card, keep my current plan" (see Task 9's note above).
-  const handleAddCardSetupIntentConfirmed = async (setupIntentId: string) => {
-    try {
-      await confirmSetup.mutateAsync({ setupIntentId });
-      toast.success('Card saved!');
-      setAddCardClientSecret(null);
-      router.refresh();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Could not confirm card setup';
-      toast.error(message);
-    }
-  };
+// No planId sent here  SubscriptionServiceImpl.confirmPaymentSetup takes its
+// "retry-with-new-card" branch for any existing subscription, which is exactly
+// "add a card, keep my current plan" (see Task 9's note above).
+const handleAddCardSetupIntentConfirmed = async (setupIntentId: string) => {
+  try {
+    await confirmSetup.mutateAsync({ setupIntentId });
+    toast.success("Card saved!");
+    setAddCardClientSecret(null);
+    router.refresh();
+  } catch (err: unknown) {
+    const message =
+      err instanceof Error ? err.message : "Could not confirm card setup";
+    toast.error(message);
+  }
+};
 ```
 
 - [x] **Step 4: Render the new card**
 
-Find the end of the main plan `<Card>` block — it closes right before the Payment History section:
+Find the end of the main plan `<Card>` block it closes right before the Payment History section:
 
 ```tsx
         </CardFooter>
@@ -735,13 +755,13 @@ git add src/features/account/components/ProfilePanelSubscription.tsx
 git commit -m "feat: add working card-setup flow for grandfathered subscribers"
 ```
 
-**Known, deliberately out-of-scope wrinkle:** `AccountClient.tsx:112` passes `openPlansDialog={!!action}` whenever the URL has any `?action=...` param, so navigating from the nudge banner to `/account?action=billing` will still auto-open the (now-irrelevant, for this case) Plans switch dialog on top of this new card. The user can close that dialog (it's not a hard block) and the new "Add a Card" card underneath works correctly regardless. Not fixed here — this pre-existing `openPlansDialog` behavior predates this plan and affects other states too; narrowing it is a separate, independent cleanup, not required to make the add-card flow functional.
+**Known, deliberately out-of-scope wrinkle:** `AccountClient.tsx:112` passes `openPlansDialog={!!action}` whenever the URL has any `?action=...` param, so navigating from the nudge banner to `/account?action=billing` will still auto-open the (now-irrelevant, for this case) Plans switch dialog on top of this new card. The user can close that dialog (it's not a hard block) and the new "Add a Card" card underneath works correctly regardless. Not fixed here this pre-existing `openPlansDialog` behavior predates this plan and affects other states too; narrowing it is a separate, independent cleanup, not required to make the add-card flow functional.
 
 ---
 
 ### Task 10: Manual verification in the browser
 
-No test framework exists in `tinniestudio-client-web` ([[feedback_no_frontend_test_framework]]) — this task is a manual walkthrough, not automated.
+No test framework exists in `tinniestudio-client-web` ([[feedback_no_frontend_test_framework]]) this task is a manual walkthrough, not automated.
 
 **Files:** none (verification only).
 
@@ -768,9 +788,10 @@ Note any deviation from the expected behavior above before considering this plan
 
 ### Task 11: Fix NEEDS_SETUP/EXPIRED priority ordering bug
 
-**Why this task exists:** live end-to-end verification against the real backend + Postgres (performed while executing Task 10) found that `SubscriptionServiceImpl.getSubscriptionStatus` reports `blockReason="NEEDS_SETUP"` instead of `"EXPIRED"` for a subscriber whose paid period has expired AND who also has no card on file AND is not grandfathered (`cardSetupRequired=true` or no profile row at all — the default for every user, since `UserProfile` rows are created lazily and registration never creates one). This bug **predates** this plan (the original pre-Task-5 condition had the identical ordering problem — the `NEEDS_SETUP` check never excluded `periodExpired` before either), but it sits in the exact method this plan is correcting, and it directly contradicts CLAUDE.md's requirement that an expired user (new or existing) be routed to "confirm/renew" billing, not "set up a new card" — `BillingGate.tsx` shows genuinely different copy for the two reasons (`NEEDS_SETUP`: "Add a payment method to continue... 30-day free trial starts"; `EXPIRED`: "Your plan has expired... re-enable your card or add a new one").
+**Why this task exists:** live end-to-end verification against the real backend + Postgres (performed while executing Task 10) found that `SubscriptionServiceImpl.getSubscriptionStatus` reports `blockReason="NEEDS_SETUP"` instead of `"EXPIRED"` for a subscriber whose paid period has expired AND who also has no card on file AND is not grandfathered (`cardSetupRequired=true` or no profile row at all the default for every user, since `UserProfile` rows are created lazily and registration never creates one). This bug **predates** this plan (the original pre-Task-5 condition had the identical ordering problem the `NEEDS_SETUP` check never excluded `periodExpired` before either), but it sits in the exact method this plan is correcting, and it directly contradicts CLAUDE.md's requirement that an expired user (new or existing) be routed to "confirm/renew" billing, not "set up a new card" `BillingGate.tsx` shows genuinely different copy for the two reasons (`NEEDS_SETUP`: "Add a payment method to continue... 30-day free trial starts"; `EXPIRED`: "Your plan has expired... re-enable your card or add a new one").
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java` (the `if` condition added in Task 5)
 - Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java`
 
@@ -810,7 +831,7 @@ Add this test inside the `GetSubscriptionStatus` nested class, right after `getS
 - [x] **Step 2: Run it, confirm it currently fails**
 
 Run: `cd api-service && ../gradlew test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"`
-Expected: `getSubscriptionStatus_newPaidPlanNoCardAndExpired_blocksWithExpiredNotNeedsSetup` FAILS — `result.getBlockReason()` is `"NEEDS_SETUP"`, not `"EXPIRED"`.
+Expected: `getSubscriptionStatus_newPaidPlanNoCardAndExpired_blocksWithExpiredNotNeedsSetup` FAILS `result.getBlockReason()` is `"NEEDS_SETUP"`, not `"EXPIRED"`.
 
 - [x] **Step 3: Fix the condition**
 
@@ -832,12 +853,12 @@ Add `&& !periodExpired` (the variable is already computed earlier in this same m
         } else if (sub.getStatus() == SubscriptionStatus.PAST_DUE) {
 ```
 
-This makes `EXPIRED` win over `NEEDS_SETUP` whenever both would otherwise apply — an expired subscription is never reported as "needs initial setup," regardless of grandfathering status. No other line in the method changes.
+This makes `EXPIRED` win over `NEEDS_SETUP` whenever both would otherwise apply an expired subscription is never reported as "needs initial setup," regardless of grandfathering status. No other line in the method changes.
 
 - [x] **Step 4: Run the full test class, confirm everything passes**
 
 Run: `cd api-service && ../gradlew test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"`
-Expected: `BUILD SUCCESSFUL` except for the one already-known, pre-existing, unrelated `ProcessRenewal` failure (see Task 5's notes) — every `GetSubscriptionStatus` test, including the new one, passes.
+Expected: `BUILD SUCCESSFUL` except for the one already-known, pre-existing, unrelated `ProcessRenewal` failure (see Task 5's notes) every `GetSubscriptionStatus` test, including the new one, passes.
 
 - [x] **Step 5: Commit**
 
@@ -854,9 +875,10 @@ Re-run the specific scenario from Task 10 that failed: a non-grandfathered (or n
 
 ### Task 12: Reject re-enabling a card that was never set up
 
-**Why this task exists:** code review of Task 11 traced through what happens when an account that has never completed card setup (no `stripeCustomerId`/`stripePaymentMethodId` at all — exactly the grandfathered/expired population Task 11's fix newly routes to the `EXPIRED` billing-gate screen) clicks "Re-enable my card" there. `enableCard` sets `autoRenew=true`/`paymentSetup=true` unconditionally, then calls `processRenewal`, which calls `stripeService.chargeOffSession(null, null, ...)`. That fails inside Stripe but `chargeOffSession`'s `catch (StripeException ex)` converts it into a normal `ChargeResult(null, false, ...)`, so `processRenewal` just sets `status=PAST_DUE` and returns normally — `enableCard` never throws, the controller returns 200, and `ProfilePanelSubscription.tsx`'s `handleEnableCard` shows `toast.success('Card re-enabled!')` even though no card exists and `paymentSetup` was just incorrectly flipped to `true`. There's a working fallback right below it ("Add a new card"), so this isn't a dead end, but it's misleading. The fix is backend-only: reject the request before any mutation happens, which the existing frontend error-handling (`handleEnableCard`'s existing `try/catch` → `toast.error`) already displays correctly with zero frontend changes needed.
+**Why this task exists:** code review of Task 11 traced through what happens when an account that has never completed card setup (no `stripeCustomerId`/`stripePaymentMethodId` at all exactly the grandfathered/expired population Task 11's fix newly routes to the `EXPIRED` billing-gate screen) clicks "Re-enable my card" there. `enableCard` sets `autoRenew=true`/`paymentSetup=true` unconditionally, then calls `processRenewal`, which calls `stripeService.chargeOffSession(null, null, ...)`. That fails inside Stripe but `chargeOffSession`'s `catch (StripeException ex)` converts it into a normal `ChargeResult(null, false, ...)`, so `processRenewal` just sets `status=PAST_DUE` and returns normally `enableCard` never throws, the controller returns 200, and `ProfilePanelSubscription.tsx`'s `handleEnableCard` shows `toast.success('Card re-enabled!')` even though no card exists and `paymentSetup` was just incorrectly flipped to `true`. There's a working fallback right below it ("Add a new card"), so this isn't a dead end, but it's misleading. The fix is backend-only: reject the request before any mutation happens, which the existing frontend error-handling (`handleEnableCard`'s existing `try/catch` → `toast.error`) already displays correctly with zero frontend changes needed.
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java`
 - Modify: `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java`
 
@@ -894,7 +916,7 @@ Add a new `@Nested` class for `enableCard()`, right after the existing `@Nested 
 - [x] **Step 2: Run it, confirm it currently fails**
 
 Run: `cd api-service && ../gradlew test --tests "com.tinniestudio.api.billing.service.SubscriptionServiceTest"`
-Expected: the new test FAILS — today `enableCard` doesn't throw at all (no exception is thrown, so `assertThatThrownBy` fails).
+Expected: the new test FAILS today `enableCard` doesn't throw at all (no exception is thrown, so `assertThatThrownBy` fails).
 
 - [x] **Step 3: Add the guard**
 
@@ -930,14 +952,14 @@ Replace with:
         UserSubscription sub = subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)
             .orElseThrow(() -> new ResourceNotFoundException("No subscription found"));
 
-        // An account that never completed card setup (no Stripe customer/payment method at all —
+        // An account that never completed card setup (no Stripe customer/payment method at all
         // e.g. a grandfathered legacy subscriber, see docs/superpowers/specs/2026-10-26-legacy-
         // card-setup-grandfathering-design.md) has nothing to "re-enable." Without this check,
         // chargeOffSession(null, null, ...) fails inside Stripe, gets swallowed into a normal
         // PAST_DUE status update by processRenewal, and this method would return successfully
-        // anyway — the client then shows "Card re-enabled!" for a card that was never added.
+        // anyway  the client then shows "Card re-enabled!" for a card that was never added.
         if (sub.getStripeCustomerId() == null || sub.getStripePaymentMethodId() == null) {
-            throw new BadRequestException("No card on file to re-enable — add a new card instead");
+            throw new BadRequestException("No card on file to re-enable  add a new card instead");
         }
 
         boolean expired = sub.getEndDate() != null && sub.getEndDate().isBefore(Instant.now());
@@ -966,13 +988,13 @@ git add api-service/src/main/java/com/tinniestudio/api/modules/billing/service/S
 git commit -m "fix: reject re-enabling a card on a subscription that never had one"
 ```
 
-No frontend change is needed — `ProfilePanelSubscription.tsx`'s existing `handleEnableCard` already has a `try/catch` that shows `toast.error(message)` on any thrown error from this endpoint.
+No frontend change is needed `ProfilePanelSubscription.tsx`'s existing `handleEnableCard` already has a `try/catch` that shows `toast.error(message)` on any thrown error from this endpoint.
 
 ---
 
 ## Self-Review Notes
 
-- **Spec coverage:** Problem/Goals → Tasks 1-7. Migration semantics (unconditional exemption, lazy-profile backfill) → Task 2 + verified by Task 3. Nudge dismissibility ("can close the page") → Task 7. `EXPIRED`/`PAST_DUE` platform-access-but-no-content → Task 6 (removes app-wide block) relies on the pre-existing, unchanged watch-page gate (`watch/[slug]/page.tsx:67-78`) — no code change needed there, confirmed already correct in the design doc's research. Testing section → Tasks 3, 4, 10 (manual, backend-verifiable portion executed live; full browser walkthrough not possible in this environment).
+- **Spec coverage:** Problem/Goals → Tasks 1-7. Migration semantics (unconditional exemption, lazy-profile backfill) → Task 2 + verified by Task 3. Nudge dismissibility ("can close the page") → Task 7. `EXPIRED`/`PAST_DUE` platform-access-but-no-content → Task 6 (removes app-wide block) relies on the pre-existing, unchanged watch-page gate (`watch/[slug]/page.tsx:67-78`) no code change needed there, confirmed already correct in the design doc's research. Testing section → Tasks 3, 4, 10 (manual, backend-verifiable portion executed live; full browser walkthrough not possible in this environment).
 - **Type consistency:** `cardSetupRequired` / `isCardSetupRequired()` / `setCardSetupRequired()` used identically in Task 1 (entity), Task 4 (tests), Task 5 (service). `card_setup_required` column name consistent across Task 2 SQL and Task 3 test SQL.
-- Pre-existing, unrelated stray token at `AuthGuard.tsx:16` (`const router = useRouter();AuthGuard`) is out of scope for this plan — flagged separately, not touched here.
-- **Task 9 addendum (post-review):** code review of Task 7 found the nudge banner's CTA had no working destination for a grandfathered user — `SubscriptionPlansPanel` only knows "first-ever setup" (`blockReason=NEEDS_SETUP`) or "switch plan," nothing in between. Task 9 closes that gap with a frontend-only addition (the backend's `confirmPaymentSetup` already handles a card-only update against an existing subscription with no `planId`). Task 10 (originally numbered Task 8) absorbed a fourth manual-check scenario for it.
+- Pre-existing, unrelated stray token at `AuthGuard.tsx:16` (`const router = useRouter();AuthGuard`) is out of scope for this plan flagged separately, not touched here.
+- **Task 9 addendum (post-review):** code review of Task 7 found the nudge banner's CTA had no working destination for a grandfathered user `SubscriptionPlansPanel` only knows "first-ever setup" (`blockReason=NEEDS_SETUP`) or "switch plan," nothing in between. Task 9 closes that gap with a frontend-only addition (the backend's `confirmPaymentSetup` already handles a card-only update against an existing subscription with no `planId`). Task 10 (originally numbered Task 8) absorbed a fourth manual-check scenario for it.

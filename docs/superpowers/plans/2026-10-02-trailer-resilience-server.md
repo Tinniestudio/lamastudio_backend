@@ -15,12 +15,13 @@
 ### Task 1: Scoped `VideoAssetRepository` queries + regression test for the 500
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/upload/repository/VideoAssetRepository.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/upload/repository/VideoAssetRepositoryTrailerScopeTest.java` (new)
 
 - [ ] **Step 1: Write the failing regression test**
 
-This hits a real Postgres instance (Testcontainers), not mocks — the bug is specifically about how a Spring Data derived query matches rows, which a Mockito-mocked repository can't exercise.
+This hits a real Postgres instance (Testcontainers), not mocks the bug is specifically about how a Spring Data derived query matches rows, which a Mockito-mocked repository can't exercise.
 
 ```java
 package com.tinniestudio.api.modules.upload.repository;
@@ -56,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Real-DB regression test for the trailer-manifest 500: a content-level trailer and a
  * season-level trailer can both be isActive=true while sharing the same content_id (content is
- * denormalized onto every asset — see VideoActivationService javadoc). The original
+ * denormalized onto every asset  see VideoActivationService javadoc). The original
  * findByContent_IdAndAssetTypeAndIsActiveTrue query matched both rows and threw
  * IncorrectResultSizeDataAccessException. This proves the new scoped queries don't.
  */
@@ -121,7 +122,7 @@ class VideoAssetRepositoryTrailerScopeTest {
         Season savedSeason = seasonRepo.saveAndFlush(season);
 
         // Content-level trailer (season = null) and a season-level trailer, both active, both
-        // sharing content.getId() — this is exactly the state that caused the 500.
+        // sharing content.getId()  this is exactly the state that caused the 500.
         VideoAsset contentTrailer = newTrailerAsset(content, null, true);
         newTrailerAsset(content, savedSeason, true);
 
@@ -172,7 +173,7 @@ class VideoAssetRepositoryTrailerScopeTest {
 - [ ] **Step 2: Run the test to verify it fails to compile (methods don't exist yet)**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.upload.repository.VideoAssetRepositoryTrailerScopeTest"`
-Expected: compilation failure — `findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue` and `findBySeason_IdAndAssetTypeAndIsActiveTrue` are not defined on `VideoAssetRepository`.
+Expected: compilation failure `findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue` and `findBySeason_IdAndAssetTypeAndIsActiveTrue` are not defined on `VideoAssetRepository`.
 
 - [ ] **Step 3: Add the two scoped query methods to `VideoAssetRepository`**
 
@@ -182,7 +183,7 @@ Add directly below the existing `findByEpisode_IdAndAssetTypeAndIsActiveTrue` de
     Optional<VideoAsset> findByEpisode_IdAndAssetTypeAndIsActiveTrue(UUID episodeId, VideoAssetType assetType);
 
     /**
-     * Scoped to a TRUE content-level asset (season and episode both null) — content is
+     * Scoped to a TRUE content-level asset (season and episode both null)  content is
      * denormalized onto every season/episode-linked asset too, so the unscoped
      * findByContent_IdAndAssetTypeAndIsActiveTrue can match a season- or episode-level asset
      * sharing the same content_id and throw IncorrectResultSizeDataAccessException when more
@@ -211,6 +212,7 @@ git commit -m "fix: scope trailer queries by level so content/season trailers ca
 ### Task 2: Switch `getTrailerManifest` to the scoped query + defense-in-depth catch
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java:119-131`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceTest.java` (existing `getTrailerManifest` nested class)
 
@@ -259,12 +261,12 @@ Add to the existing `getTrailerManifest` nested class in `PlaybackServiceTest.ja
         }
 ```
 
-The two existing tests `throws404WhenNoTrailerAsset` and `returnsManifestWithNullResumeAt` in the same file currently stub `findByContent_IdAndAssetTypeAndIsActiveTrue` — update both to stub `findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue` instead (same method body otherwise), since the implementation is switching queries in Step 3.
+The two existing tests `throws404WhenNoTrailerAsset` and `returnsManifestWithNullResumeAt` in the same file currently stub `findByContent_IdAndAssetTypeAndIsActiveTrue` update both to stub `findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue` instead (same method body otherwise), since the implementation is switching queries in Step 3.
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.service.PlaybackServiceTest\$getTrailerManifest"`
-Expected: FAIL — `usesScopedQuery_notTheUnscopedOne` and `returns404_notThrows500_whenMultipleActiveTrailersExistAcrossLevels` fail because the service still calls the old unscoped method; `throws404WhenNoTrailerAsset`/`returnsManifestWithNullResumeAt` fail because their stubs no longer match what the service calls.
+Expected: FAIL `usesScopedQuery_notTheUnscopedOne` and `returns404_notThrows500_whenMultipleActiveTrailersExistAcrossLevels` fail because the service still calls the old unscoped method; `throws404WhenNoTrailerAsset`/`returnsManifestWithNullResumeAt` fail because their stubs no longer match what the service calls.
 
 - [ ] **Step 3: Update `getTrailerManifest` in `PlaybackServiceImpl`**
 
@@ -287,7 +289,7 @@ Replace lines 119-131:
             // Defense in depth: scoped queries should make this impossible, but if data drift
             // ever produces more than one active row at a level, fail closed to the same
             // "no trailer" 404 a viewer already expects, never a 500.
-            log.warn("Multiple active TRAILER assets found for content {} — treating as unavailable", contentId);
+            log.warn("Multiple active TRAILER assets found for content {}  treating as unavailable", contentId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available");
         }
 
@@ -312,6 +314,7 @@ git commit -m "fix: getTrailerManifest uses scoped query and fails closed to 404
 ### Task 3: Add `getSeasonTrailerManifest`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackService.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/controller/PlaybackController.java`
@@ -391,12 +394,12 @@ Add a new nested class to `PlaybackServiceTest.java`, after the `getTrailerManif
     }
 ```
 
-Add the import `import com.tinniestudio.api.modules.season.repository.SeasonRepository;` and the field `@Mock SeasonRepository seasonRepo;` to `PlaybackServiceTest.java` (next to the existing `@Mock EpisodeRepository episodeRepo;`), and pass it into the `new PlaybackServiceImpl(...)` constructor call in `setUp()` — the exact constructor argument position is decided in Step 3 below, so come back and wire it in once that signature is final.
+Add the import `import com.tinniestudio.api.modules.season.repository.SeasonRepository;` and the field `@Mock SeasonRepository seasonRepo;` to `PlaybackServiceTest.java` (next to the existing `@Mock EpisodeRepository episodeRepo;`), and pass it into the `new PlaybackServiceImpl(...)` constructor call in `setUp()` the exact constructor argument position is decided in Step 3 below, so come back and wire it in once that signature is final.
 
 - [ ] **Step 2: Run the test to verify it fails to compile**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.service.PlaybackServiceTest"`
-Expected: compilation failure — `service.getSeasonTrailerManifest(...)` doesn't exist, `SeasonRepository seasonRepo` field/import missing.
+Expected: compilation failure `service.getSeasonTrailerManifest(...)` doesn't exist, `SeasonRepository seasonRepo` field/import missing.
 
 - [ ] **Step 3: Add `getSeasonTrailerManifest` to the `PlaybackService` interface**
 
@@ -416,7 +419,7 @@ Add the `SeasonRepository` dependency and the new method. In the field list (aft
     private final com.tinniestudio.api.modules.season.repository.SeasonRepository seasonRepo;
 ```
 
-Lombok's `@RequiredArgsConstructor` generates the constructor from field order, so `seasonRepo` becomes a new constructor parameter right after `episodeRepo` — update `PlaybackServiceTest.setUp()`'s `new PlaybackServiceImpl(...)` call to pass `seasonRepo` in that same position (after `episodeRepo`, before `rabbitTemplate`).
+Lombok's `@RequiredArgsConstructor` generates the constructor from field order, so `seasonRepo` becomes a new constructor parameter right after `episodeRepo` update `PlaybackServiceTest.setUp()`'s `new PlaybackServiceImpl(...)` call to pass `seasonRepo` in that same position (after `episodeRepo`, before `rabbitTemplate`).
 
 Add the method, directly after `getTrailerManifest` (after the closing brace from Task 2's edit):
 
@@ -434,7 +437,7 @@ Add the method, directly after `getTrailerManifest` (after the closing brace fro
                 .findBySeason_IdAndAssetTypeAndIsActiveTrue(seasonId, VideoAssetType.TRAILER)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available"));
         } catch (org.springframework.dao.IncorrectResultSizeDataAccessException e) {
-            log.warn("Multiple active TRAILER assets found for season {} — treating as unavailable", seasonId);
+            log.warn("Multiple active TRAILER assets found for season {}  treating as unavailable", seasonId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available");
         }
 
@@ -447,7 +450,7 @@ Add the method, directly after `getTrailerManifest` (after the closing brace fro
 In `PlaybackController.java`, add after `getTrailerManifest`:
 
 ```java
-    @Operation(summary = "Get HLS manifest for a season's trailer — public, no auth or subscription required")
+    @Operation(summary = "Get HLS manifest for a season's trailer  public, no auth or subscription required")
     @GetMapping("/manifest/season/{seasonId}/trailer")
     public ResponseEntity<PlaybackManifestResponse> getSeasonTrailerManifest(@PathVariable UUID seasonId) {
         return ResponseEntity.ok(playbackService.getSeasonTrailerManifest(seasonId));
@@ -477,7 +480,7 @@ Add to `PlaybackControllerTest.java`, after `getTrailerManifest_returnsManifestW
 - [ ] **Step 7: Run all playback tests to verify they pass**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.*"`
-Expected: PASS — all `PlaybackServiceTest` and `PlaybackControllerTest` tests green.
+Expected: PASS all `PlaybackServiceTest` and `PlaybackControllerTest` tests green.
 
 - [ ] **Step 8: Commit**
 
@@ -491,6 +494,7 @@ git commit -m "feat: add season trailer manifest endpoint"
 ### Task 4: Add `getEpisodeTrailerManifest`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackService.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/controller/PlaybackController.java`
@@ -579,7 +583,7 @@ Add a new nested class to `PlaybackServiceTest.java`, after `getSeasonTrailerMan
 - [ ] **Step 2: Run the test to verify it fails to compile**
 
 Run: `./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.service.PlaybackServiceTest"`
-Expected: compilation failure — `getEpisodeTrailerManifest` doesn't exist on the service.
+Expected: compilation failure `getEpisodeTrailerManifest` doesn't exist on the service.
 
 - [ ] **Step 3: Add `getEpisodeTrailerManifest` to the `PlaybackService` interface**
 
@@ -606,7 +610,7 @@ Add directly after `getSeasonTrailerManifest`:
                 .findByEpisode_IdAndAssetTypeAndIsActiveTrue(episodeId, VideoAssetType.TRAILER)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available"));
         } catch (org.springframework.dao.IncorrectResultSizeDataAccessException e) {
-            log.warn("Multiple active TRAILER assets found for episode {} — treating as unavailable", episodeId);
+            log.warn("Multiple active TRAILER assets found for episode {}  treating as unavailable", episodeId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available");
         }
 
@@ -619,7 +623,7 @@ Add directly after `getSeasonTrailerManifest`:
 In `PlaybackController.java`, add after `getSeasonTrailerManifest`:
 
 ```java
-    @Operation(summary = "Get HLS manifest for an episode's trailer — public, no auth or subscription required")
+    @Operation(summary = "Get HLS manifest for an episode's trailer  public, no auth or subscription required")
     @GetMapping("/manifest/episode/{episodeId}/trailer")
     public ResponseEntity<PlaybackManifestResponse> getEpisodeTrailerManifest(@PathVariable UUID episodeId) {
         return ResponseEntity.ok(playbackService.getEpisodeTrailerManifest(episodeId));
@@ -654,7 +658,7 @@ Expected: PASS.
 - [ ] **Step 8: Run the full api-service test suite to confirm nothing else broke**
 
 Run: `./gradlew :api-service:test`
-Expected: PASS (all existing tests still green — this task only added new code paths, no existing behavior changed except Task 1/2's query scoping).
+Expected: PASS (all existing tests still green this task only added new code paths, no existing behavior changed except Task 1/2's query scoping).
 
 - [ ] **Step 9: Commit**
 

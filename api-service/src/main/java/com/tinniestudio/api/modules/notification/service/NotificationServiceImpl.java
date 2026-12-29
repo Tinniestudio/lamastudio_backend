@@ -35,15 +35,15 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendNotification(UUID userId, NotificationEventType eventType,
-                                  String referenceType, UUID referenceId) {
+            String referenceType, UUID referenceId) {
         sendNotification(userId, eventType, referenceType, referenceId, Map.of());
     }
 
     @Override
     @Transactional
     public void sendNotification(UUID userId, NotificationEventType eventType,
-                                  String referenceType, UUID referenceId,
-                                  Map<String, String> placeholders) {
+            String referenceType, UUID referenceId,
+            Map<String, String> placeholders) {
         List<NotificationTemplate> templates = templateRepo.findAllByEventTypeAndIsActiveTrue(eventType);
         if (templates.isEmpty()) {
             log.debug("No active template for event type: {}. Skipping.", eventType);
@@ -53,12 +53,12 @@ public class NotificationServiceImpl implements NotificationService {
         for (NotificationTemplate template : templates) {
             try {
                 boolean suppressed = preferenceRepo
-                    .findByUserIdAndChannelAndEventType(userId, template.getChannel(), eventType)
-                    .map(pref -> !pref.getIsEnabled())
-                    .orElse(false);
+                        .findByUserIdAndChannelAndEventType(userId, template.getChannel(), eventType)
+                        .map(pref -> !pref.getIsEnabled())
+                        .orElse(false);
                 if (suppressed) {
                     log.debug("User {} has disabled event type {} on channel {}. Skipping.",
-                        userId, eventType, template.getChannel());
+                            userId, eventType, template.getChannel());
                     continue;
                 }
 
@@ -66,7 +66,7 @@ public class NotificationServiceImpl implements NotificationService {
                 String body = applyPlaceholders(template.getBodyTemplate(), placeholders);
 
                 if (template.getChannel() == NotificationChannel.EMAIL) {
-                    // A real email send, not an in-app row — an EMAIL-channel template is a distinct
+                    // A real email send, not an in-app row an EMAIL-channel template is a distinct
                     // message with its own copy, not something that should also silently appear in
                     // the in-app bell list the way the old (never-actually-sending) code did.
                     sendEmailNotification(userId, title, body);
@@ -86,9 +86,10 @@ public class NotificationServiceImpl implements NotificationService {
                 // Per-template isolation: templates are returned in no guaranteed order, and
                 // channels are delivered independently (e.g. a real, un-undoable email send
                 // alongside a DB write). A failure delivering one channel's template must not
-                // abort or roll back delivery of another channel's template for this same event.
+                // abort or roll back delivery of another channel's template for this same
+                // event.
                 log.error("Failed to deliver notification for user {} eventType {} channel {}: {}",
-                    userId, eventType, template.getChannel(), ex.getMessage(), ex);
+                        userId, eventType, template.getChannel(), ex.getMessage(), ex);
             }
         }
     }
@@ -114,14 +115,14 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional(readOnly = true)
     public Page<NotificationResponse> listForUser(UUID userId, Pageable pageable) {
         return notificationRepo.findByUserIdOrderByCreatedAtDesc(userId, pageable)
-            .map(NotificationResponse::from);
+                .map(NotificationResponse::from);
     }
 
     @Override
     @Transactional
     public void markRead(UUID userId, UUID notificationId) {
         Notification n = notificationRepo.findByIdAndUserId(notificationId, userId)
-            .orElseThrow(() -> new ResourceNotFoundException("Notification not found: " + notificationId));
+                .orElseThrow(() -> new ResourceNotFoundException("Notification not found: " + notificationId));
         if (!n.getIsRead()) {
             n.setIsRead(true);
             n.setReadAt(Instant.now());
@@ -145,21 +146,21 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional(readOnly = true)
     public List<NotificationPreferenceResponse> getPreferences(UUID userId) {
         return preferenceRepo.findByUserId(userId).stream()
-            .map(NotificationPreferenceResponse::from).toList();
+                .map(NotificationPreferenceResponse::from).toList();
     }
 
     @Override
     @Transactional
     public NotificationPreferenceResponse updatePreference(UUID userId, UpdatePreferenceRequest req) {
         NotificationPreference pref = preferenceRepo
-            .findByUserIdAndChannelAndEventType(userId, req.getChannel(), req.getEventType())
-            .orElseGet(() -> {
-                NotificationPreference p = new NotificationPreference();
-                p.setUserId(userId);
-                p.setChannel(req.getChannel());
-                p.setEventType(req.getEventType());
-                return p;
-            });
+                .findByUserIdAndChannelAndEventType(userId, req.getChannel(), req.getEventType())
+                .orElseGet(() -> {
+                    NotificationPreference p = new NotificationPreference();
+                    p.setUserId(userId);
+                    p.setChannel(req.getChannel());
+                    p.setEventType(req.getEventType());
+                    return p;
+                });
         pref.setIsEnabled(req.getIsEnabled());
         return NotificationPreferenceResponse.from(preferenceRepo.save(pref));
     }

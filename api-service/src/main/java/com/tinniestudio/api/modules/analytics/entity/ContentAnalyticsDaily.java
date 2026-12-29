@@ -14,7 +14,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "content_analytics_daily")
 @IdClass(ContentAnalyticsDailyId.class)
-@Getter @Setter @NoArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
 public class ContentAnalyticsDaily {
 
     @Id
@@ -25,8 +27,10 @@ public class ContentAnalyticsDaily {
     @Column(name = "analytics_date", nullable = false)
     private LocalDate analyticsDate;
 
-    // Integer, matching the actual DB column type (V40: INTEGER) — these are single-day counts
-    // for one content item, never realistically approaching 2^31. watchTimeSeconds below stays
+    // Integer, matching the actual DB column type (V40: INTEGER) these are
+    // single-day counts
+    // for one content item, never realistically approaching 2^31. watchTimeSeconds
+    // below stays
     // Long since seconds accumulate much faster and the column is BIGINT.
     @Column(name = "views", nullable = false)
     private Integer views = 0;

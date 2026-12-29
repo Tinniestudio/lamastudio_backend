@@ -34,14 +34,22 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PlaybackServiceTest {
 
-    @Mock ContentRepository contentRepo;
-    @Mock SubscriptionService subscriptionService;
-    @Mock VideoAssetRepository videoAssetRepo;
-    @Mock WatchProgressRepository watchProgressRepo;
-    @Mock EpisodeRepository episodeRepo;
-    @Mock SeasonRepository seasonRepo;
-    @Mock RabbitTemplate rabbitTemplate;
-    @Mock WatchHistoryRepository watchHistoryRepo;
+    @Mock
+    ContentRepository contentRepo;
+    @Mock
+    SubscriptionService subscriptionService;
+    @Mock
+    VideoAssetRepository videoAssetRepo;
+    @Mock
+    WatchProgressRepository watchProgressRepo;
+    @Mock
+    EpisodeRepository episodeRepo;
+    @Mock
+    SeasonRepository seasonRepo;
+    @Mock
+    RabbitTemplate rabbitTemplate;
+    @Mock
+    WatchHistoryRepository watchHistoryRepo;
 
     private PlaybackServiceImpl service;
 
@@ -50,27 +58,29 @@ class PlaybackServiceTest {
         AppProperties props = new AppProperties();
         props.getCdn().setBaseUrl("http://cdn.test");
         service = new PlaybackServiceImpl(
-            contentRepo, subscriptionService, videoAssetRepo,
-            watchProgressRepo, episodeRepo, seasonRepo, rabbitTemplate, props, watchHistoryRepo
-        );
+                contentRepo, subscriptionService, videoAssetRepo,
+                watchProgressRepo, episodeRepo, seasonRepo, rabbitTemplate, props, watchHistoryRepo);
     }
 
-    /** Non-admin principal, username = the given user id (matches JwtAuthenticationFilter's convention). */
+    /**
+     * Non-admin principal, username = the given user id (matches
+     * JwtAuthenticationFilter's convention).
+     */
     private org.springframework.security.core.userdetails.UserDetails principalFor(UUID userId) {
-        org.springframework.security.core.userdetails.UserDetails principal =
-            org.mockito.Mockito.mock(org.springframework.security.core.userdetails.UserDetails.class);
+        org.springframework.security.core.userdetails.UserDetails principal = org.mockito.Mockito
+                .mock(org.springframework.security.core.userdetails.UserDetails.class);
         org.mockito.Mockito.lenient().when(principal.getUsername()).thenReturn(userId.toString());
-        java.util.List<org.springframework.security.core.GrantedAuthority> authorities =
-            java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER"));
+        java.util.List<org.springframework.security.core.GrantedAuthority> authorities = java.util.List
+                .of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER"));
         org.mockito.Mockito.lenient().doReturn(authorities).when(principal).getAuthorities();
         return principal;
     }
 
     private org.springframework.security.core.userdetails.UserDetails adminPrincipal() {
-        org.springframework.security.core.userdetails.UserDetails principal =
-            org.mockito.Mockito.mock(org.springframework.security.core.userdetails.UserDetails.class);
-        java.util.List<org.springframework.security.core.GrantedAuthority> authorities =
-            java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"));
+        org.springframework.security.core.userdetails.UserDetails principal = org.mockito.Mockito
+                .mock(org.springframework.security.core.userdetails.UserDetails.class);
+        java.util.List<org.springframework.security.core.GrantedAuthority> authorities = java.util.List
+                .of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"));
         org.mockito.Mockito.lenient().doReturn(authorities).when(principal).getAuthorities();
         return principal;
     }
@@ -98,8 +108,8 @@ class PlaybackServiceTest {
             content.setStatus(ContentStatus.PUBLISHED);
             when(contentRepo.findById(any())).thenReturn(Optional.of(content));
             when(subscriptionService.getSubscriptionStatus(userId))
-                .thenReturn(SubscriptionStatusResponse.builder()
-                    .hasAccess(false).blockReason("NEEDS_SETUP").build());
+                    .thenReturn(SubscriptionStatusResponse.builder()
+                            .hasAccess(false).blockReason("NEEDS_SETUP").build());
 
             AccessCheckResponse resp = service.checkAccess(principalFor(userId), UUID.randomUUID());
 
@@ -114,7 +124,7 @@ class PlaybackServiceTest {
             content.setStatus(ContentStatus.PUBLISHED);
             when(contentRepo.findById(any())).thenReturn(Optional.of(content));
             when(subscriptionService.getSubscriptionStatus(userId))
-                .thenReturn(SubscriptionStatusResponse.builder().hasAccess(true).build());
+                    .thenReturn(SubscriptionStatusResponse.builder().hasAccess(true).build());
 
             AccessCheckResponse resp = service.checkAccess(principalFor(userId), UUID.randomUUID());
 
@@ -135,17 +145,20 @@ class PlaybackServiceTest {
 
         @Test
         void deniesWhenUnderlyingSubscriptionStatusIsStaleActiveButPeriodExpired() {
-            // Regression: UserSubscription.status is never flipped to EXPIRED when the paid-through
-            // period lapses — it stays whatever it was last explicitly set to (e.g. ACTIVE). Access
-            // must be driven by SubscriptionService's freshly-computed hasAccess/blockReason, not by
+            // Regression: UserSubscription.status is never flipped to EXPIRED when the
+            // paid-through
+            // period lapses it stays whatever it was last explicitly set to (e.g. ACTIVE).
+            // Access
+            // must be driven by SubscriptionService's freshly-computed
+            // hasAccess/blockReason, not by
             // re-deriving (or trusting) the raw status column.
             UUID userId = UUID.randomUUID();
             Content content = new Content();
             content.setStatus(ContentStatus.PUBLISHED);
             when(contentRepo.findById(any())).thenReturn(Optional.of(content));
             when(subscriptionService.getSubscriptionStatus(userId))
-                .thenReturn(SubscriptionStatusResponse.builder()
-                    .status("ACTIVE").hasAccess(false).blockReason("EXPIRED").build());
+                    .thenReturn(SubscriptionStatusResponse.builder()
+                            .status("ACTIVE").hasAccess(false).blockReason("EXPIRED").build());
 
             AccessCheckResponse resp = service.checkAccess(principalFor(userId), UUID.randomUUID());
 
@@ -164,9 +177,9 @@ class PlaybackServiceTest {
             when(contentRepo.findById(any())).thenReturn(Optional.of(content));
 
             assertThatThrownBy(() -> service.getContentManifest(principalFor(UUID.randomUUID()), UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.FORBIDDEN);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.FORBIDDEN);
         }
 
         @Test
@@ -175,13 +188,13 @@ class PlaybackServiceTest {
             content.setStatus(ContentStatus.PUBLISHED);
             when(contentRepo.findById(any())).thenReturn(Optional.of(content));
             when(subscriptionService.getSubscriptionStatus(any()))
-                .thenReturn(SubscriptionStatusResponse.builder().hasAccess(true).build());
+                    .thenReturn(SubscriptionStatusResponse.builder().hasAccess(true).build());
             when(videoAssetRepo.findByContent_IdAndAssetTypeAndIsActiveTrue(
-                any(), eq(VideoAssetType.MAIN_VIDEO)))
-                .thenReturn(Optional.empty());
+                    any(), eq(VideoAssetType.MAIN_VIDEO)))
+                    .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getContentManifest(principalFor(UUID.randomUUID()), UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         }
 
         @Test
@@ -196,7 +209,7 @@ class PlaybackServiceTest {
             subtitle.setLanguageCode("en");
             subtitle.setLabel("English");
             subtitle.setFileUrl("subs/en.vtt");
-            subtitle.setIsDefault(false);   // Boolean field — Lombok generates setIsDefault()
+            subtitle.setIsDefault(false); // Boolean field Lombok generates setIsDefault()
 
             VideoAsset asset = new VideoAsset();
             asset.setManifestUrl("processed/abc/master.m3u8");
@@ -208,12 +221,12 @@ class PlaybackServiceTest {
 
             when(contentRepo.findById(contentId)).thenReturn(Optional.of(content));
             when(subscriptionService.getSubscriptionStatus(userId))
-                .thenReturn(SubscriptionStatusResponse.builder().hasAccess(true).build());
+                    .thenReturn(SubscriptionStatusResponse.builder().hasAccess(true).build());
             when(videoAssetRepo.findByContent_IdAndAssetTypeAndIsActiveTrue(
-                eq(contentId), eq(VideoAssetType.MAIN_VIDEO)))
-                .thenReturn(Optional.of(asset));
+                    eq(contentId), eq(VideoAssetType.MAIN_VIDEO)))
+                    .thenReturn(Optional.of(asset));
             when(watchProgressRepo.findMovieProgress(userId, contentId))
-                .thenReturn(Optional.of(progress));
+                    .thenReturn(Optional.of(progress));
 
             PlaybackManifestResponse resp = service.getContentManifest(principalFor(userId), contentId);
 
@@ -233,9 +246,9 @@ class PlaybackServiceTest {
             when(contentRepo.findById(any())).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -245,9 +258,9 @@ class PlaybackServiceTest {
             when(contentRepo.findById(any())).thenReturn(Optional.of(content));
 
             assertThatThrownBy(() -> service.getTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -256,13 +269,13 @@ class PlaybackServiceTest {
             content.setStatus(ContentStatus.PUBLISHED);
             when(contentRepo.findById(any())).thenReturn(Optional.of(content));
             when(videoAssetRepo.findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue(
-                any(), eq(VideoAssetType.TRAILER)))
-                .thenReturn(Optional.empty());
+                    any(), eq(VideoAssetType.TRAILER)))
+                    .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -278,8 +291,8 @@ class PlaybackServiceTest {
 
             when(contentRepo.findById(contentId)).thenReturn(Optional.of(content));
             when(videoAssetRepo.findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue(
-                eq(contentId), eq(VideoAssetType.TRAILER)))
-                .thenReturn(Optional.of(asset));
+                    eq(contentId), eq(VideoAssetType.TRAILER)))
+                    .thenReturn(Optional.of(asset));
 
             PlaybackManifestResponse resp = service.getTrailerManifest(contentId);
 
@@ -295,13 +308,13 @@ class PlaybackServiceTest {
 
             when(contentRepo.findById(contentId)).thenReturn(Optional.of(content));
             when(videoAssetRepo.findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue(
-                eq(contentId), eq(VideoAssetType.TRAILER)))
-                .thenThrow(new org.springframework.dao.IncorrectResultSizeDataAccessException(1, 2));
+                    eq(contentId), eq(VideoAssetType.TRAILER)))
+                    .thenThrow(new org.springframework.dao.IncorrectResultSizeDataAccessException(1, 2));
 
             assertThatThrownBy(() -> service.getTrailerManifest(contentId))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -317,8 +330,8 @@ class PlaybackServiceTest {
 
             when(contentRepo.findById(contentId)).thenReturn(Optional.of(content));
             when(videoAssetRepo.findByContent_IdAndSeasonIsNullAndEpisodeIsNullAndAssetTypeAndIsActiveTrue(
-                eq(contentId), eq(VideoAssetType.TRAILER)))
-                .thenReturn(Optional.of(asset));
+                    eq(contentId), eq(VideoAssetType.TRAILER)))
+                    .thenReturn(Optional.of(asset));
 
             PlaybackManifestResponse resp = service.getTrailerManifest(contentId);
 
@@ -336,9 +349,9 @@ class PlaybackServiceTest {
             when(seasonRepo.findById(any())).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getSeasonTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -350,9 +363,9 @@ class PlaybackServiceTest {
             when(seasonRepo.findById(any())).thenReturn(Optional.of(season));
 
             assertThatThrownBy(() -> service.getSeasonTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -363,12 +376,12 @@ class PlaybackServiceTest {
             season.setContent(content);
             when(seasonRepo.findById(any())).thenReturn(Optional.of(season));
             when(videoAssetRepo.findBySeason_IdAndAssetTypeAndIsActiveTrue(any(), eq(VideoAssetType.TRAILER)))
-                .thenReturn(Optional.empty());
+                    .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getSeasonTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -386,7 +399,7 @@ class PlaybackServiceTest {
 
             when(seasonRepo.findById(seasonId)).thenReturn(Optional.of(season));
             when(videoAssetRepo.findBySeason_IdAndAssetTypeAndIsActiveTrue(eq(seasonId), eq(VideoAssetType.TRAILER)))
-                .thenReturn(Optional.of(asset));
+                    .thenReturn(Optional.of(asset));
 
             PlaybackManifestResponse resp = service.getSeasonTrailerManifest(seasonId);
 
@@ -403,9 +416,9 @@ class PlaybackServiceTest {
             when(episodeRepo.findById(any())).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getEpisodeTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -419,9 +432,9 @@ class PlaybackServiceTest {
             when(episodeRepo.findById(any())).thenReturn(Optional.of(episode));
 
             assertThatThrownBy(() -> service.getEpisodeTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -434,12 +447,12 @@ class PlaybackServiceTest {
             episode.setSeason(season);
             when(episodeRepo.findById(any())).thenReturn(Optional.of(episode));
             when(videoAssetRepo.findByEpisode_IdAndAssetTypeAndIsActiveTrue(any(), eq(VideoAssetType.TRAILER)))
-                .thenReturn(Optional.empty());
+                    .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getEpisodeTrailerManifest(UUID.randomUUID()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                .extracting("statusCode")
-                .isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .extracting("statusCode")
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
 
         @Test
@@ -459,7 +472,7 @@ class PlaybackServiceTest {
 
             when(episodeRepo.findById(episodeId)).thenReturn(Optional.of(episode));
             when(videoAssetRepo.findByEpisode_IdAndAssetTypeAndIsActiveTrue(eq(episodeId), eq(VideoAssetType.TRAILER)))
-                .thenReturn(Optional.of(asset));
+                    .thenReturn(Optional.of(asset));
 
             PlaybackManifestResponse resp = service.getEpisodeTrailerManifest(episodeId);
 
@@ -478,7 +491,7 @@ class PlaybackServiceTest {
             req.setDurationSeconds(3600);
 
             assertThatThrownBy(() -> service.recordProgress(UUID.randomUUID(), req))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         }
 
         @Test
@@ -489,7 +502,7 @@ class PlaybackServiceTest {
             req.setDurationSeconds(0);
 
             assertThatThrownBy(() -> service.recordProgress(UUID.randomUUID(), req))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         }
 
         @Test
@@ -569,7 +582,7 @@ class PlaybackServiceTest {
         void returnsEmptyListWhenNoProgress() {
             UUID userId = UUID.randomUUID();
             when(watchProgressRepo.findByUserIdAndCompletedFalseOrderByLastWatchedAtDesc(eq(userId), any()))
-                .thenReturn(List.of());
+                    .thenReturn(List.of());
 
             List<ContinueWatchingItem> result = service.getContinueWatching(userId);
 
@@ -593,7 +606,7 @@ class PlaybackServiceTest {
             content.setId(contentId);
 
             when(watchProgressRepo.findByUserIdAndCompletedFalseOrderByLastWatchedAtDesc(eq(userId), any()))
-                .thenReturn(List.of(p));
+                    .thenReturn(List.of(p));
             when(contentRepo.findAllById(any())).thenReturn(List.of(content));
             when(episodeRepo.findAllById(any())).thenReturn(List.of());
 
@@ -623,7 +636,7 @@ class PlaybackServiceTest {
             content.setThumbnailUrl("posters/my-movie-thumb.jpg");
 
             when(watchProgressRepo.findByUserIdAndCompletedFalseOrderByLastWatchedAtDesc(eq(userId), any()))
-                .thenReturn(List.of(p));
+                    .thenReturn(List.of(p));
             when(contentRepo.findAllById(any())).thenReturn(List.of(content));
             when(episodeRepo.findAllById(any())).thenReturn(List.of());
 
@@ -653,7 +666,7 @@ class PlaybackServiceTest {
             episode.setSeason(season);
 
             when(watchProgressRepo.findByUserIdAndCompletedFalseOrderByLastWatchedAtDesc(eq(userId), any()))
-                .thenReturn(List.of(p));
+                    .thenReturn(List.of(p));
             when(contentRepo.findAllById(any())).thenReturn(List.of());
             when(episodeRepo.findAllById(any())).thenReturn(List.of(episode));
 
@@ -680,7 +693,7 @@ class PlaybackServiceTest {
             content.setSlug("my-movie");
 
             when(watchProgressRepo.findByUserIdAndCompletedFalseOrderByLastWatchedAtDesc(eq(userId), any()))
-                .thenReturn(List.of(p));
+                    .thenReturn(List.of(p));
             when(contentRepo.findAllById(any())).thenReturn(List.of(content));
             when(episodeRepo.findAllById(any())).thenReturn(List.of());
 
@@ -711,7 +724,7 @@ class PlaybackServiceTest {
             episode.setSeason(season);
 
             when(watchProgressRepo.findByUserIdAndCompletedFalseOrderByLastWatchedAtDesc(eq(userId), any()))
-                .thenReturn(List.of(p));
+                    .thenReturn(List.of(p));
             when(contentRepo.findAllById(any())).thenReturn(List.of());
             when(episodeRepo.findAllById(any())).thenReturn(List.of(episode));
 

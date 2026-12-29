@@ -49,7 +49,7 @@ public class UserProfileController {
         return ResponseEntity.ok(Map.of("notificationEmail", request.getNotificationEmail()));
     }
 
-    @Operation(summary = "Set profile avatar — UPLOAD mode returns presigned URL, URL mode sets directly")
+    @Operation(summary = "Set profile avatar  UPLOAD mode returns presigned URL, URL mode sets directly")
     @PatchMapping("/me/avatar")
     public ResponseEntity<Object> updateAvatar(
             @AuthenticationPrincipal UserDetails principal,
@@ -80,11 +80,10 @@ public class UserProfileController {
         UUID currentSessionId = sessionId(httpRequest);
         userProfileService.changePassword(CurrentUser.id(principal), request, currentSessionId);
         return ResponseEntity.ok(Map.of(
-            "message", "Password updated successfully. Other sessions have been logged out."));
+                "message", "Password updated successfully. Other sessions have been logged out."));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
 
     private UUID sessionId(HttpServletRequest request) {
         Object sid = request.getAttribute("sessionId");

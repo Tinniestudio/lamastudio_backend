@@ -39,7 +39,10 @@ public class UserSubscription extends BaseEntity {
   @Column(name = "content_watches_used", nullable = false)
   private int contentWatchesUsed = 0;
 
-  /** Snapshotted from the plan at subscription time. Isolates existing subscribers from plan edits. */
+  /**
+   * Snapshotted from the plan at subscription time. Isolates existing subscribers
+   * from plan edits.
+   */
   @Column(name = "max_devices")
   private Integer maxDevices;
 
@@ -58,11 +61,17 @@ public class UserSubscription extends BaseEntity {
   @Column(name = "next_renewal_at")
   private Instant nextRenewalAt;
 
-  /** Swapped into {@code plan} by the renewal job on the next successful charge — no proration. */
+  /**
+   * Swapped into {@code plan} by the renewal job on the next successful charge no
+   * proration.
+   */
   @Column(name = "pending_plan_id")
   private UUID pendingPlanId;
 
-  /** Set at payment-setup time if a coupon was applied; consumed (cleared) by the first successful charge only — this is an intro discount, not a recurring one. */
+  /**
+   * Set at payment-setup time if a coupon was applied; consumed (cleared) by the
+   * first successful charge only this is an intro discount, not a recurring one.
+   */
   @Column(name = "pending_coupon_id")
   private UUID pendingCouponId;
 
