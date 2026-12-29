@@ -1,5 +1,5 @@
 -- V1__initial_schema.sql
--- LamaStudio Authentication Module  Initial Database Schema
+-- LamaStudio Authentication Module — Initial Database Schema
 
 -- ── Extensions ────────────────────────────────────────────────────────────────
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";

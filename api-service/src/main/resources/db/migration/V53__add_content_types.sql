@@ -51,13 +51,13 @@ CREATE OR REPLACE TRIGGER trg_content_type_slug
     FOR EACH ROW EXECUTE FUNCTION set_content_type_slug();
 
 -- Seed the two types today's fixed structural set actually needs. The trigger above fires on
--- these inserts too, computing slug from name  no need to specify it manually.
+-- these inserts too, computing slug from name — no need to specify it manually.
 INSERT INTO content_types (name, structural_kind, display_order) VALUES
     ('Movie', 'SINGLE_VIDEO', 0),
     ('Series', 'MULTI_EPISODE', 1)
 ON CONFLICT (name) DO NOTHING;
 
--- Add nullable first  a NOT NULL column can't be added to a populated table without a default
+-- Add nullable first — a NOT NULL column can't be added to a populated table without a default
 -- or a two-step add-then-backfill-then-constrain, and there's no sensible single default here
 -- since it must vary per row based on the existing `type` value.
 ALTER TABLE contents ADD COLUMN IF NOT EXISTS content_type_id UUID;
