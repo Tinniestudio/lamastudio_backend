@@ -27,12 +27,18 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {
 
-    @Mock NotificationRepository notificationRepo;
-    @Mock NotificationTemplateRepository templateRepo;
-    @Mock NotificationPreferenceRepository preferenceRepo;
-    @Mock UserRepository userRepository;
-    @Mock ResendEmailService resendEmailService;
-    @InjectMocks NotificationServiceImpl service;
+    @Mock
+    NotificationRepository notificationRepo;
+    @Mock
+    NotificationTemplateRepository templateRepo;
+    @Mock
+    NotificationPreferenceRepository preferenceRepo;
+    @Mock
+    UserRepository userRepository;
+    @Mock
+    ResendEmailService resendEmailService;
+    @InjectMocks
+    NotificationServiceImpl service;
 
     private NotificationTemplate inAppTemplate() {
         NotificationTemplate t = new NotificationTemplate();
@@ -48,7 +54,7 @@ class NotificationServiceTest {
         NotificationTemplate t = new NotificationTemplate();
         t.setEventType(NotificationEventType.CONTENT_PROCESSED);
         t.setTitleTemplate("Your content is ready");
-        t.setBodyTemplate("Hi — your content has finished processing.");
+        t.setBodyTemplate("Hi  your content has finished processing.");
         t.setChannel(NotificationChannel.EMAIL);
         t.setIsActive(true);
         return t;
@@ -58,7 +64,7 @@ class NotificationServiceTest {
     void sendNotification_createsNotification_whenInAppTemplateExists() {
         UUID userId = UUID.randomUUID();
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate()));
+                .thenReturn(List.of(inAppTemplate()));
         when(notificationRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
@@ -88,10 +94,10 @@ class NotificationServiceTest {
         pref.setIsEnabled(false);
 
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate()));
+                .thenReturn(List.of(inAppTemplate()));
         when(preferenceRepo.findByUserIdAndChannelAndEventType(userId,
-            NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(Optional.of(pref));
+                NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
+                .thenReturn(Optional.of(pref));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
 
@@ -102,10 +108,10 @@ class NotificationServiceTest {
     void sendNotification_creates_whenNoPreferenceRow() {
         UUID userId = UUID.randomUUID();
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate()));
+                .thenReturn(List.of(inAppTemplate()));
         when(preferenceRepo.findByUserIdAndChannelAndEventType(userId,
-            NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(Optional.empty());
+                NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
+                .thenReturn(Optional.empty());
         when(notificationRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
@@ -123,10 +129,10 @@ class NotificationServiceTest {
         pref.setIsEnabled(true);
 
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate()));
+                .thenReturn(List.of(inAppTemplate()));
         when(preferenceRepo.findByUserIdAndChannelAndEventType(userId,
-            NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(Optional.of(pref));
+                NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
+                .thenReturn(Optional.of(pref));
         when(notificationRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
@@ -142,7 +148,7 @@ class NotificationServiceTest {
         user.setEmail("viewer@example.com");
 
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(emailTemplate()));
+                .thenReturn(List.of(emailTemplate()));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
@@ -158,7 +164,7 @@ class NotificationServiceTest {
     void sendNotification_skipsEmail_whenUserNotFound() {
         UUID userId = UUID.randomUUID();
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(emailTemplate()));
+                .thenReturn(List.of(emailTemplate()));
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
@@ -175,7 +181,7 @@ class NotificationServiceTest {
         user.setEmail("viewer@example.com");
 
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate(), emailTemplate()));
+                .thenReturn(List.of(inAppTemplate(), emailTemplate()));
         when(notificationRepo.save(any())).thenThrow(new RuntimeException("db write failed"));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
@@ -193,7 +199,7 @@ class NotificationServiceTest {
         user.setEmail("viewer@example.com");
 
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate(), emailTemplate()));
+                .thenReturn(List.of(inAppTemplate(), emailTemplate()));
         when(notificationRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
@@ -217,13 +223,13 @@ class NotificationServiceTest {
         inAppDisabled.setIsEnabled(false);
 
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate(), emailTemplate()));
+                .thenReturn(List.of(inAppTemplate(), emailTemplate()));
         when(preferenceRepo.findByUserIdAndChannelAndEventType(userId,
-            NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(Optional.of(inAppDisabled));
+                NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
+                .thenReturn(Optional.of(inAppDisabled));
         when(preferenceRepo.findByUserIdAndChannelAndEventType(userId,
-            NotificationChannel.EMAIL, NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(Optional.empty());
+                NotificationChannel.EMAIL, NotificationEventType.CONTENT_PROCESSED))
+                .thenReturn(Optional.empty());
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
@@ -243,11 +249,11 @@ class NotificationServiceTest {
         template.setIsActive(true);
 
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(template));
+                .thenReturn(List.of(template));
         when(notificationRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID(),
-            Map.of("title", "The Last Horizon"));
+                Map.of("title", "The Last Horizon"));
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
         verify(notificationRepo).save(captor.capture());
@@ -259,7 +265,7 @@ class NotificationServiceTest {
     void sendNotification_fourArgOverload_behavesAsNoPlaceholders() {
         UUID userId = UUID.randomUUID();
         when(templateRepo.findAllByEventTypeAndIsActiveTrue(NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(List.of(inAppTemplate()));
+                .thenReturn(List.of(inAppTemplate()));
         when(notificationRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.sendNotification(userId, NotificationEventType.CONTENT_PROCESSED, "CONTENT", UUID.randomUUID());
@@ -282,7 +288,7 @@ class NotificationServiceTest {
         UUID notifId = UUID.randomUUID();
         when(notificationRepo.findByIdAndUserId(notifId, userId)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.markRead(userId, notifId))
-            .isInstanceOf(ResourceNotFoundException.class);
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
@@ -294,8 +300,8 @@ class NotificationServiceTest {
         req.setIsEnabled(false);
 
         when(preferenceRepo.findByUserIdAndChannelAndEventType(userId,
-            NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
-            .thenReturn(Optional.empty());
+                NotificationChannel.IN_APP, NotificationEventType.CONTENT_PROCESSED))
+                .thenReturn(Optional.empty());
         when(preferenceRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         var result = service.updatePreference(userId, req);

@@ -25,17 +25,20 @@ public class SubtitleService {
     public List<PartnerSubtitleResponse> list(UUID userId, UUID videoAssetId) {
         VideoAsset asset = assertOwnedVideoAsset(userId, videoAssetId);
         return subtitleRepository.findByVideoAsset_Id(asset.getId()).stream()
-            .map(PartnerSubtitleResponse::from)
-            .toList();
+                .map(PartnerSubtitleResponse::from)
+                .toList();
     }
 
     @Transactional
     public void delete(UUID userId, UUID videoAssetId, UUID subtitleId) {
         assertOwnedVideoAsset(userId, videoAssetId);
         Subtitle subtitle = subtitleRepository.findById(subtitleId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtitle not found: " + subtitleId));
-        // Guard against a caller passing a real subtitle id that belongs to a DIFFERENT video
-        // asset than the one named in the URL — same enumeration-safe 404 (not 403) pattern
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtitle not found: " + subtitleId));
+        // Guard against a caller passing a real subtitle id that belongs to a DIFFERENT
+        // video
+        // asset than the one named in the URL same enumeration-safe 404 (not 403)
+        // pattern
         // used throughout this module.
         if (!subtitle.getVideoAsset().getId().equals(videoAssetId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtitle not found: " + subtitleId);
@@ -45,8 +48,9 @@ public class SubtitleService {
 
     private VideoAsset assertOwnedVideoAsset(UUID userId, UUID videoAssetId) {
         VideoAsset asset = videoAssetRepository.findById(videoAssetId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
-        // Ownership by uploader — same pattern PartnerVideoService.activate() and
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
+        // Ownership by uploader same pattern PartnerVideoService.activate() and
         // UploadService.attachSubtitle() already use for VideoAsset-scoped IDOR guards.
         if (!userId.equals(asset.getUploadedBy())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId);

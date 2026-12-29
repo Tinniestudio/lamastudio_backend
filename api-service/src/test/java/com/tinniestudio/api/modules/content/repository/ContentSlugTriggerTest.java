@@ -22,12 +22,17 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Real-DB regression test for the trg_content_slug Postgres trigger (V18) actually being visible
- * to the Java entity after save — a pure Mockito unit test can't verify this, since mocking
- * ContentRepository.save() never executes real SQL, and the bug this guards against is
- * specifically about Hibernate's persistence-context cache masking a real trigger-set value.
- * Uses @DataJpaTest (JPA slice only) rather than @SpringBootTest so this doesn't depend on beans
- * unrelated to persistence (e.g. StorageService) being wired — same rationale as
+ * Real-DB regression test for the trg_content_slug Postgres trigger (V18)
+ * actually being visible
+ * to the Java entity after save a pure Mockito unit test can't verify this,
+ * since mocking
+ * ContentRepository.save() never executes real SQL, and the bug this guards
+ * against is
+ * specifically about Hibernate's persistence-context cache masking a real
+ * trigger-set value.
+ * Uses @DataJpaTest (JPA slice only) rather than @SpringBootTest so this
+ * doesn't depend on beans
+ * unrelated to persistence (e.g. StorageService) being wired same rationale as
  * ContentSpecificationsTest/SeasonSlugTriggerTest/EpisodeSlugTriggerTest.
  */
 @DataJpaTest
@@ -52,12 +57,14 @@ class ContentSlugTriggerTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private ContentRepository contentRepository;
-    @Autowired private ContentTypeRepository contentTypeRepository;
+    @Autowired
+    private ContentRepository contentRepository;
+    @Autowired
+    private ContentTypeRepository contentTypeRepository;
 
     private Content newContent(String title) {
         ContentType movieType = contentTypeRepository.findBySlug("movie")
-            .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
+                .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
         Content content = new Content();
         content.setTitle(title);
         content.setContentType(movieType);
@@ -82,8 +89,10 @@ class ContentSlugTriggerTest {
         Content savedFirst = contentRepository.saveAndFlush(newContent(title));
         Content savedSecond = contentRepository.saveAndFlush(newContent(title));
 
-        assertThat(contentRepository.findById(savedFirst.getId()).orElseThrow().getSlug()).isEqualTo("duplicate-title-xyz");
-        assertThat(contentRepository.findById(savedSecond.getId()).orElseThrow().getSlug()).isEqualTo("duplicate-title-xyz-2");
+        assertThat(contentRepository.findById(savedFirst.getId()).orElseThrow().getSlug())
+                .isEqualTo("duplicate-title-xyz");
+        assertThat(contentRepository.findById(savedSecond.getId()).orElseThrow().getSlug())
+                .isEqualTo("duplicate-title-xyz-2");
     }
 
     @Test

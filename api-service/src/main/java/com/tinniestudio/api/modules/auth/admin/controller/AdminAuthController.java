@@ -27,7 +27,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/auth/admin")
 @RequiredArgsConstructor
-@Tag(name = "Admin Authentication", description = "Isolated admin auth endpoints — separate tokens, cookies, and session lifecycle from user auth")
+@Tag(name = "Admin Authentication", description = "Isolated admin auth endpoints  separate tokens, cookies, and session lifecycle from user auth")
 public class AdminAuthController {
 
     private final AdminBootstrapService adminBootstrapService;
@@ -96,7 +96,8 @@ public class AdminAuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody Map<String, String> body) {
         String email = body.get("email");
-        if (email == null || email.isBlank()) throw new BadRequestException("Email is required");
+        if (email == null || email.isBlank())
+            throw new BadRequestException("Email is required");
         adminAuthService.forgotPassword(email);
         return ResponseEntity.ok(Map.of("message", "If this admin email is registered, a reset link has been sent."));
     }
@@ -107,10 +108,13 @@ public class AdminAuthController {
     public ResponseEntity<Map<String, String>> resetPassword(@RequestBody Map<String, String> body) {
         String token = body.get("token");
         String newPassword = body.get("newPassword");
-        if (token == null || token.isBlank()) throw new BadRequestException("Token is required");
-        if (newPassword == null || newPassword.isBlank()) throw new BadRequestException("New password is required");
+        if (token == null || token.isBlank())
+            throw new BadRequestException("Token is required");
+        if (newPassword == null || newPassword.isBlank())
+            throw new BadRequestException("New password is required");
         adminAuthService.resetPassword(token, newPassword);
-        return ResponseEntity.ok(Map.of("message", "Password reset successfully. All admin sessions have been revoked."));
+        return ResponseEntity
+                .ok(Map.of("message", "Password reset successfully. All admin sessions have been revoked."));
     }
 
     // ── Session management (admin force-logout) ───────────────────────────────

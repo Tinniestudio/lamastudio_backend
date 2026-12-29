@@ -1,10 +1,10 @@
-# Watch Duration Tracking — Backend Implementation Plan
+# Watch Duration Tracking Backend Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make `watch_time_seconds` a real, accurately-tracked number (not a dead always-zero column) at hour/day/week granularity, written through a Redis buffer instead of directly from every playback heartbeat, and expose it via new/extended endpoints for the partner dashboard.
 
-**Architecture:** `PlaybackServiceImpl` computes a clamped watch-time delta per heartbeat and puts it on the existing `PROGRESS_TRACKED` RabbitMQ message. `AnalyticsConsumer` forwards non-zero deltas to `WatchTimeBufferService`, which does one Redis `INCRBY` per content id (no DB write on the hot path). A new `WatchTimeFlushJob` runs every 60s, atomically drains each buffered counter via a Lua `GET`+`DEL` script, and applies the result through `AnalyticsEventProcessor.processWatchTimeEvent` — one `@Transactional` method that updates the content's lifetime running total, today's daily rollup, and the current hour's rollup together. New read endpoints expose hourly data; existing daily/weekly/dashboard/content responses gain real watch-duration numbers.
+**Architecture:** `PlaybackServiceImpl` computes a clamped watch-time delta per heartbeat and puts it on the existing `PROGRESS_TRACKED` RabbitMQ message. `AnalyticsConsumer` forwards non-zero deltas to `WatchTimeBufferService`, which does one Redis `INCRBY` per content id (no DB write on the hot path). A new `WatchTimeFlushJob` runs every 60s, atomically drains each buffered counter via a Lua `GET`+`DEL` script, and applies the result through `AnalyticsEventProcessor.processWatchTimeEvent` one `@Transactional` method that updates the content's lifetime running total, today's daily rollup, and the current hour's rollup together. New read endpoints expose hourly data; existing daily/weekly/dashboard/content responses gain real watch-duration numbers.
 
 **Tech Stack:** Spring Boot, Spring Data JPA (PostgreSQL, Flyway migrations), Spring Data Redis (`RedisTemplate<String, Object>`, already configured in `RedisConfig`), RabbitMQ (`spring-amqp`), JUnit 5 + Mockito + AssertJ, Testcontainers (Postgres) for repository-level tests.
 
@@ -17,6 +17,7 @@
 ## File Structure
 
 New files:
+
 - `api-service/src/main/resources/db/migration/V63__add_watch_time_tracking.sql`
 - `api-service/src/main/java/com/tinniestudio/api/modules/analytics/entity/ContentAnalyticsHourly.java`
 - `api-service/src/main/java/com/tinniestudio/api/modules/analytics/entity/ContentAnalyticsHourlyId.java`
@@ -28,6 +29,7 @@ New files:
 - Tests mirroring each of the above (listed per task below)
 
 Modified files:
+
 - `api-service/src/main/java/com/tinniestudio/api/shared/entity/Content.java` (new field)
 - `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java` (new queries)
 - `api-service/src/main/java/com/tinniestudio/api/modules/analytics/repository/ContentAnalyticsDailyRepository.java` (new upsert)
@@ -44,9 +46,10 @@ Modified files:
 
 ---
 
-### Task 1: Migration — `contents.watch_time_seconds` column and `content_analytics_hourly` table
+### Task 1: Migration `contents.watch_time_seconds` column and `content_analytics_hourly` table
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V63__add_watch_time_tracking.sql`
 
 - [ ] **Step 1: Write the migration**
@@ -59,7 +62,7 @@ Modified files:
 -- incremented-on-write pattern.
 ALTER TABLE contents ADD COLUMN IF NOT EXISTS watch_time_seconds BIGINT NOT NULL DEFAULT 0;
 
--- Hourly rollup. Watch-duration only (no views/completions/unique_viewers) — nothing in scope
+-- Hourly rollup. Watch-duration only (no views/completions/unique_viewers)  nothing in scope
 -- needs hour-level resolution for those, and content_analytics_daily already covers them.
 CREATE TABLE IF NOT EXISTS content_analytics_hourly (
     content_id          UUID        NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
@@ -76,7 +79,7 @@ CREATE INDEX IF NOT EXISTS idx_analytics_hourly_hour_start ON content_analytics_
 
 - [ ] **Step 2: Verify it applies cleanly**
 
-There's no standalone test for a migration file in isolation — Task 2's repository test runs the full Flyway history (including this file) against a real Postgres container via Testcontainers, which is where a broken migration would surface. For now just confirm the SQL is valid:
+There's no standalone test for a migration file in isolation Task 2's repository test runs the full Flyway history (including this file) against a real Postgres container via Testcontainers, which is where a broken migration would surface. For now just confirm the SQL is valid:
 
 Run: `./gradlew :api-service:compileJava` (this doesn't run migrations, but confirms the project still builds before moving on)
 Expected: `BUILD SUCCESSFUL`
@@ -93,6 +96,7 @@ git commit -m "feat: add watch_time_seconds column and content_analytics_hourly 
 ### Task 2: `ContentAnalyticsHourly` entity, id, repository
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/entity/ContentAnalyticsHourlyId.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/entity/ContentAnalyticsHourly.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/repository/ContentAnalyticsHourlyRepository.java`
@@ -200,7 +204,7 @@ class ContentAnalyticsHourlyRepositoryTest {
 - [ ] **Step 2: Run the test to verify it fails to compile**
 
 Run: `./gradlew :api-service:test --tests "*.ContentAnalyticsHourlyRepositoryTest"`
-Expected: FAIL — compile error, `ContentAnalyticsHourlyRepository` does not exist
+Expected: FAIL compile error, `ContentAnalyticsHourlyRepository` does not exist
 
 - [ ] **Step 3: Write the id class**
 
@@ -233,7 +237,7 @@ import java.util.UUID;
 
 /**
  * Hourly watch-duration rollup for a piece of content. Maps to content_analytics_hourly
- * (V63 migration). Watch duration only — see ContentAnalyticsDaily/Weekly for views/completions.
+ * (V63 migration). Watch duration only  see ContentAnalyticsDaily/Weekly for views/completions.
  */
 @Entity
 @Table(name = "content_analytics_hourly")
@@ -284,7 +288,7 @@ public interface ContentAnalyticsHourlyRepository
     List<ContentAnalyticsHourly> findByContentIdAndHourStartBetweenOrderByHourStartAsc(
             UUID contentId, Instant from, Instant to);
 
-    /** Batch variant for a partner's whole content catalog — same rationale as the daily/weekly repos. */
+    /** Batch variant for a partner's whole content catalog  same rationale as the daily/weekly repos. */
     List<ContentAnalyticsHourly> findByContentIdInAndHourStartBetweenOrderByHourStartAsc(
             Collection<UUID> contentIds, Instant from, Instant to);
 
@@ -323,6 +327,7 @@ git commit -m "feat: add ContentAnalyticsHourly entity and repository"
 ### Task 3: `Content.watchTimeSeconds` running total + `ContentRepository` queries
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/Content.java:89-90`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java:25-26,36-39`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/content/repository/ContentWatchTimeRepositoryTest.java`
@@ -425,7 +430,7 @@ class ContentWatchTimeRepositoryTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "*.ContentWatchTimeRepositoryTest"`
-Expected: FAIL — compile error, `Content.getWatchTimeSeconds()` / `incrementWatchTimeSeconds` / `sumWatchTimeSecondsByCreatedBy` don't exist
+Expected: FAIL compile error, `Content.getWatchTimeSeconds()` / `incrementWatchTimeSeconds` / `sumWatchTimeSecondsByCreatedBy` don't exist
 
 - [ ] **Step 3: Add the field to `Content.java`**
 
@@ -487,6 +492,7 @@ git commit -m "feat: add Content.watchTimeSeconds running total"
 ### Task 4: `ContentAnalyticsDailyRepository.upsertWatchTimeEvent`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/repository/ContentAnalyticsDailyRepository.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/analytics/repository/ContentAnalyticsDailyRepositoryTest.java`
 
@@ -578,7 +584,7 @@ class ContentAnalyticsDailyRepositoryTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "*.ContentAnalyticsDailyRepositoryTest"`
-Expected: FAIL — compile error, `upsertWatchTimeEvent` does not exist
+Expected: FAIL compile error, `upsertWatchTimeEvent` does not exist
 
 - [ ] **Step 3: Add the query**
 
@@ -617,6 +623,7 @@ git commit -m "feat: add real watch-time upsert for content_analytics_daily"
 ### Task 5: `AnalyticsEventProcessor.processWatchTimeEvent`
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/service/AnalyticsEventProcessor.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/analytics/service/AnalyticsEventProcessorTest.java`
 
@@ -669,7 +676,7 @@ class AnalyticsEventProcessorTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "*.AnalyticsEventProcessorTest"`
-Expected: FAIL — compile error, `processWatchTimeEvent` / `ContentAnalyticsHourlyRepository` field don't exist on `AnalyticsEventProcessor`
+Expected: FAIL compile error, `processWatchTimeEvent` / `ContentAnalyticsHourlyRepository` field don't exist on `AnalyticsEventProcessor`
 
 - [ ] **Step 3: Implement**
 
@@ -698,7 +705,7 @@ import java.util.UUID;
  * <p>This logic used to live as {@code protected @Transactional} methods directly on the
  * {@code @RabbitListener} class, invoked via plain {@code this.method(...)} self-invocation.
  * Spring's proxy-based {@code @Transactional} can only intercept calls that arrive through the
- * Spring-managed proxy, so a same-class self-invocation bypasses the proxy entirely — the
+ * Spring-managed proxy, so a same-class self-invocation bypasses the proxy entirely  the
  * {@code @Transactional} annotation was silently a no-op, and each repository call committed in
  * its own independent transaction. If the second write failed, the first write's effect was
  * never rolled back.
@@ -766,6 +773,7 @@ git commit -m "feat: add AnalyticsEventProcessor.processWatchTimeEvent"
 ### Task 6: `WatchTimeBufferService` (Redis hot path, fail-open)
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/service/WatchTimeBufferService.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/analytics/service/WatchTimeBufferServiceTest.java`
 
@@ -829,7 +837,7 @@ class WatchTimeBufferServiceTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "*.WatchTimeBufferServiceTest"`
-Expected: FAIL — compile error, `WatchTimeBufferService` does not exist
+Expected: FAIL compile error, `WatchTimeBufferService` does not exist
 
 - [ ] **Step 3: Implement**
 
@@ -845,17 +853,17 @@ import java.util.UUID;
 
 /**
  * Hot-path write target for watch-duration heartbeats (one call per PROGRESS_TRACKED event with
- * a positive delta). Buffers deltas in Redis via INCRBY instead of writing Postgres directly —
+ * a positive delta). Buffers deltas in Redis via INCRBY instead of writing Postgres directly
  * WatchTimeFlushJob periodically drains these counters into the real tables.
  *
  * <p>INCRBY (ValueOperations#increment(K, long)) operates on the raw Redis wire value via
- * RedisConnection#stringCommands directly — it never goes through the template's configured
- * value serializer — so it's safe to share the app-wide RedisTemplate&lt;String, Object&gt; bean
+ * RedisConnection#stringCommands directly  it never goes through the template's configured
+ * value serializer  so it's safe to share the app-wide RedisTemplate&lt;String, Object&gt; bean
  * here even though its value serializer is GenericJackson2JsonRedisSerializer. See
  * WatchTimeFlushJob for why *reading* this key back needs a different approach.
  *
  * <p>Unlike RedisRateLimiterService's fail-open/fail-closed split, there is no safe "fail closed"
- * option for losing watch-time data, so any Redis failure here — not just a connectivity error —
+ * option for losing watch-time data, so any Redis failure here  not just a connectivity error
  * falls back to writing the event straight to Postgres via AnalyticsEventProcessor (the original,
  * non-buffered path): slower during an outage, never silently dropped.
  */
@@ -874,7 +882,7 @@ public class WatchTimeBufferService {
         try {
             redisTemplate.opsForValue().increment(BUFFER_KEY_PREFIX + contentId, deltaSeconds);
         } catch (Exception e) {
-            log.warn("Redis unavailable buffering watch time for content {} — writing directly: {}",
+            log.warn("Redis unavailable buffering watch time for content {}  writing directly: {}",
                     contentId, e.getMessage());
             eventProcessor.processWatchTimeEvent(contentId, deltaSeconds);
         }
@@ -900,6 +908,7 @@ git commit -m "feat: add Redis-buffered watch-time increment with fail-open"
 ### Task 7: `WatchTimeFlushJob` (60s scheduled drain)
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/jobs/WatchTimeFlushJob.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/jobs/WatchTimeFlushJobTest.java`
 
@@ -978,7 +987,7 @@ class WatchTimeFlushJobTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "*.WatchTimeFlushJobTest"`
-Expected: FAIL — compile error, `WatchTimeFlushJob` does not exist
+Expected: FAIL compile error, `WatchTimeFlushJob` does not exist
 
 - [ ] **Step 3: Implement**
 
@@ -1008,7 +1017,7 @@ import java.util.UUID;
 /**
  * Drains the Redis watch-time buffer (see WatchTimeBufferService) into Postgres every 60s.
  *
- * <p>No JobLogger/job_execution_log entry here, unlike WeeklyAnalyticsRollupJob — that table is
+ * <p>No JobLogger/job_execution_log entry here, unlike WeeklyAnalyticsRollupJob  that table is
  * for infrequent, audited jobs; logging every 60s run would add ~1440 rows/day for a routine
  * drain loop. Plain SLF4J logging is enough.
  *
@@ -1034,7 +1043,7 @@ public class WatchTimeFlushJob {
 
     // Same gotcha RedisRateLimiterService already documents: the shared template's default
     // value serializer is JSON, but INCRBY writes (and this script reads) a plain Redis integer
-    // string — script args/result need plain wire-type serializers, never the template's JSON
+    // string  script args/result need plain wire-type serializers, never the template's JSON
     // default, or deserialization fails.
     private static final RedisSerializer<String> SCRIPT_ARGS_SERIALIZER = new StringRedisSerializer();
     private static final RedisSerializer<Long> SCRIPT_RESULT_SERIALIZER = new GenericToStringSerializer<>(Long.class);
@@ -1059,7 +1068,7 @@ public class WatchTimeFlushJob {
                 flushed++;
             }
         } catch (Exception e) {
-            log.error("WatchTimeFlushJob failed mid-flush — remaining keys retried next cycle: {}", e.getMessage(), e);
+            log.error("WatchTimeFlushJob failed mid-flush  remaining keys retried next cycle: {}", e.getMessage(), e);
         }
         if (flushed > 0) {
             log.debug("WatchTimeFlushJob flushed {} content watch-time buffer(s)", flushed);
@@ -1083,9 +1092,10 @@ git commit -m "feat: add WatchTimeFlushJob draining the Redis buffer every 60s"
 
 ---
 
-### Task 8: `PlaybackServiceImpl` — compute and publish the clamped delta
+### Task 8: `PlaybackServiceImpl` compute and publish the clamped delta
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java:240-313`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImplTest.java`
 
@@ -1208,9 +1218,9 @@ class PlaybackServiceImplTest {
 - [ ] **Step 2: Run the test to verify it fails**
 
 Run: `./gradlew :api-service:test --tests "*.PlaybackServiceImplTest"`
-Expected: FAIL — `watchedDeltaSeconds` key missing from the published message (NPE unboxing `null` to `long` in `capturedDelta()`, or the message map has no such key)
+Expected: FAIL `watchedDeltaSeconds` key missing from the published message (NPE unboxing `null` to `long` in `capturedDelta()`, or the message map has no such key)
 
-- [ ] **Step 3: Implement — capture old progress and compute the clamp**
+- [ ] **Step 3: Implement capture old progress and compute the clamp**
 
 In `PlaybackServiceImpl.recordProgress`, right after the `progress` variable is resolved (existing row or new) and before `progress.setProgressSeconds(...)` is called:
 
@@ -1251,7 +1261,7 @@ In `PlaybackServiceImpl.recordProgress`, right after the `progress` variable is 
         progress.setProgressSeconds(req.getProgressSeconds());
 ```
 
-- [ ] **Step 4: Implement — publish the delta on the message**
+- [ ] **Step 4: Implement publish the delta on the message**
 
 Replace the existing analytics-publish block near the end of the method:
 
@@ -1287,9 +1297,10 @@ git commit -m "feat: compute clamped watch-time delta in PlaybackServiceImpl.rec
 
 ---
 
-### Task 9: `AnalyticsConsumer` — forward the delta to the buffer
+### Task 9: `AnalyticsConsumer` forward the delta to the buffer
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/consumer/AnalyticsConsumer.java`
 - Modify: `api-service/src/test/java/com/tinniestudio/api/modules/analytics/consumer/AnalyticsConsumerTest.java`
 
@@ -1334,7 +1345,7 @@ Add `@Mock WatchTimeBufferService watchTimeBufferService;` next to the existing 
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `./gradlew :api-service:test --tests "*.AnalyticsConsumerTest"`
-Expected: FAIL — compile error, `AnalyticsConsumer` has no `watchTimeBufferService` field to inject into, or `increment` never called
+Expected: FAIL compile error, `AnalyticsConsumer` has no `watchTimeBufferService` field to inject into, or `increment` never called
 
 - [ ] **Step 3: Implement**
 
@@ -1349,14 +1360,14 @@ In `AnalyticsConsumer.java`, add the field and update `handleProgressTracked`:
     private void handleProgressTracked(Map<String, Object> message) {
         String contentIdStr = (String) message.get("contentId");
         if (contentIdStr == null || contentIdStr.isBlank()) {
-            log.warn("PROGRESS_TRACKED missing contentId — skipping");
+            log.warn("PROGRESS_TRACKED missing contentId  skipping");
             return;
         }
 
         Object progressObj  = message.get("progressSeconds");
         Object durationObj  = message.get("durationSeconds");
         if (progressObj == null || durationObj == null) {
-            log.warn("PROGRESS_TRACKED missing progress/duration values — skipping");
+            log.warn("PROGRESS_TRACKED missing progress/duration values  skipping");
             return;
         }
 
@@ -1401,6 +1412,7 @@ git commit -m "feat: forward watch-time delta from PROGRESS_TRACKED to WatchTime
 ### Task 10: Hourly summary DTOs + `AnalyticsService`/`AnalyticsServiceImpl`, and real `totalWatchTimeSeconds`
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/dto/ContentAnalyticsHourlyDto.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/dto/HourlyAnalyticsSummaryResponse.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/dto/AnalyticsSummaryResponse.java`
@@ -1471,7 +1483,7 @@ Add `@Mock ContentAnalyticsHourlyRepository hourlyRepo;` to the existing mocks i
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `./gradlew :api-service:test --tests "*.AnalyticsServiceImplTest"`
-Expected: FAIL — compile errors (`totalWatchTimeSeconds()` doesn't exist on `AnalyticsSummaryResponse`, `getContentAnalyticsHourly` doesn't exist, `hourlyRepo` field doesn't exist on the impl)
+Expected: FAIL compile errors (`totalWatchTimeSeconds()` doesn't exist on `AnalyticsSummaryResponse`, `getContentAnalyticsHourly` doesn't exist, `hourlyRepo` field doesn't exist on the impl)
 
 - [ ] **Step 3: Add the hourly DTOs**
 
@@ -1529,7 +1541,7 @@ public record WeeklyAnalyticsSummaryResponse(
 - [ ] **Step 5: Add the method declarations to `AnalyticsService`**
 
 ```java
-    /** Hourly watch-duration buckets for a content item. No server-side default window — the
+    /** Hourly watch-duration buckets for a content item. No server-side default window  the
      *  caller always supplies from/to (see partner-web's bar-chart windowing rule). */
     HourlyAnalyticsSummaryResponse getContentAnalyticsHourly(UUID contentId, Instant from, Instant to,
                                                               UUID requesterId, boolean isAdmin);
@@ -1645,7 +1657,7 @@ Add the two new interface methods plus a private helper, right after `getPartner
 
 Add imports: `ContentAnalyticsHourly`, `ContentAnalyticsHourlyRepository`, `ContentAnalyticsHourlyDto`, `HourlyAnalyticsSummaryResponse`, `java.time.Instant`.
 
-Also update `toCsv` — no change needed there (CSV export stays daily-only, out of scope).
+Also update `toCsv` no change needed there (CSV export stays daily-only, out of scope).
 
 - [ ] **Step 7: Run the tests to verify they pass**
 
@@ -1664,9 +1676,10 @@ git commit -m "feat: add hourly analytics summaries and real totalWatchTimeSecon
 
 ---
 
-### Task 11: `AnalyticsController` — hourly endpoints
+### Task 11: `AnalyticsController` hourly endpoints
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/analytics/controller/AnalyticsController.java`
 
 No new test file: this controller has no existing test class (the existing endpoints are covered indirectly, if at all, by higher-level tests), and a thin controller method delegating straight to an already-tested service method (Task 10) doesn't carry enough independent logic to justify a new one here. Verified manually via `curl` once the backend is running (see Task 12's note) or in the frontend plan's manual run-through.
@@ -1705,7 +1718,7 @@ After `getPartnerAnalyticsWeekly`, before `getAdminRevenueAnalytics`:
     }
 ```
 
-Add imports: `import com.tinniestudio.api.modules.analytics.dto.HourlyAnalyticsSummaryResponse;` and `import java.time.Instant;`. `from`/`to` deliberately have no `@DateTimeFormat` annotation and no `defaultValue` — Spring Boot's default conversion service already parses ISO-8601 instant strings (e.g. `2026-11-27T10:00:00Z`) into `java.time.Instant`, and per the design spec there is intentionally no server-side default window for these two endpoints (the frontend always computes and supplies `from`/`to`).
+Add imports: `import com.tinniestudio.api.modules.analytics.dto.HourlyAnalyticsSummaryResponse;` and `import java.time.Instant;`. `from`/`to` deliberately have no `@DateTimeFormat` annotation and no `defaultValue` Spring Boot's default conversion service already parses ISO-8601 instant strings (e.g. `2026-11-27T10:00:00Z`) into `java.time.Instant`, and per the design spec there is intentionally no server-side default window for these two endpoints (the frontend always computes and supplies `from`/`to`).
 
 - [ ] **Step 2: Build and sanity-check**
 
@@ -1721,9 +1734,10 @@ git commit -m "feat: add hourly watch-duration endpoints to AnalyticsController"
 
 ---
 
-### Task 12: Partner-facing fields — dashboard total, per-content duration, top-content endpoint
+### Task 12: Partner-facing fields dashboard total, per-content duration, top-content endpoint
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerDashboardResponse.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/partner/service/PartnerServiceImpl.java:66-75`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/partner/dto/PartnerContentResponse.java`
@@ -1735,14 +1749,14 @@ git commit -m "feat: add hourly watch-duration endpoints to AnalyticsController"
 
 Run: `find api-service/src/test -iname "PartnerServiceImplTest.java"`
 
-If it exists, add a test asserting `getDashboard` returns a non-null `totalWatchDurationSeconds` sourced from `sumWatchTimeSecondsByCreatedBy` (mirror whatever pattern that file already uses for `totalViewCount`). If it doesn't exist, this task's change is thin wiring over Task 3's already-tested repository query — proceed to Step 2 without adding a new test file, to avoid scaffolding an entire new Mockito test class for one field.
+If it exists, add a test asserting `getDashboard` returns a non-null `totalWatchDurationSeconds` sourced from `sumWatchTimeSecondsByCreatedBy` (mirror whatever pattern that file already uses for `totalViewCount`). If it doesn't exist, this task's change is thin wiring over Task 3's already-tested repository query proceed to Step 2 without adding a new test file, to avoid scaffolding an entire new Mockito test class for one field.
 
-- [ ] **Step 2: `PartnerDashboardResponse` — add the field**
+- [ ] **Step 2: `PartnerDashboardResponse` add the field**
 
 ```java
 package com.tinniestudio.api.modules.partner.dto;
 
-// Deliberately no audit_log-derived field here (e.g. recentActivity) — CLAUDE.md Batch 13 #9
+// Deliberately no audit_log-derived field here (e.g. recentActivity)  CLAUDE.md Batch 13 #9
 // (clarified 2026-08-01): audit_log data must never appear in any partner-facing response/DTO,
 // not even a partner's own actorId slice of it. Admin keeps its own AuditLogResponse/dashboard
 // for that (see AdminDashboardServiceImpl).
@@ -1755,7 +1769,7 @@ public record PartnerDashboardResponse(
 ) {}
 ```
 
-- [ ] **Step 3: `PartnerServiceImpl.getDashboard` — populate it**
+- [ ] **Step 3: `PartnerServiceImpl.getDashboard` populate it**
 
 ```java
     @Override
@@ -1774,7 +1788,7 @@ public record PartnerDashboardResponse(
     }
 ```
 
-- [ ] **Step 4: `PartnerContentResponse` and `ContentResponse` — add `watchTimeSeconds`**
+- [ ] **Step 4: `PartnerContentResponse` and `ContentResponse` add `watchTimeSeconds`**
 
 In `PartnerContentResponse.java`:
 
@@ -1853,15 +1867,15 @@ public record ContentResponse(
 }
 ```
 
-**Check for other callers of these two constructors** before moving on — adding a field to the middle of a record's canonical parameter list breaks any other positional constructor call:
+**Check for other callers of these two constructors** before moving on adding a field to the middle of a record's canonical parameter list breaks any other positional constructor call:
 
 Run: `grep -rn "new PartnerContentResponse(\|new ContentResponse(" api-service/src/main/java api-service/src/test/java`
 
 If any call sites besides the `from()` factories above show up, update them to pass `c.getWatchTimeSeconds()` (or the equivalent) in the new position too.
 
-- [ ] **Step 5: `PartnerController` — top-content endpoint**
+- [ ] **Step 5: `PartnerController` top-content endpoint**
 
-Add, after `getContents` and before `getContent` (so the more specific literal path is visually grouped with the collection endpoint it's a variant of — Spring's path matching already prefers `/contents/top` over `/contents/{id}` for that literal URL regardless of declaration order, so this ordering is for readability only, not correctness):
+Add, after `getContents` and before `getContent` (so the more specific literal path is visually grouped with the collection endpoint it's a variant of Spring's path matching already prefers `/contents/top` over `/contents/{id}` for that literal URL regardless of declaration order, so this ordering is for readability only, not correctness):
 
 ```java
     @Operation(summary = "Get partner's top content by all-time view count")
@@ -1897,11 +1911,11 @@ git commit -m "feat: surface watch duration on partner dashboard, content respon
 
 ## Manual verification (after Task 12)
 
-No end-to-end test harness exists for the full Rabbit → Redis → flush → Postgres pipeline in this plan (it would require a running Redis + RabbitMQ + Postgres stack under Testcontainers, which is a larger investment than this feature's scope warrants — flag to the user if this changes). Once all 12 tasks are merged, manually verify against a running `docker-compose` stack:
+No end-to-end test harness exists for the full Rabbit → Redis → flush → Postgres pipeline in this plan (it would require a running Redis + RabbitMQ + Postgres stack under Testcontainers, which is a larger investment than this feature's scope warrants flag to the user if this changes). Once all 12 tasks are merged, manually verify against a running `docker-compose` stack:
 
 1. Start the stack, play a video long enough to trigger 3-4 heartbeats (45-60s).
-2. `redis-cli keys "watchbuffer:*"` — confirm a key exists with a positive integer value while playing.
-3. Wait 60s+, re-run the same command — confirm the key is gone (flushed) and:
+2. `redis-cli keys "watchbuffer:*"` confirm a key exists with a positive integer value while playing.
+3. Wait 60s+, re-run the same command confirm the key is gone (flushed) and:
    - `SELECT watch_time_seconds FROM contents WHERE id = '<id>';` has increased.
    - `SELECT * FROM content_analytics_hourly WHERE content_id = '<id>';` has a row for the current hour.
    - `SELECT * FROM content_analytics_daily WHERE content_id = '<id>' AND analytics_date = CURRENT_DATE;` has a nonzero `watch_time_seconds`.
@@ -1911,6 +1925,6 @@ No end-to-end test harness exists for the full Rabbit → Redis → flush → Po
 
 ## Self-Review Notes
 
-- **Spec coverage:** running-total column + hourly table (Task 1-2), Content/ContentRepository wiring (Task 3), real daily upsert (Task 4), atomic 3-way write (Task 5), Redis buffer + fail-open (Task 6), 60s flush job with GET+DEL (Task 7), clamped delta computation (Task 8), consumer wiring (Task 9), hourly summaries + real totals (Task 10), hourly endpoints (Task 11), dashboard/content/top-content surfacing (Task 12). All of Section 1/2 of the spec is covered. Section 3 (frontend) and Section 4 (admin, explicitly deferred) belong to the companion frontend plan and a future admin plan respectively — not this one.
-- **Type consistency:** `processWatchTimeEvent(UUID, long)` is defined once in Task 5 and called identically from `WatchTimeBufferService` (Task 6, fallback path) and `WatchTimeFlushJob` (Task 7) — verified same signature used in both. `watchedDeltaSeconds` is the exact key name used when publishing (Task 8), reading (Task 9), and testing (Task 8/9 tests) — no drift between `watchedDeltaSeconds` and any alternate spelling.
+- **Spec coverage:** running-total column + hourly table (Task 1-2), Content/ContentRepository wiring (Task 3), real daily upsert (Task 4), atomic 3-way write (Task 5), Redis buffer + fail-open (Task 6), 60s flush job with GET+DEL (Task 7), clamped delta computation (Task 8), consumer wiring (Task 9), hourly summaries + real totals (Task 10), hourly endpoints (Task 11), dashboard/content/top-content surfacing (Task 12). All of Section 1/2 of the spec is covered. Section 3 (frontend) and Section 4 (admin, explicitly deferred) belong to the companion frontend plan and a future admin plan respectively not this one.
+- **Type consistency:** `processWatchTimeEvent(UUID, long)` is defined once in Task 5 and called identically from `WatchTimeBufferService` (Task 6, fallback path) and `WatchTimeFlushJob` (Task 7) verified same signature used in both. `watchedDeltaSeconds` is the exact key name used when publishing (Task 8), reading (Task 9), and testing (Task 8/9 tests) no drift between `watchedDeltaSeconds` and any alternate spelling.
 - **Placeholder scan:** no TBD/TODO; the one explicitly deferred item (full pipeline integration test) is called out in "Manual verification" with a stated reason rather than silently skipped.

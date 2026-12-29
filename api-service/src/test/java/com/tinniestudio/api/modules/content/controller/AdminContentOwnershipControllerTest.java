@@ -29,20 +29,29 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Regression test: a PARTNER used to be able to update()/submit() ANY content by id — the
- * class-level @PreAuthorize("hasRole('ADMIN') or hasRole('PARTNER')") had no ownership check.
- * Now a non-admin caller must own the content (content.createdBy == caller id) or gets 404.
+ * Regression test: a PARTNER used to be able to update()/submit() ANY content
+ * by id the
+ * class-level @PreAuthorize("hasRole('ADMIN') or hasRole('PARTNER')") had no
+ * ownership check.
+ * Now a non-admin caller must own the content (content.createdBy == caller id)
+ * or gets 404.
  */
 @WebMvcTest(controllers = AdminContentController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class AdminContentOwnershipControllerTest {
 
-    @Autowired MockMvc mockMvc;
-    @MockBean ContentService contentService;
-    @MockBean ContentRepository contentRepository;
-    @MockBean JwtTokenProvider jwtTokenProvider;
-    @MockBean JwtAuthenticationFilter jwtAuthenticationFilter;
-    @MockBean UserDetailsServiceImpl userDetailsService;
+    @Autowired
+    MockMvc mockMvc;
+    @MockBean
+    ContentService contentService;
+    @MockBean
+    ContentRepository contentRepository;
+    @MockBean
+    JwtTokenProvider jwtTokenProvider;
+    @MockBean
+    JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockBean
+    UserDetailsServiceImpl userDetailsService;
 
     private Content contentOwnedBy(UUID ownerId) {
         Content content = new Content();
@@ -69,7 +78,7 @@ class AdminContentOwnershipControllerTest {
         mockMvc.perform(patch("/admin/contents/" + content.getId())
                 .contentType("application/json")
                 .content("{}"))
-            .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -83,7 +92,7 @@ class AdminContentOwnershipControllerTest {
         mockMvc.perform(patch("/admin/contents/" + content.getId())
                 .contentType("application/json")
                 .content("{}"))
-            .andExpect(status().isOk());
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -95,7 +104,7 @@ class AdminContentOwnershipControllerTest {
         mockMvc.perform(patch("/admin/contents/" + content.getId())
                 .contentType("application/json")
                 .content("{}"))
-            .andExpect(status().isOk());
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -106,6 +115,6 @@ class AdminContentOwnershipControllerTest {
         when(contentRepository.findById(content.getId())).thenReturn(Optional.of(content));
 
         mockMvc.perform(post("/admin/contents/" + content.getId() + "/submit"))
-            .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound());
     }
 }

@@ -1,4 +1,4 @@
-# Batch 9 — Search + Discovery Implementation Plan
+# Batch 9 Search + Discovery Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12,32 +12,33 @@
 
 ## File Map
 
-| Action | Path | Responsibility |
-|--------|------|----------------|
-| Create | `db/migration/V30__add_search_vector.sql` | `search_vector` column + GIN index + trigger + backfill |
-| Create | `modules/search/dto/SearchRequest.java` | Query-param DTO with validation |
-| Create | `modules/search/dto/SearchResponse.java` | Paginated result wrapper |
-| Create | `modules/search/service/SearchService.java` | Interface |
-| Create | `modules/search/service/SearchServiceImpl.java` | Validates q, dispatches query, caches |
-| Create | `modules/search/controller/SearchController.java` | `GET /search` public endpoint |
-| Create | `modules/search/service/SearchServiceTest.java` | Unit tests |
-| Create | `modules/search/controller/SearchControllerTest.java` | `@WebMvcTest` tests |
-| Modify | `modules/content/repository/ContentRepository.java` | Add 3 native search queries + count queries |
-| Modify | `modules/content/repository/ContentSpecifications.java` | Add `hasAnyCategory(Collection<UUID>)` + `notInIds(Collection<UUID>)` |
-| Modify | `modules/playback/repository/WatchProgressRepository.java` | Add `findRecentlyWatchedContentIds` |
-| Modify | `modules/discover/service/DiscoverService.java` | Add `recommended(UUID userId)` + inject `WatchProgressRepository` |
-| Modify | `modules/discover/controller/DiscoverController.java` | Add `GET /discover/recommended` |
-| Modify | `modules/discover/service/DiscoverServiceTest.java` | Add `recommended()` tests |
-| Modify | `shared/config/RedisConfig.java` | Register `search` (60 s) + `recommendations` (10 min) caches |
-| Modify | `shared/config/SecurityConfig.java` | Permit `/search`, `/api/v1/search` as public |
+| Action | Path                                                       | Responsibility                                                        |
+| ------ | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| Create | `db/migration/V30__add_search_vector.sql`                  | `search_vector` column + GIN index + trigger + backfill               |
+| Create | `modules/search/dto/SearchRequest.java`                    | Query-param DTO with validation                                       |
+| Create | `modules/search/dto/SearchResponse.java`                   | Paginated result wrapper                                              |
+| Create | `modules/search/service/SearchService.java`                | Interface                                                             |
+| Create | `modules/search/service/SearchServiceImpl.java`            | Validates q, dispatches query, caches                                 |
+| Create | `modules/search/controller/SearchController.java`          | `GET /search` public endpoint                                         |
+| Create | `modules/search/service/SearchServiceTest.java`            | Unit tests                                                            |
+| Create | `modules/search/controller/SearchControllerTest.java`      | `@WebMvcTest` tests                                                   |
+| Modify | `modules/content/repository/ContentRepository.java`        | Add 3 native search queries + count queries                           |
+| Modify | `modules/content/repository/ContentSpecifications.java`    | Add `hasAnyCategory(Collection<UUID>)` + `notInIds(Collection<UUID>)` |
+| Modify | `modules/playback/repository/WatchProgressRepository.java` | Add `findRecentlyWatchedContentIds`                                   |
+| Modify | `modules/discover/service/DiscoverService.java`            | Add `recommended(UUID userId)` + inject `WatchProgressRepository`     |
+| Modify | `modules/discover/controller/DiscoverController.java`      | Add `GET /discover/recommended`                                       |
+| Modify | `modules/discover/service/DiscoverServiceTest.java`        | Add `recommended()` tests                                             |
+| Modify | `shared/config/RedisConfig.java`                           | Register `search` (60 s) + `recommendations` (10 min) caches          |
+| Modify | `shared/config/SecurityConfig.java`                        | Permit `/search`, `/api/v1/search` as public                          |
 
 All paths are relative to `api-service/src/main/java/com/tinniestudio/api/` (and `src/test/…` for test files).
 
 ---
 
-## Task 1: DB Migration — search_vector
+## Task 1: DB Migration search_vector
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V30__add_search_vector.sql`
 
 - [ ] **Step 1: Write the migration**
@@ -45,7 +46,7 @@ All paths are relative to `api-service/src/main/java/com/tinniestudio/api/` (and
 ```sql
 -- V30__add_search_vector.sql
 
--- 1. Add the tsvector column (nullable — trigger fills it on save)
+-- 1. Add the tsvector column (nullable  trigger fills it on save)
 ALTER TABLE contents ADD COLUMN IF NOT EXISTS search_vector tsvector;
 
 -- 2. GIN index for fast full-text lookups
@@ -80,9 +81,10 @@ UPDATE contents SET search_vector =
 ```bash
 ./gradlew :api-service:flywayMigrate 2>&1 | tail -10
 ```
+
 Expected: `Successfully applied 1 migration to schema "public"` (or `No migration necessary` if the DB already has V30).
 
-If Flyway is not wired as a standalone task, verify indirectly — the app starts without error after the migration in Step 4 of Task 5.
+If Flyway is not wired as a standalone task, verify indirectly the app starts without error after the migration in Step 4 of Task 5.
 
 - [ ] **Step 3: Commit**
 
@@ -96,6 +98,7 @@ git commit -m "feat(search): add search_vector tsvector column and GIN index (V3
 ## Task 2: Search DTOs
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/search/dto/SearchRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/search/dto/SearchResponse.java`
 
@@ -166,6 +169,7 @@ git commit -m "feat(search): add SearchRequest and SearchResponse DTOs"
 ## Task 3: ContentRepository native search queries + new ContentSpecifications
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentRepository.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/content/repository/ContentSpecifications.java`
 
@@ -176,6 +180,7 @@ git commit -m "feat(search): add SearchRequest and SearchResponse DTOs"
 Add these three method groups to `ContentRepository.java` (after the existing methods). The WHERE clause body is identical across all three; only ORDER BY differs.
 
 The shared WHERE template (columns selected cover all JPA-mapped fields; `search_vector` is excluded):
+
 ```
 SELECT c.id, c.title, c.slug, c.description, c.short_description,
        c.type, c.status, c.maturity_rating, c.release_date, c.language, c.country,
@@ -195,6 +200,7 @@ WHERE c.status = 'PUBLISHED'
 ```
 
 Count query (shared across all three):
+
 ```
 SELECT count(*) FROM contents c
 WHERE c.status = 'PUBLISHED'
@@ -332,6 +338,7 @@ Page<Content> searchByPopular(
 ```
 
 Also add these imports to `ContentRepository.java`:
+
 ```java
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -368,6 +375,7 @@ Add `import java.util.UUID;` to the imports in `ContentSpecifications.java` if n
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | grep -E "ERROR|error" | head -20
 ```
+
 Expected: no errors.
 
 - [ ] **Step 4: Commit**
@@ -383,6 +391,7 @@ git commit -m "feat(search): add native full-text search queries and category/id
 ## Task 4: SearchService (TDD)
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/search/service/SearchService.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/search/service/SearchServiceImpl.java`
 - Create: `api-service/src/test/java/com/tinniestudio/api/modules/search/service/SearchServiceTest.java`
@@ -578,11 +587,12 @@ class SearchServiceTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.search.service.SearchServiceTest" 2>&1 | tail -10
 ```
+
 Expected: compilation failure (SearchService doesn't exist yet).
 
 - [ ] **Step 3: Create SearchService interface**
@@ -664,11 +674,12 @@ public class SearchServiceImpl implements SearchService {
 }
 ```
 
-- [ ] **Step 5: Run tests — all must pass**
+- [ ] **Step 5: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.search.service.SearchServiceTest" 2>&1 | tail -15
 ```
+
 Expected: `BUILD SUCCESSFUL`, 6 tests pass.
 
 - [ ] **Step 6: Commit**
@@ -684,12 +695,13 @@ git commit -m "feat(search): implement SearchService with relevance/latest/popul
 ## Task 5: SearchController + SecurityConfig + RedisConfig
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/search/controller/SearchController.java`
 - Create: `api-service/src/test/java/com/tinniestudio/api/modules/search/controller/SearchControllerTest.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/RedisConfig.java`
 
-- [ ] **Step 1: Update SecurityConfig — permit /search as public**
+- [ ] **Step 1: Update SecurityConfig permit /search as public**
 
 In `SecurityConfig.java`, find the `PUBLIC_ENDPOINTS` array and add two entries after the existing `/discover/**` entries:
 
@@ -698,7 +710,7 @@ In `SecurityConfig.java`, find the `PUBLIC_ENDPOINTS` array and add two entries 
 "/api/v1/search",
 ```
 
-- [ ] **Step 2: Update RedisConfig — register search and recommendations caches**
+- [ ] **Step 2: Update RedisConfig register search and recommendations caches**
 
 In `RedisConfig.java`, find the `cacheConfigs.put` block and add:
 
@@ -799,11 +811,12 @@ class SearchControllerTest {
 }
 ```
 
-- [ ] **Step 4: Run tests — verify they fail**
+- [ ] **Step 4: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.search.controller.SearchControllerTest" 2>&1 | tail -10
 ```
+
 Expected: compilation failure (SearchController doesn't exist yet).
 
 - [ ] **Step 5: Create SearchController**
@@ -842,11 +855,12 @@ public class SearchController {
 
 Note: `@ModelAttribute` binds query parameters to the DTO; `@Valid` triggers `@NotBlank` / `@Size` on `q`. If `q` is missing entirely, Spring returns 400 before the service is called.
 
-- [ ] **Step 6: Run tests — all must pass**
+- [ ] **Step 6: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.search.controller.SearchControllerTest" 2>&1 | tail -15
 ```
+
 Expected: `BUILD SUCCESSFUL`, 4 tests pass.
 
 - [ ] **Step 7: Commit**
@@ -864,6 +878,7 @@ git commit -m "feat(search): implement SearchController, permit /search public, 
 ## Task 6: Recommendations (TDD)
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/repository/WatchProgressRepository.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/discover/service/DiscoverService.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/discover/controller/DiscoverController.java`
@@ -887,6 +902,7 @@ Add import `import org.springframework.data.domain.Pageable;` if not already pre
 - [ ] **Step 2: Write failing tests for DiscoverService.recommended()**
 
 Add a new `@Nested` class to the **existing** `DiscoverServiceTest.java`. Add the following imports to the test file if missing:
+
 ```java
 import com.tinniestudio.api.modules.playback.repository.WatchProgressRepository;
 import java.util.UUID;
@@ -957,7 +973,7 @@ class RecommendedTests {
         when(watchProgressRepository.findRecentlyWatchedContentIds(eq(userId), any(Pageable.class)))
             .thenReturn(List.of());
 
-        // Return 25 items from trending — result should be capped at 20
+        // Return 25 items from trending  result should be capped at 20
         var manyItems = java.util.stream.IntStream.range(0, 25)
             .mapToObj(i -> {
                 Content c = publishedContent();
@@ -978,11 +994,12 @@ class RecommendedTests {
 
 Add `import java.util.Set;` and `import org.springframework.data.jpa.domain.Specification;` if not already imported.
 
-- [ ] **Step 3: Run tests — verify they fail**
+- [ ] **Step 3: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.discover.service.DiscoverServiceTest" 2>&1 | tail -10
 ```
+
 Expected: compilation failure (`discoverService.recommended()` doesn't exist yet, `WatchProgressRepository` mock not connected).
 
 - [ ] **Step 4: Add `recommended()` to DiscoverService**
@@ -990,6 +1007,7 @@ Expected: compilation failure (`discoverService.recommended()` doesn't exist yet
 First, add `WatchProgressRepository` to the class. Find the two existing `@Mock` fields and `@InjectMocks` in the constructor-injected service. Change `DiscoverService` as follows:
 
 **Add imports to `DiscoverService.java`:**
+
 ```java
 import com.tinniestudio.api.modules.content.repository.ContentSpecifications;
 import com.tinniestudio.api.modules.playback.repository.WatchProgressRepository;
@@ -1004,11 +1022,13 @@ import java.util.stream.Collectors;
 ```
 
 **Add `WatchProgressRepository` field** (after the existing fields):
+
 ```java
 private final WatchProgressRepository watchProgressRepository;
 ```
 
 **Add `recommended()` method** (append to the class, after `home()`):
+
 ```java
 @Cacheable(value = "recommendations", key = "#userId")
 @Transactional(readOnly = true)
@@ -1074,16 +1094,18 @@ public List<ContentSummaryResponse> recommended(UUID userId) {
 
 Note: `Sort` is already imported in `DiscoverService` (`import org.springframework.data.domain.Sort;`). If not, add the import.
 
-- [ ] **Step 5: Run tests — all must pass**
+- [ ] **Step 5: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.discover.service.DiscoverServiceTest" 2>&1 | tail -15
 ```
+
 Expected: `BUILD SUCCESSFUL`, all tests pass (including the 5 existing + 3 new).
 
 - [ ] **Step 6: Add `GET /discover/recommended` to DiscoverController**
 
 In `DiscoverController.java`, add this import:
+
 ```java
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -1105,9 +1127,9 @@ public ResponseEntity<List<ContentSummaryResponse>> recommended(
 }
 ```
 
-This endpoint is already protected by `anyRequest().authenticated()` in `SecurityConfig` since `/discover/recommended` is NOT in the public `PUBLIC_ENDPOINTS` array (only `/discover/**` without `recommended` would be, but the current array permits all of `/discover/**` — see note below).
+This endpoint is already protected by `anyRequest().authenticated()` in `SecurityConfig` since `/discover/recommended` is NOT in the public `PUBLIC_ENDPOINTS` array (only `/discover/**` without `recommended` would be, but the current array permits all of `/discover/**` see note below).
 
-> **Note on SecurityConfig:** The existing public endpoints include `/discover/**`, which means `/discover/recommended` IS currently public. This is fine for MVP — unauthenticated users get trending content as a fallback. If the spec requires strict auth on this endpoint, remove `/discover/**` from PUBLIC_ENDPOINTS and add individual paths instead. For now, the endpoint degrades gracefully when `principal` is null.
+> **Note on SecurityConfig:** The existing public endpoints include `/discover/**`, which means `/discover/recommended` IS currently public. This is fine for MVP unauthenticated users get trending content as a fallback. If the spec requires strict auth on this endpoint, remove `/discover/**` from PUBLIC_ENDPOINTS and add individual paths instead. For now, the endpoint degrades gracefully when `principal` is null.
 
 - [ ] **Step 7: Write controller test for `/discover/recommended`**
 
@@ -1180,6 +1202,7 @@ class DiscoverRecommendedControllerTest {
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.discover.*" 2>&1 | tail -20
 ```
+
 Expected: `BUILD SUCCESSFUL`, all tests pass.
 
 - [ ] **Step 9: Commit**
@@ -1198,14 +1221,16 @@ git commit -m "feat(discover): add recommendations endpoint with watch-history-b
 ## Self-Review
 
 **Spec coverage:**
-- ✅ 9.1 PostgreSQL full-text search — `tsvector`, GIN index, trigger, `plainto_tsquery`, `ts_rank`, all query params (`q`, `type`, `categorySlug`, `language`, `country`, `sort`, `page`, `limit`), cache 60 s
-- ✅ 9.2 Recommendations — last 30 watched → top categories → unseen content → supplement trending → deduplicate → limit 20, cache 10 min
+
+- ✅ 9.1 PostgreSQL full-text search `tsvector`, GIN index, trigger, `plainto_tsquery`, `ts_rank`, all query params (`q`, `type`, `categorySlug`, `language`, `country`, `sort`, `page`, `limit`), cache 60 s
+- ✅ 9.2 Recommendations last 30 watched → top categories → unseen content → supplement trending → deduplicate → limit 20, cache 10 min
 - ✅ 9.3 `GET /search` (public), `GET /discover/recommended` (auth with trending fallback)
 - ✅ Batch 9 completion criteria: search ranks by text, category + language + country filters present, recommended uses watch history
 
 **No placeholders found.**
 
 **Type consistency:**
+
 - `SearchRequest.SearchSort` enum values `RELEVANT` / `LATEST` / `POPULAR` used consistently across service switch, tests, and DTOs
 - `ContentSummaryResponse.from(Content)` used in all service mapping sites
 - `ContentSpecifications.hasAnyCategory(Collection<UUID>)` and `.notInIds(Collection<UUID>)` method signatures match the implementations defined in Task 3
@@ -1216,8 +1241,8 @@ Plan saved to `docs/superpowers/plans/2026-07-12-batch-9-search-discovery.md`.
 
 **Two execution options:**
 
-**1. Subagent-Driven (recommended)** — fresh subagent per task, spec + quality review between tasks
+**1. Subagent-Driven (recommended)** fresh subagent per task, spec + quality review between tasks
 
-**2. Inline Execution** — execute tasks in this session using executing-plans
+**2. Inline Execution** execute tasks in this session using executing-plans
 
 Which approach?

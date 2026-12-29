@@ -7,13 +7,13 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DisplayName("IsoWeekUtil — Monday-boundary (ISO week) calculation")
+@DisplayName("IsoWeekUtil  Monday-boundary (ISO week) calculation")
 class IsoWeekUtilTest {
 
     // 2024-01-01 is a Monday, 2024-01-07 is the following Sunday.
-    private static final LocalDate MONDAY   = LocalDate.of(2024, 1, 1);
+    private static final LocalDate MONDAY = LocalDate.of(2024, 1, 1);
     private static final LocalDate WEDNESDAY = LocalDate.of(2024, 1, 3);
-    private static final LocalDate SUNDAY   = LocalDate.of(2024, 1, 7);
+    private static final LocalDate SUNDAY = LocalDate.of(2024, 1, 7);
     private static final LocalDate NEXT_MONDAY = LocalDate.of(2024, 1, 8);
 
     @Test
@@ -30,7 +30,7 @@ class IsoWeekUtilTest {
 
     @Test
     @DisplayName("a Sunday event rolls into the week that STARTED the preceding Monday, " +
-            "not the next Monday — the exact off-by-one this requirement calls out")
+            "not the next Monday  the exact off-by-one this requirement calls out")
     void mondayOf_sunday_rollsIntoPrecedingMonday_notNextWeek() {
         LocalDate weekStart = IsoWeekUtil.mondayOf(SUNDAY);
         assertThat(weekStart).isEqualTo(MONDAY);

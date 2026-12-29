@@ -1,4 +1,4 @@
-# Batch 18 — Observability Implementation Plan
+# Batch 18 Observability Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,47 +10,50 @@
 
 ---
 
-## Critical Context — Read Before Starting
+## Critical Context Read Before Starting
 
-- **Branch:** `staging` — never merge to `main`
+- **Branch:** `staging` never merge to `main`
 - **`@RateLimit` annotation** already exists at `shared/ratelimit/RateLimit.java` and is backed by Redis. Already applied to all auth endpoints. Apply to remaining high-risk endpoints in this batch.
 - **`SecurityConfig.java`** has two security chains and an existing `PUBLIC_ENDPOINTS` list that already includes `/actuator/health`. Read it fully before modifying.
 - **`application.yml`** already exposes `health,info` via actuator. Add `prometheus,metrics` in this batch.
-- **CORS** is configured via `AppProperties.cors.allowedOrigins` (a list). Spring's `setAllowedOrigins()` does NOT support wildcards — must switch to `setAllowedOriginPatterns()` for `*.tinniestudio.com`.
+- **CORS** is configured via `AppProperties.cors.allowedOrigins` (a list). Spring's `setAllowedOrigins()` does NOT support wildcards must switch to `setAllowedOriginPatterns()` for `*.tinniestudio.com`.
 - **`docker-compose.yml`** already has api-service, media-worker, db, redis, rabbitmq, minio. Add prometheus and grafana services.
 - **Management port separation:** expose actuator on `management.server.port=8081` internally only (not published to host in prod). Prometheus scrapes `api-service:8081`. The public API port (8080) still gates `/actuator/prometheus` and `/actuator/metrics` to ADMIN.
-- **`video_assets`** has `idx_video_assets_status` but NO composite index on `(processing_status, updated_at)` — needed for stale job query.
-- **`upload_sessions`** has no index on `expires_at` — needed for cleanup job.
-- **`user_sessions`** — check V4 migration for `expires_at` index.
-- No `AppException` — use `ResourceNotFoundException(String)` and `BadRequestException(String)`.
+- **`video_assets`** has `idx_video_assets_status` but NO composite index on `(processing_status, updated_at)` needed for stale job query.
+- **`upload_sessions`** has no index on `expires_at` needed for cleanup job.
+- **`user_sessions`** check V4 migration for `expires_at` index.
+- No `AppException` use `ResourceNotFoundException(String)` and `BadRequestException(String)`.
 
 ---
 
 ## File Map
 
 **New files:**
-- `api-service/src/main/resources/logback-spring.xml` — structured JSON for prod, plain for dev
-- `api-service/src/main/resources/db/migration/V42__add_missing_indexes.sql` — composite indexes for background jobs
-- `observability/prometheus.yml` — Prometheus scrape config
-- `observability/grafana/provisioning/datasources/prometheus.yml` — Grafana auto-datasource
-- `observability/grafana/provisioning/dashboards/dashboards.yml` — Grafana dashboard provider
-- `load-test/k6-smoke.js` — k6 smoke test
+
+- `api-service/src/main/resources/logback-spring.xml` structured JSON for prod, plain for dev
+- `api-service/src/main/resources/db/migration/V42__add_missing_indexes.sql` composite indexes for background jobs
+- `observability/prometheus.yml` Prometheus scrape config
+- `observability/grafana/provisioning/datasources/prometheus.yml` Grafana auto-datasource
+- `observability/grafana/provisioning/dashboards/dashboards.yml` Grafana dashboard provider
+- `load-test/k6-smoke.js` k6 smoke test
 
 **Modified:**
-- `api-service/build.gradle` — add `micrometer-registry-prometheus` and `logstash-logback-encoder`
-- `api-service/src/main/resources/application.yml` — expose prometheus endpoint, set management port
-- `api-service/src/main/resources/application.prod.yml` — prod overrides (JSON logging, management port)
-- `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java` — secure metrics/prometheus endpoints
-- `api-service/src/main/java/com/tinniestudio/api/shared/config/AppProperties.java` — add allowedOriginPatterns
-- `api-service/src/main/java/com/tinniestudio/api/modules/partner/controller/PartnerController.java` — add `@RateLimit` on apply
-- `api-service/src/main/java/com/tinniestudio/api/modules/upload/controller/UploadController.java` — add `@RateLimit` on initiate
-- `docker-compose.yml` — add prometheus and grafana services
+
+- `api-service/build.gradle` add `micrometer-registry-prometheus` and `logstash-logback-encoder`
+- `api-service/src/main/resources/application.yml` expose prometheus endpoint, set management port
+- `api-service/src/main/resources/application.prod.yml` prod overrides (JSON logging, management port)
+- `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java` secure metrics/prometheus endpoints
+- `api-service/src/main/java/com/tinniestudio/api/shared/config/AppProperties.java` add allowedOriginPatterns
+- `api-service/src/main/java/com/tinniestudio/api/modules/partner/controller/PartnerController.java` add `@RateLimit` on apply
+- `api-service/src/main/java/com/tinniestudio/api/modules/upload/controller/UploadController.java` add `@RateLimit` on initiate
+- `docker-compose.yml` add prometheus and grafana services
 
 ---
 
 ## Task 1: Dependencies + JSON Logging
 
 **Files:**
+
 - Modify: `api-service/build.gradle`
 - Create: `api-service/src/main/resources/logback-spring.xml`
 
@@ -107,6 +110,7 @@ implementation 'net.logstash.logback:logstash-logback-encoder:7.4'
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 4: Commit**
@@ -122,6 +126,7 @@ git commit -m "feat(b18): add prometheus micrometer dependency and structured JS
 ## Task 2: Actuator + Prometheus Configuration
 
 **Files:**
+
 - Modify: `api-service/src/main/resources/application.yml`
 - Modify: `api-service/src/main/resources/application.prod.yml`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java`
@@ -185,7 +190,7 @@ Read the current SecurityConfig fully, then:
 
 In `PUBLIC_ENDPOINTS` array, keep `/actuator/health` and `/actuator/info` but do NOT add metrics or prometheus there.
 
-Add a dedicated security chain for the management port (port 8081) that allows all actuator endpoints without authentication (since management port is only accessible inside the Docker network — Prometheus scrapes it directly):
+Add a dedicated security chain for the management port (port 8081) that allows all actuator endpoints without authentication (since management port is only accessible inside the Docker network Prometheus scrapes it directly):
 
 Add a new `@Bean` method before the existing main chain:
 
@@ -205,7 +210,7 @@ public SecurityFilterChain managementSecurityChain(HttpSecurity http) throws Exc
 
 This chain only applies when requests come via the management port (Spring Boot routes management port requests through a separate dispatcher). The main API port (8080) does not expose `/actuator/prometheus` at all since `management.server.port` separates them.
 
-**Important:** When `management.server.port` is set, Spring Boot's actuator endpoints are ONLY available on port 8081 — they are NOT accessible on port 8080 at all. So the security chain on 8080 doesn't need to handle actuator. The management port itself is only internal (not published in docker-compose). This is the cleanest approach.
+**Important:** When `management.server.port` is set, Spring Boot's actuator endpoints are ONLY available on port 8081 they are NOT accessible on port 8080 at all. So the security chain on 8080 doesn't need to handle actuator. The management port itself is only internal (not published in docker-compose). This is the cleanest approach.
 
 - [ ] **Step 5: Compile**
 
@@ -227,6 +232,7 @@ git commit -m "feat(b18): expose prometheus on internal management port 8081, se
 ## Task 3: CORS Wildcard Subdomain
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java`
 - Modify: `api-service/src/main/resources/application.yml`
 
@@ -306,6 +312,7 @@ git commit -m "feat(b18): configure CORS wildcard for *.tinniestudio.com via all
 ## Task 4: Rate Limits on Critical Endpoints
 
 **Files:**
+
 - Modify: `modules/partner/controller/PartnerController.java`
 - Modify: `modules/upload/controller/UploadController.java`
 - Modify: `modules/content/controller/ContentController.java` (or wherever public content browse/search is)
@@ -313,12 +320,12 @@ git commit -m "feat(b18): configure CORS wildcard for *.tinniestudio.com via all
 
 Auth endpoints are already rate-limited. Gaps:
 
-| Endpoint | Rate | Strategy | Risk |
-|----------|------|----------|------|
-| `POST /partners/applications` | 3/hour | USER_OR_IP | Spam applications |
-| `POST /upload/sessions` (initiate upload) | 10/15min | USER_OR_IP | Storage abuse |
-| `GET /contents` (public browse) | 60/min | IP_ONLY | Scraping |
-| `POST /notifications/{id}/read` | 30/min | USER_OR_IP | Unnecessary load |
+| Endpoint                                  | Rate     | Strategy   | Risk              |
+| ----------------------------------------- | -------- | ---------- | ----------------- |
+| `POST /partners/applications`             | 3/hour   | USER_OR_IP | Spam applications |
+| `POST /upload/sessions` (initiate upload) | 10/15min | USER_OR_IP | Storage abuse     |
+| `GET /contents` (public browse)           | 60/min   | IP_ONLY    | Scraping          |
+| `POST /notifications/{id}/read`           | 30/min   | USER_OR_IP | Unnecessary load  |
 
 - [ ] **Step 1: Read PartnerController, UploadController, ContentController**
 
@@ -377,18 +384,19 @@ git commit -m "feat(b18): add rate limits to partner applications, upload initia
 ## Task 5: Missing Database Indexes
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V42__add_missing_indexes.sql`
 
 Existing gaps (from reviewing migrations and background job queries):
 
-1. **`upload_sessions`** — no index on `expires_at` (cleanup job: `WHERE expires_at < now() AND upload_status = 'PENDING'`)
-2. **`video_assets`** — no composite index on `(processing_status, updated_at)` (stale job: `WHERE processing_status = 'PROCESSING' AND updated_at < cutoff`)
-3. **`user_sessions`** — no index on `expires_at` (session cleanup job)
-4. **`notifications`** — `created_at DESC` index already in V39
-5. **`partner_applications`** — `status` index already in V36
-6. **`audit_logs`** — `created_at DESC` index already in V37
-7. **`watch_history`** — check if indexed for `user_id` queries
-8. **`content_reviews`** — check for `content_id` index for aggregate queries
+1. **`upload_sessions`** no index on `expires_at` (cleanup job: `WHERE expires_at < now() AND upload_status = 'PENDING'`)
+2. **`video_assets`** no composite index on `(processing_status, updated_at)` (stale job: `WHERE processing_status = 'PROCESSING' AND updated_at < cutoff`)
+3. **`user_sessions`** no index on `expires_at` (session cleanup job)
+4. **`notifications`** `created_at DESC` index already in V39
+5. **`partner_applications`** `status` index already in V36
+6. **`audit_logs`** `created_at DESC` index already in V37
+7. **`watch_history`** check if indexed for `user_id` queries
+8. **`content_reviews`** check for `content_id` index for aggregate queries
 
 - [ ] **Step 1: Audit existing indexes**
 
@@ -443,6 +451,7 @@ CREATE INDEX IF NOT EXISTS idx_partner_profiles_user_id
 ```bash
 grep -c "CREATE INDEX" api-service/src/main/resources/db/migration/V42__add_missing_indexes.sql
 ```
+
 Expected: 7
 
 - [ ] **Step 4: Commit**
@@ -457,6 +466,7 @@ git commit -m "feat(b18): add missing composite and partial indexes for backgrou
 ## Task 6: Prometheus + Grafana Docker Stack
 
 **Files:**
+
 - Create: `observability/prometheus.yml`
 - Create: `observability/grafana/provisioning/datasources/prometheus.yml`
 - Create: `observability/grafana/provisioning/dashboards/dashboards.yml`
@@ -471,15 +481,15 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: 'tinniestudio-api'
-    metrics_path: '/actuator/prometheus'
+  - job_name: "tinniestudio-api"
+    metrics_path: "/actuator/prometheus"
     static_configs:
-      - targets: ['api-service:8081']
+      - targets: ["api-service:8081"]
     scrape_interval: 30s
 
-  - job_name: 'prometheus'
+  - job_name: "prometheus"
     static_configs:
-      - targets: ['localhost:9090']
+      - targets: ["localhost:9090"]
 ```
 
 - [ ] **Step 2: Create Grafana datasource provisioning**
@@ -517,48 +527,48 @@ providers:
 Read the current `docker-compose.yml` fully, then add to `services:`:
 
 ```yaml
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: tinniestudio-prometheus
-    restart: always
-    volumes:
-      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    ports:
-      - "9090:9090"
-    networks:
-      - tinniestudio-network
-    depends_on:
-      - api-service
+prometheus:
+  image: prom/prometheus:latest
+  container_name: tinniestudio-prometheus
+  restart: always
+  volumes:
+    - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  ports:
+    - "9090:9090"
+  networks:
+    - tinniestudio-network
+  depends_on:
+    - api-service
 
-  grafana:
-    image: grafana/grafana:latest
-    container_name: tinniestudio-grafana
-    restart: always
-    ports:
-      - "3001:3000"
-    environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
-      - GF_USERS_ALLOW_SIGN_UP=false
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
-    networks:
-      - tinniestudio-network
-    depends_on:
-      - prometheus
+grafana:
+  image: grafana/grafana:latest
+  container_name: tinniestudio-grafana
+  restart: always
+  ports:
+    - "3001:3000"
+  environment:
+    - GF_SECURITY_ADMIN_USER=admin
+    - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+    - GF_USERS_ALLOW_SIGN_UP=false
+  volumes:
+    - grafana_data:/var/lib/grafana
+    - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+  networks:
+    - tinniestudio-network
+  depends_on:
+    - prometheus
 ```
 
 Also add `grafana_data:` to the `volumes:` section at the bottom of `docker-compose.yml`.
 
-Also update `api-service` service to expose the management port internally (add to `ports:` only if needed for local dev — in prod it should NOT be published):
+Also update `api-service` service to expose the management port internally (add to `ports:` only if needed for local dev in prod it should NOT be published):
 
 ```yaml
-  api-service:
-    # ... existing config ...
-    ports:
-      - "8080:8080"
-      - "8081:8081"   # management/prometheus port — remove in prod
+api-service:
+  # ... existing config ...
+  ports:
+    - "8080:8080"
+    - "8081:8081" # management/prometheus port  remove in prod
 ```
 
 - [ ] **Step 5: Verify files exist**
@@ -580,10 +590,11 @@ git commit -m "feat(b18): add Prometheus + Grafana to docker-compose with auto-p
 ## Task 7: k6 Load Testing Script
 
 **Files:**
+
 - Create: `load-test/k6-smoke.js`
 - Create: `load-test/k6-api-load.js`
 
-k6 is the recommended tool — pure JavaScript, no JVM, detailed metrics, simple CLI: `k6 run load-test/k6-smoke.js`.
+k6 is the recommended tool pure JavaScript, no JVM, detailed metrics, simple CLI: `k6 run load-test/k6-smoke.js`.
 
 Install: `brew install k6` or `docker run -it grafana/k6 run -`.
 
@@ -595,32 +606,32 @@ Install: `brew install k6` or `docker run -it grafana/k6 run -`.
 // Run: k6 run load-test/k6-smoke.js
 // Run with custom URL: BASE_URL=https://api.tinniestudio.com k6 run load-test/k6-smoke.js
 
-import http from 'k6/http';
-import { sleep, check } from 'k6';
+import http from "k6/http";
+import { sleep, check } from "k6";
 
 export let options = {
   vus: 5,
-  duration: '30s',
+  duration: "30s",
   thresholds: {
-    http_req_duration: ['p(95)<500'],
-    http_req_failed: ['rate<0.01'],
+    http_req_duration: ["p(95)<500"],
+    http_req_failed: ["rate<0.01"],
   },
 };
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
+const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
 
 export default function () {
   // Health check
   let health = http.get(`${BASE_URL}/actuator/health`);
   check(health, {
-    'health is 200': (r) => r.status === 200,
-    'health response time < 200ms': (r) => r.timings.duration < 200,
+    "health is 200": (r) => r.status === 200,
+    "health response time < 200ms": (r) => r.timings.duration < 200,
   });
 
   // Public content browse
   let contents = http.get(`${BASE_URL}/contents?page=0&size=10`);
   check(contents, {
-    'contents status 200 or 401': (r) => r.status === 200 || r.status === 401,
+    "contents status 200 or 401": (r) => r.status === 200 || r.status === 401,
   });
 
   sleep(1);
@@ -634,38 +645,38 @@ export default function () {
 // Sustained load test for authenticated endpoints
 // Run: BASE_URL=http://localhost:8080 TOKEN=<jwt> k6 run load-test/k6-api-load.js
 
-import http from 'k6/http';
-import { sleep, check } from 'k6';
+import http from "k6/http";
+import { sleep, check } from "k6";
 
 export let options = {
   stages: [
-    { duration: '1m', target: 20 },   // ramp up
-    { duration: '3m', target: 20 },   // sustained
-    { duration: '1m', target: 0 },    // ramp down
+    { duration: "1m", target: 20 }, // ramp up
+    { duration: "3m", target: 20 }, // sustained
+    { duration: "1m", target: 0 }, // ramp down
   ],
   thresholds: {
-    http_req_duration: ['p(95)<1000', 'p(99)<2000'],
-    http_req_failed: ['rate<0.05'],
+    http_req_duration: ["p(95)<1000", "p(99)<2000"],
+    http_req_failed: ["rate<0.05"],
   },
 };
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
-const TOKEN = __ENV.TOKEN || '';
+const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
+const TOKEN = __ENV.TOKEN || "";
 
 const headers = {
-  'Authorization': `Bearer ${TOKEN}`,
-  'Content-Type': 'application/json',
+  Authorization: `Bearer ${TOKEN}`,
+  "Content-Type": "application/json",
 };
 
 export default function () {
   // Authenticated content browse
   let res = http.get(`${BASE_URL}/contents?page=0&size=10`, { headers });
-  check(res, { 'contents 200': (r) => r.status === 200 });
+  check(res, { "contents 200": (r) => r.status === 200 });
 
   // Notifications unread count
   if (TOKEN) {
     let notif = http.get(`${BASE_URL}/notifications/unread-count`, { headers });
-    check(notif, { 'unread-count 200': (r) => r.status === 200 });
+    check(notif, { "unread-count 200": (r) => r.status === 200 });
   }
 
   sleep(Math.random() * 2 + 1); // 1-3 second pause
@@ -677,7 +688,7 @@ export default function () {
 ```bash
 ls load-test/
 node --input-type=module <<'EOF'
-// Basic syntax check — just parse, don't run
+// Basic syntax check  just parse, don't run
 import { readFileSync } from 'fs';
 const src = readFileSync('load-test/k6-smoke.js', 'utf8');
 console.log('Lines:', src.split('\n').length);
@@ -685,6 +696,7 @@ EOF
 ```
 
 If node is not available, just verify the files are created:
+
 ```bash
 wc -l load-test/k6-smoke.js load-test/k6-api-load.js
 ```
@@ -705,6 +717,7 @@ git commit -m "feat(b18): add k6 smoke and load test scripts"
 ```bash
 ./gradlew :api-service:test 2>&1 | tail -40
 ```
+
 Expected: all tests pass, no regressions.
 
 - [ ] **Step 2: Compile everything including media-worker**
@@ -712,6 +725,7 @@ Expected: all tests pass, no regressions.
 ```bash
 ./gradlew compileJava 2>&1 | tail -10
 ```
+
 Expected: BUILD SUCCESSFUL
 
 - [ ] **Step 3: Verify all migration files are in order**
@@ -719,6 +733,7 @@ Expected: BUILD SUCCESSFUL
 ```bash
 ls api-service/src/main/resources/db/migration/ | sort -V | tail -10
 ```
+
 Expected: V39 through V42 present.
 
 - [ ] **Step 4: Verify observability files**
@@ -731,10 +746,11 @@ ls load-test/
 - [ ] **Step 5: Fix any regressions**
 
 Common issues after this batch:
-- `logback-spring.xml` conflicts with existing Logback config — check if `logback.xml` also exists and remove any duplicate
-- Management port security chain ordering issues — ensure `@Order(0)` on management chain is lower than main chains
-- `AppProperties.Cors.getAllowedOriginPatterns()` null if not set — initialize as `new ArrayList<>()` in the field declaration
-- `@RateLimit` on public endpoints with `keyStrategy = "IP_ONLY"` may fail if the IP extraction logic doesn't handle proxied requests — read `RateLimitAspect.java` to confirm it reads `X-Forwarded-For`
+
+- `logback-spring.xml` conflicts with existing Logback config check if `logback.xml` also exists and remove any duplicate
+- Management port security chain ordering issues ensure `@Order(0)` on management chain is lower than main chains
+- `AppProperties.Cors.getAllowedOriginPatterns()` null if not set initialize as `new ArrayList<>()` in the field declaration
+- `@RateLimit` on public endpoints with `keyStrategy = "IP_ONLY"` may fail if the IP extraction logic doesn't handle proxied requests read `RateLimitAspect.java` to confirm it reads `X-Forwarded-For`
 
 - [ ] **Step 6: Final commit for any fixes**
 
@@ -750,16 +766,18 @@ git commit -m "fix(b18): resolve regressions after observability batch"
 ## Self-Review Checklist
 
 **Spec coverage:**
-- [x] Structured JSON logging for cloud log collection (logstash-logback-encoder, prod profile only) — B18 item 1
-- [x] Health actuator is public, metrics/prometheus require internal management port — B18 item 2
-- [x] Domain `tinniestudio.com` with `*.tinniestudio.com` CORS via `allowedOriginPatterns` — B18 item 3
-- [x] Rate limits on partner applications, upload initiation, public content browse — B18 item 4
-- [x] Missing composite and partial indexes for job queries — B18 item 5
-- [x] k6 smoke + load test scripts (best and simple) — B18 item 6
-- [x] Prometheus + Grafana added to docker-compose with auto-provisioning — B18 item 7
+
+- [x] Structured JSON logging for cloud log collection (logstash-logback-encoder, prod profile only) B18 item 1
+- [x] Health actuator is public, metrics/prometheus require internal management port B18 item 2
+- [x] Domain `tinniestudio.com` with `*.tinniestudio.com` CORS via `allowedOriginPatterns` B18 item 3
+- [x] Rate limits on partner applications, upload initiation, public content browse B18 item 4
+- [x] Missing composite and partial indexes for job queries B18 item 5
+- [x] k6 smoke + load test scripts (best and simple) B18 item 6
+- [x] Prometheus + Grafana added to docker-compose with auto-provisioning B18 item 7
 
 **Not in scope:**
-- Grafana dashboard JSON files (content depends on business requirements — admin can import Spring Boot JVM dashboard from Grafana marketplace, ID 4701)
-- Distributed tracing (Zipkin/Jaeger) — deferred
-- Log aggregation service (ELK/CloudWatch) — infrastructure concern outside codebase
-- Alert rules (Prometheus alertmanager) — operations concern
+
+- Grafana dashboard JSON files (content depends on business requirements admin can import Spring Boot JVM dashboard from Grafana marketplace, ID 4701)
+- Distributed tracing (Zipkin/Jaeger) deferred
+- Log aggregation service (ELK/CloudWatch) infrastructure concern outside codebase
+- Alert rules (Prometheus alertmanager) operations concern

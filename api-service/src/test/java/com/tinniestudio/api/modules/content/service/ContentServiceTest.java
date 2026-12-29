@@ -47,12 +47,17 @@ import static org.mockito.Mockito.*;
 @DisplayName("ContentService")
 class ContentServiceTest {
 
-    @Mock private ContentRepository contentRepository;
-    @Mock private CategoryRepository categoryRepository;
-    @Mock private ContentTypeRepository contentTypeRepository;
-    @Mock private RabbitTemplate rabbitTemplate;
+    @Mock
+    private ContentRepository contentRepository;
+    @Mock
+    private CategoryRepository categoryRepository;
+    @Mock
+    private ContentTypeRepository contentTypeRepository;
+    @Mock
+    private RabbitTemplate rabbitTemplate;
 
-    @InjectMocks private ContentService contentService;
+    @InjectMocks
+    private ContentService contentService;
 
     private Content content;
     private UUID contentId;
@@ -114,7 +119,8 @@ class ContentServiceTest {
 
             verify(contentRepository).findAll(any(Specification.class), any(Pageable.class));
             // Behavior itself (the AND join) is proven by ContentSpecificationsTest / the
-            // Testcontainers search test — this test only proves list() doesn't choke on commas
+            // Testcontainers search test this test only proves list() doesn't choke on
+            // commas
             // and still delegates through the repository as before.
         }
 
@@ -124,7 +130,8 @@ class ContentServiceTest {
             Page<Content> page = new PageImpl<>(List.of(content));
             when(contentRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 
-            Page<ContentSummaryResponse> result = contentService.list(null, "sermons", null, null, null, Pageable.unpaged());
+            Page<ContentSummaryResponse> result = contentService.list(null, "sermons", null, null, null,
+                    Pageable.unpaged());
 
             assertThat(result.getContent()).hasSize(1);
         }
@@ -133,12 +140,12 @@ class ContentServiceTest {
         @DisplayName("throws 400 when given more than 10 comma-separated category slugs")
         void throws400WhenTooManyCategorySlugs() {
             String tooMany = java.util.stream.IntStream.rangeClosed(1, 11)
-                .mapToObj(i -> "cat" + i)
-                .collect(java.util.stream.Collectors.joining(","));
+                    .mapToObj(i -> "cat" + i)
+                    .collect(java.util.stream.Collectors.joining(","));
 
             assertThatThrownBy(() -> contentService.list(null, tooMany, null, null, null, Pageable.unpaged()))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
 
             verify(contentRepository, never()).findAll(any(Specification.class), any(Pageable.class));
         }
@@ -157,11 +164,11 @@ class ContentServiceTest {
         @Test
         @DisplayName("rejects an unknown mainCategory slug with 400")
         void rejectsUnknownMainCategory() {
-            assertThatThrownBy(() ->
-                contentService.list(null, null, null, null, "not-a-real-category", Pageable.unpaged()))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Unknown mainCategory")
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
+            assertThatThrownBy(
+                    () -> contentService.list(null, null, null, null, "not-a-real-category", Pageable.unpaged()))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("Unknown mainCategory")
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
         }
 
         @Test
@@ -184,8 +191,7 @@ class ContentServiceTest {
         @DisplayName("sets DRAFT status and createdBy when creating content with no categories")
         void setsDraftStatusAndCreatedBy() {
             CreateContentRequest req = new CreateContentRequest(
-                "New Movie", movieTypeId, null, null, null, null, null, null, null, "movies"
-            );
+                    "New Movie", movieTypeId, null, null, null, null, null, null, null, "movies");
             when(contentTypeRepository.findById(movieTypeId)).thenReturn(Optional.of(movieType));
             when(contentRepository.saveAndFlush(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -207,8 +213,7 @@ class ContentServiceTest {
             cat.setIsActive(true);
 
             CreateContentRequest req = new CreateContentRequest(
-                "Action Movie", movieTypeId, null, null, null, null, null, null, List.of(catId), "movies"
-            );
+                    "Action Movie", movieTypeId, null, null, null, null, null, null, List.of(catId), "movies");
             when(contentTypeRepository.findById(movieTypeId)).thenReturn(Optional.of(movieType));
             when(categoryRepository.findAllById(List.of(catId))).thenReturn(List.of(cat));
             when(contentRepository.saveAndFlush(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -224,16 +229,15 @@ class ContentServiceTest {
         void throwsConflictOnDuplicateSlug() {
             UUID creatorId = UUID.randomUUID();
             CreateContentRequest req = new CreateContentRequest(
-                "Inception", movieTypeId, MaturityRating.PG_13,
-                null, null, null, false, null, null, "movies"
-            );
+                    "Inception", movieTypeId, MaturityRating.PG_13,
+                    null, null, null, false, null, null, "movies");
             when(contentTypeRepository.findById(movieTypeId)).thenReturn(Optional.of(movieType));
             when(contentRepository.saveAndFlush(any(Content.class)))
-                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("slug unique violation"));
+                    .thenThrow(new org.springframework.dao.DataIntegrityViolationException("slug unique violation"));
 
             assertThatThrownBy(() -> contentService.create(req, creatorId))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(409));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(409));
         }
 
         @Test
@@ -242,7 +246,7 @@ class ContentServiceTest {
             when(contentTypeRepository.findById(any())).thenReturn(Optional.of(movieType));
             when(contentRepository.saveAndFlush(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
             CreateContentRequest req = new CreateContentRequest(
-                "Test Movie", movieType.getId(), null, null, null, null, false, null, null, "movies");
+                    "Test Movie", movieType.getId(), null, null, null, null, false, null, null, "movies");
 
             contentService.create(req, createdBy);
 
@@ -256,12 +260,12 @@ class ContentServiceTest {
         void rejectsUnknownMainCategoryOnCreate() {
             when(contentTypeRepository.findById(any())).thenReturn(Optional.of(movieType));
             CreateContentRequest req = new CreateContentRequest(
-                "Test Movie", movieType.getId(), null, null, null, null, false, null, null, "not-real");
+                    "Test Movie", movieType.getId(), null, null, null, null, false, null, null, "not-real");
 
             assertThatThrownBy(() -> contentService.create(req, createdBy))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Unknown mainCategory")
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("Unknown mainCategory")
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
         }
     }
 
@@ -287,8 +291,8 @@ class ContentServiceTest {
             when(contentRepository.findBySlug("missing")).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> contentService.getBySlug("missing"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
 
         @Test
@@ -298,8 +302,8 @@ class ContentServiceTest {
             when(contentRepository.findBySlug("test-movie")).thenReturn(Optional.of(content));
 
             assertThatThrownBy(() -> contentService.getBySlug("test-movie"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
     }
 
@@ -325,8 +329,8 @@ class ContentServiceTest {
             when(contentRepository.findById(missingId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> contentService.getById(missingId))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
 
         @Test
@@ -336,8 +340,8 @@ class ContentServiceTest {
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
 
             assertThatThrownBy(() -> contentService.getById(contentId))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
     }
 
@@ -349,8 +353,7 @@ class ContentServiceTest {
         @DisplayName("updates only non-null fields")
         void updatesOnlyNonNullFields() {
             UpdateContentRequest req = new UpdateContentRequest(
-                "Updated Title", null, null, null, null, null, null, null, null, null, null, null, null
-            );
+                    "Updated Title", null, null, null, null, null, null, null, null, null, null, null, null);
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
             when(contentRepository.save(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -373,10 +376,9 @@ class ContentServiceTest {
             content.setCategories(new java.util.HashSet<>(java.util.Set.of(existing)));
 
             UpdateContentRequest req = new UpdateContentRequest(
-                null, null, null, null, null, null, null, null, null, null, null,
-                java.util.List.of(), // empty — should clear categories
-                null
-            );
+                    null, null, null, null, null, null, null, null, null, null, null,
+                    java.util.List.of(), // empty should clear categories
+                    null);
             when(contentRepository.findById(content.getId())).thenReturn(Optional.of(content));
             when(categoryRepository.findAllById(java.util.List.of())).thenReturn(java.util.List.of());
             when(contentRepository.save(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -393,7 +395,7 @@ class ContentServiceTest {
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
             when(contentRepository.save(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
             UpdateContentRequest req = new UpdateContentRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null, "kids");
+                    null, null, null, null, null, null, null, null, null, null, null, null, "kids");
 
             contentService.update(contentId, req);
 
@@ -407,7 +409,7 @@ class ContentServiceTest {
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
             when(contentRepository.save(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
             UpdateContentRequest req = new UpdateContentRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null, null, null, null);
 
             contentService.update(contentId, req);
 
@@ -420,12 +422,12 @@ class ContentServiceTest {
             content.setMainCategory(DomainEnums.MainCategory.MOVIES);
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
             UpdateContentRequest req = new UpdateContentRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null, "");
+                    null, null, null, null, null, null, null, null, null, null, null, null, "");
 
             assertThatThrownBy(() -> contentService.update(contentId, req))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Unknown mainCategory")
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("Unknown mainCategory")
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
         }
     }
 
@@ -456,8 +458,8 @@ class ContentServiceTest {
             when(contentRepository.findById(missingId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> contentService.delete(missingId))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("404");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
         }
     }
 
@@ -478,14 +480,14 @@ class ContentServiceTest {
         }
 
         @Test
-        @DisplayName("DRAFT to PUBLISHED throws 400 — invalid transition")
+        @DisplayName("DRAFT to PUBLISHED throws 400  invalid transition")
         void draftToPublishedThrows400() {
             content.setStatus(ContentStatus.DRAFT);
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
 
             assertThatThrownBy(() -> contentService.transitionStatus(contentId, ContentStatus.PUBLISHED, null))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("400");
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("400");
         }
 
         @Test
@@ -529,8 +531,8 @@ class ContentServiceTest {
             when(contentRepository.findById(content.getId())).thenReturn(Optional.of(content));
 
             assertThatThrownBy(() -> contentService.transitionStatus(content.getId(), ContentStatus.DRAFT, null))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode().value()).isEqualTo(400));
         }
 
         @Test
@@ -540,7 +542,8 @@ class ContentServiceTest {
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
             when(contentRepository.save(any(Content.class))).thenAnswer(inv -> inv.getArgument(0));
 
-            ContentResponse result = contentService.transitionStatus(contentId, ContentStatus.REJECTED, "Poster violates guidelines");
+            ContentResponse result = contentService.transitionStatus(contentId, ContentStatus.REJECTED,
+                    "Poster violates guidelines");
 
             assertThat(result.status()).isEqualTo("REJECTED");
             assertThat(result.rejectionReason()).isEqualTo("Poster violates guidelines");
@@ -605,7 +608,7 @@ class ContentServiceTest {
     }
 
     @Nested
-    @DisplayName("recordView() — Gap 3 (Batch 16 #7): anonymous view tracking")
+    @DisplayName("recordView()  Gap 3 (Batch 16 #7): anonymous view tracking")
     class RecordViewTests {
 
         @Test
@@ -658,7 +661,8 @@ class ContentServiceTest {
         void publishFailure_isSwallowed() {
             content.setStatus(ContentStatus.PUBLISHED);
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(content));
-            doThrow(new RuntimeException("broker down")).when(rabbitTemplate).convertAndSend(anyString(), any(Map.class));
+            doThrow(new RuntimeException("broker down")).when(rabbitTemplate).convertAndSend(anyString(),
+                    any(Map.class));
 
             // Should not throw despite the broker failure.
             contentService.recordView(contentId, null);

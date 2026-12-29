@@ -57,7 +57,7 @@ public class AdminSubscriptionServiceImpl implements AdminSubscriptionService {
     public AdminPlanResponse updatePlan(UUID planId, AdminPlanRequest request) {
         SubscriptionPlan plan = findOrThrow(planId);
 
-        // Name uniqueness check — allow keeping the same name on the same plan
+        // Name uniqueness check allow keeping the same name on the same plan
         planRepository.findByNameIgnoreCase(request.getName())
                 .filter(existing -> !existing.getId().equals(planId))
                 .ifPresent(dup -> {
@@ -83,7 +83,7 @@ public class AdminSubscriptionServiceImpl implements AdminSubscriptionService {
     @Override
     @Transactional
     public void restorePlan(UUID planId) {
-        SubscriptionPlan plan  = findOrThrow(planId);
+        SubscriptionPlan plan = findOrThrow(planId);
         plan.setIsActive(true);
         planRepository.save(plan);
         log.info("Admin restored subscription plan '{}' (id={})", plan.getName(), planId);

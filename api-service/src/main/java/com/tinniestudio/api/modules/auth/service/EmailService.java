@@ -69,7 +69,7 @@ public class EmailService {
     public void sendSubscriptionActivatedEmail(String to, String name, String planName) {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
                 + "<p>Your <strong>" + planName + "</strong> subscription is now active. Enjoy!</p>";
-        resendEmailService.sendEmail(new EmailRequest(to, "Subscription activated — " + planName, html));
+        resendEmailService.sendEmail(new EmailRequest(to, "Subscription activated  " + planName, html));
     }
 
     @Async
@@ -78,7 +78,7 @@ public class EmailService {
                 + "<p>Your payment for the <strong>" + planName + "</strong> plan could not be processed.</p>"
                 + (reason != null ? "<p>Reason: " + reason + "</p>" : "")
                 + "<p>Please update your payment method and try again.</p>";
-        resendEmailService.sendEmail(new EmailRequest(to, "Payment failed — " + planName, html));
+        resendEmailService.sendEmail(new EmailRequest(to, "Payment failed  " + planName, html));
     }
 
     @Async
@@ -109,13 +109,13 @@ public class EmailService {
     public void sendNewTicketAlert(String ticketNumber, String subject, String submitterEmail) {
         String recipient = appProperties.getSupport().getAlertRecipientEmail();
         if (!StringUtils.hasText(recipient)) {
-            log.warn("No support alert recipient configured (app.support.alert-recipient-email) — " +
+            log.warn("No support alert recipient configured (app.support.alert-recipient-email)  " +
                     "skipping new ticket alert for {}", ticketNumber);
             return;
         }
         // subject is free-text typed by any user, and this email lands in an internal
         // support
-        // inbox — unlike every other interpolated value in this file (which is either
+        // inbox unlike every other interpolated value in this file (which is either
         // the
         // recipient's own data or server-controlled), this is genuine cross-user input
         // reaching
@@ -161,7 +161,7 @@ public class EmailService {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
                 + "<p>Your plan switch to <strong>" + newPlanName
                 + "</strong> is scheduled and will take effect at your next renewal.</p>";
-        resendEmailService.sendEmail(new EmailRequest(to, "Plan switch scheduled — " + newPlanName, html));
+        resendEmailService.sendEmail(new EmailRequest(to, "Plan switch scheduled  " + newPlanName, html));
     }
 
     @Async

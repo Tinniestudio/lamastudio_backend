@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Fix the production upload CORS failure, make the backend the single source of truth for CDN URLs, and protect subscription-gated HLS video behind CloudFront signed cookies — while keeping image URLs and the upload mechanism itself unchanged.
+**Goal:** Fix the production upload CORS failure, make the backend the single source of truth for CDN URLs, and protect subscription-gated HLS video behind CloudFront signed cookies while keeping image URLs and the upload mechanism itself unchanged.
 
-**Architecture:** Three independent phases, each shippable on its own: (1) an ops-only fix (S3 bucket CORS + CloudFront OAC bucket policy — no application code), (2) a backend+frontend cleanup that removes three duplicated CDN-URL configs in favor of one backend-returned `cdnUrl`, (3) new CloudFront signed-cookie issuance wired into the two subscription-gated playback endpoints, consumed by the client-web HLS player.
+**Architecture:** Three independent phases, each shippable on its own: (1) an ops-only fix (S3 bucket CORS + CloudFront OAC bucket policy no application code), (2) a backend+frontend cleanup that removes three duplicated CDN-URL configs in favor of one backend-returned `cdnUrl`, (3) new CloudFront signed-cookie issuance wired into the two subscription-gated playback endpoints, consumed by the client-web HLS player.
 
 **Tech Stack:** Spring Boot 3.3 / Java 21 (api-service), AWS SDK v2 (`software.amazon.awssdk:s3`, adding `:cloudfront`), JUnit 5 + Mockito + AssertJ, Next.js/TypeScript (tinniestudio-partner-web, tinniestudio-client-web), hls.js.
 
@@ -14,7 +14,7 @@
 
 ## Task 1: [Ops] Apply S3 bucket CORS + CloudFront read-access bucket policy
 
-No application code in this task — this unblocks production uploads immediately and must ship before any other task, independent of the rest of the plan.
+No application code in this task this unblocks production uploads immediately and must ship before any other task, independent of the rest of the plan.
 
 **Files:** none (AWS CLI against the real `tls-prd-bucket`, and the MinIO dev equivalent).
 
@@ -26,7 +26,10 @@ Create `cors.json` (anywhere locally, not committed):
 {
   "CORSRules": [
     {
-      "AllowedOrigins": ["https://tinniestudio.com", "https://*.tinniestudio.com"],
+      "AllowedOrigins": [
+        "https://tinniestudio.com",
+        "https://*.tinniestudio.com"
+      ],
       "AllowedMethods": ["PUT", "GET", "HEAD"],
       "AllowedHeaders": ["Content-Type", "x-amz-*"],
       "ExposeHeaders": ["ETag"],
@@ -54,7 +57,7 @@ curl -i -X OPTIONS "https://tls-prd-bucket.s3.eu-north-1.amazonaws.com/thumbnail
   -H "Access-Control-Request-Headers: content-type"
 ```
 
-Expected: `HTTP/1.1 200 OK` with an `Access-Control-Allow-Origin: https://tinniestudio.com` response header. If you instead see no `Access-Control-Allow-Origin` header, the CORS policy didn't apply — re-check the bucket name/region.
+Expected: `HTTP/1.1 200 OK` with an `Access-Control-Allow-Origin: https://tinniestudio.com` response header. If you instead see no `Access-Control-Allow-Origin` header, the CORS policy didn't apply re-check the bucket name/region.
 
 - [ ] **Step 4: Grant CloudFront (OAC) read access via the bucket policy**
 
@@ -77,7 +80,9 @@ Create `bucket-policy.json`, substituting your account id and the distribution i
       "Action": "s3:GetObject",
       "Resource": "arn:aws:s3:::tls-prd-bucket/*",
       "Condition": {
-        "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::305241528840:distribution/EV7N7BTVIH6WF" }
+        "StringEquals": {
+          "AWS:SourceArn": "arn:aws:cloudfront::305241528840:distribution/EV7N7BTVIH6WF"
+        }
       }
     }
   ]
@@ -94,7 +99,7 @@ aws s3api put-bucket-policy --bucket tls-prd-bucket --policy file://bucket-polic
 curl -i https://cdn.tinniestudio.com/thumbnails/<a-known-existing-key>.jpg
 ```
 
-Expected: `HTTP/1.1 200 OK`, `Content-Type: image/jpeg`. A `403` here means either the bucket policy's `SourceArn` doesn't match your real distribution id, or the distribution's origin isn't actually configured with Origin Access Control pointed at this bucket — re-check the CloudFront console's origin settings before moving on; Task 8 later depends on this already working.
+Expected: `HTTP/1.1 200 OK`, `Content-Type: image/jpeg`. A `403` here means either the bucket policy's `SourceArn` doesn't match your real distribution id, or the distribution's origin isn't actually configured with Origin Access Control pointed at this bucket re-check the CloudFront console's origin settings before moving on; Task 8 later depends on this already working.
 
 - [ ] **Step 6: Apply the equivalent CORS rule to MinIO (dev parity)**
 
@@ -104,13 +109,14 @@ mc cors set local/tinniestudio cors-dev.json
 
 where `cors-dev.json` is the same shape as `cors.json` in Step 1, with `AllowedOrigins` swapped to `["http://localhost:3000"]` (or whatever `LOCAL_DEV_URL` resolves to in `.env`).
 
-No commit for this task — it's pure AWS/MinIO-side config, not a code change.
+No commit for this task it's pure AWS/MinIO-side config, not a code change.
 
 ---
 
 ## Task 2: [Backend] `CompleteUploadResponse` returns a CDN URL for every upload type
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/upload/dto/CompleteUploadResponse.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/upload/service/UploadService.java:120-232,240-270`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/upload/service/UploadServiceTest.java`
@@ -130,9 +136,9 @@ In `api-service/src/test/java/com/tinniestudio/api/modules/upload/service/Upload
     }
 ```
 
-(`lenient()` is required here — without it, Mockito's strict-stubbing check fails every `createSession()` test in the same class, since those never call `appProperties.getCdn()` at all.)
+(`lenient()` is required here without it, Mockito's strict-stubbing check fails every `createSession()` test in the same class, since those never call `appProperties.getCdn()` at all.)
 
-Add the `@BeforeEach` import if not already present — check line 26 (`import org.junit.jupiter.api.*;`) already covers it via wildcard.
+Add the `@BeforeEach` import if not already present check line 26 (`import org.junit.jupiter.api.*;`) already covers it via wildcard.
 
 Then remove the now-duplicate local stub inside `completesSubtitleSession_createsSubtitleRow()` (currently lines 472-474):
 
@@ -180,7 +186,7 @@ Add to the `CompleteSessionTests` nested class (near `completesThumbnailSession`
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.upload.service.UploadServiceTest" 2>&1 | grep -A5 "completesThumbnailSession_returnsCdnUrl"
 ```
 
-Expected: compile error (`cdnUrl()` doesn't exist on `CompleteUploadResponse` yet) or, once it compiles against the 3-arg record, a test failure — either way, confirm it's red before implementing.
+Expected: compile error (`cdnUrl()` doesn't exist on `CompleteUploadResponse` yet) or, once it compiles against the 3-arg record, a test failure either way, confirm it's red before implementing.
 
 - [x] **Step 5: Add `cdnUrl` to the DTO**
 
@@ -238,7 +244,7 @@ Update `attachSubtitle`'s signature and body (lines 240, 266) to take the alread
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.upload.service.UploadServiceTest"
 ```
 
-Expected: `BUILD SUCCESSFUL` — the new test passes, and all 20+ pre-existing tests in this class (RAW_VIDEO, TRAILER, multipart, SUBTITLE, error paths) still pass unchanged thanks to Step 1's fixture fix.
+Expected: `BUILD SUCCESSFUL` the new test passes, and all 20+ pre-existing tests in this class (RAW_VIDEO, TRAILER, multipart, SUBTITLE, error paths) still pass unchanged thanks to Step 1's fixture fix.
 
 - [x] **Step 8: Commit**
 
@@ -254,14 +260,15 @@ git commit -m "feat(upload): return cdnUrl in CompleteUploadResponse for every u
 ## Task 3: [Backend] Remove the duplicate `stripe.cdn-base-url` config
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/StripeProperties.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/user/service/UserProfileServiceImpl.java:144`
 - Modify: `api-service/src/main/resources/application.yml:175`
 - Test: `api-service/src/test/java/com/tinniestudio/api/user/service/UserProfileServiceTest.java`
 
-- [x] **Step 1: Swap the test fixture's mock — `confirmAvatarUpload()` has no existing test to update**
+- [x] **Step 1: Swap the test fixture's mock `confirmAvatarUpload()` has no existing test to update**
 
-Checked: there is no `confirmAvatarUpload` test anywhere in `UserProfileServiceTest.java` today — `stripeProperties` (line 47) is declared only so `@InjectMocks` can construct the service, never actually stubbed or verified. Swap the field for an `AppProperties` mock:
+Checked: there is no `confirmAvatarUpload` test anywhere in `UserProfileServiceTest.java` today `stripeProperties` (line 47) is declared only so `@InjectMocks` can construct the service, never actually stubbed or verified. Swap the field for an `AppProperties` mock:
 
 ```diff
 -import com.tinniestudio.api.shared.config.StripeProperties;
@@ -314,7 +321,7 @@ Add this new nested class after `AvatarUrl` (after line 211, before the next `@N
     }
 ```
 
-Add the `AvatarConfirmRequest` import if not already covered — line 7's `import com.tinniestudio.api.modules.user.dto.*;` wildcard already covers it.
+Add the `AvatarConfirmRequest` import if not already covered line 7's `import com.tinniestudio.api.modules.user.dto.*;` wildcard already covers it.
 
 - [x] **Step 3: Run the tests to verify they fail**
 
@@ -322,7 +329,7 @@ Add the `AvatarConfirmRequest` import if not already covered — line 7's `impor
 ./gradlew :api-service:test --tests "com.tinniestudio.api.user.service.UserProfileServiceTest"
 ```
 
-Expected: compile error — `UserProfileServiceImpl` still depends on `StripeProperties`, not `AppProperties`, so `@InjectMocks` can't fully satisfy the constructor with only the new mock in place (confirms red before implementing).
+Expected: compile error `UserProfileServiceImpl` still depends on `StripeProperties`, not `AppProperties`, so `@InjectMocks` can't fully satisfy the constructor with only the new mock in place (confirms red before implementing).
 
 - [x] **Step 4: Swap `StripeProperties` for `AppProperties` in `UserProfileServiceImpl`**
 
@@ -347,7 +354,7 @@ Update `confirmAvatarUpload` (line 144):
 +        String cdnUrl = appProperties.getCdn().getBaseUrl() + "/" + request.getStorageKey();
 ```
 
-(`@RequiredArgsConstructor` regenerates the constructor automatically — no manual constructor edit needed.)
+(`@RequiredArgsConstructor` regenerates the constructor automatically no manual constructor edit needed.)
 
 - [x] **Step 5: Remove the now-unused `cdnBaseUrl` field from `StripeProperties`**
 
@@ -384,7 +391,7 @@ Expected: `BUILD SUCCESSFUL`, including the two new `confirmAvatarUpload()` test
 ./gradlew :api-service:test
 ```
 
-Expected: `BUILD SUCCESSFUL`. If anything else referenced `StripeProperties.getCdnBaseUrl()`, this fails loudly with a compile error naming the file — fix it the same way (swap to `appProperties.getCdn().getBaseUrl()`) before proceeding.
+Expected: `BUILD SUCCESSFUL`. If anything else referenced `StripeProperties.getCdnBaseUrl()`, this fails loudly with a compile error naming the file fix it the same way (swap to `appProperties.getCdn().getBaseUrl()`) before proceeding.
 
 - [x] **Step 9: Commit**
 
@@ -401,6 +408,7 @@ git commit -m "refactor(user): use app.cdn.base-url for avatar URLs, drop duplic
 ## Task 4: [Frontend: partner-web] Consume the backend's `cdnUrl`, delete the frontend's own `CDN_BASE_URL`
 
 **Files:**
+
 - Modify: `tinniestudio-partner-web/src/types/upload.type.ts:64-75`
 - Modify: `tinniestudio-partner-web/src/app/api/uploads/[sessionId]/complete/route.ts`
 - Modify: `tinniestudio-partner-web/src/schema/env.schema.ts`
@@ -412,7 +420,7 @@ git commit -m "refactor(user): use app.cdn.base-url for avatar URLs, drop duplic
 `tinniestudio-partner-web/src/types/upload.type.ts`:
 
 ```diff
- // What the backend actually returns from POST /uploads/{id}/complete — no URL,
+ // What the backend actually returns from POST /uploads/{id}/complete  no URL,
  // by design (see docs/BACKEND-API-REFERENCE.md).
  export interface CompleteUploadResponse {
    mediaFileId: string | null;
@@ -421,10 +429,10 @@ git commit -m "refactor(user): use app.cdn.base-url for avatar URLs, drop duplic
 +  cdnUrl: string | null;
  }
 
--// What our own BFF route returns instead — CompleteUploadResponse plus the
+-// What our own BFF route returns instead  CompleteUploadResponse plus the
 -// url it derives server-side from CDN_BASE_URL + storageKey. Not a backend
 -// DTO; exists only on this side of the BFF boundary.
-+// What our own BFF route returns — CompleteUploadResponse's cdnUrl, renamed
++// What our own BFF route returns  CompleteUploadResponse's cdnUrl, renamed
 +// to `url` for the client-side upload hook's existing contract.
  export type CompleteUploadResult = CompleteUploadResponse & { url: string };
 ```
@@ -450,7 +458,7 @@ git commit -m "refactor(user): use app.cdn.base-url for avatar URLs, drop duplic
    }
 
 -  // The backend's CompleteUploadResponse carries no URL (see
--  // docs/BACKEND-API-REFERENCE.md) — derive it here, mirroring the backend's
+-  // docs/BACKEND-API-REFERENCE.md)  derive it here, mirroring the backend's
 -  // own UserProfileServiceImpl.confirmAvatarUpload() pattern.
    const result: CompleteUploadResult = {
      mediaFileId: resp.data?.mediaFileId ?? null,
@@ -462,7 +470,7 @@ git commit -m "refactor(user): use app.cdn.base-url for avatar URLs, drop duplic
    return Response.json({ success: true, data: result }, { status: resp.status ?? 200 });
 ```
 
-Note: `storageKey` destructured from `parsed.data` above is now unused in this function — remove it from the destructure too:
+Note: `storageKey` destructured from `parsed.data` above is now unused in this function remove it from the destructure too:
 
 ```diff
 -  const { storageKey, ...backendPayload } = parsed.data;
@@ -471,17 +479,17 @@ Note: `storageKey` destructured from `parsed.data` above is now unused in this f
 +  const resp = await completeUploadSessionDal(getCookieHeader(req), sessionId, backendPayload);
 ```
 
-Check the `completeSchema` Zod object a few lines above — if `storageKey` is only used for this destructure (confirm via `grep -n storageKey` in this file after the edit) and the backend doesn't need it in `backendPayload` either, leave the schema field as-is (it's still required input validation — the backend's `complete` endpoint doesn't take a `storageKey` body field at all, it reads it from the session; this field exists purely so the BFF could derive a URL, which Step 2 just removed the need for). This is a candidate for removing `storageKey` from `completeSchema`/`BffCompleteUploadRequest` entirely, but that touches the client-side caller contract too — leave it in scope for this task only if `npm run type-check` (Step 4) doesn't surface it as dead; otherwise leave the field in place rather than widening this task.
+Check the `completeSchema` Zod object a few lines above if `storageKey` is only used for this destructure (confirm via `grep -n storageKey` in this file after the edit) and the backend doesn't need it in `backendPayload` either, leave the schema field as-is (it's still required input validation the backend's `complete` endpoint doesn't take a `storageKey` body field at all, it reads it from the session; this field exists purely so the BFF could derive a URL, which Step 2 just removed the need for). This is a candidate for removing `storageKey` from `completeSchema`/`BffCompleteUploadRequest` entirely, but that touches the client-side caller contract too leave it in scope for this task only if `npm run type-check` (Step 4) doesn't surface it as dead; otherwise leave the field in place rather than widening this task.
 
 - [x] **Step 3: Remove the now-unused `CDN_BASE_URL` env var**
 
 `tinniestudio-partner-web/src/schema/env.schema.ts`:
 
 ```diff
--  // Server-only — the BFF's uploads/[sessionId]/complete route derives the final
+-  // Server-only  the BFF's uploads/[sessionId]/complete route derives the final
 -  // logoUrl/posterUrl/thumbnailUrl itself as `${CDN_BASE_URL}/${storageKey}`,
 -  // mirroring the backend's own UserProfileServiceImpl.confirmAvatarUpload()
--  // pattern (see stripe.cdn-base-url / CDN_BASE_URL in application.yml — same
+-  // pattern (see stripe.cdn-base-url / CDN_BASE_URL in application.yml  same
 -  // env var name, same default, deliberately kept in sync). Only the generic
 -  // presigned-upload flow needs this; the dedicated avatar endpoint already
 -  // returns its own URL from the backend, no client-side construction needed.
@@ -508,12 +516,12 @@ Check the `completeSchema` Zod object a few lines above — if `storageKey` is o
 
 ```diff
 -
--# Server-only — base URL the BFF derives storageKey-based URLs (partner logo,
+-# Server-only  base URL the BFF derives storageKey-based URLs (partner logo,
 -# content poster/thumbnail) from: the final url is `${CDN_BASE_URL}/${storageKey}`.
--# MUST include the storage bucket path segment — this has to be
+-# MUST include the storage bucket path segment  this has to be
 -# `<app.storage.public-endpoint>/<app.storage.bucket>` from the backend's own
 -# config (application.yml / its .env), NOT just the bare MinIO endpoint. Getting
--# this wrong doesn't error at upload time — it silently persists a broken url
+-# this wrong doesn't error at upload time  it silently persists a broken url
 -# (pointing at a different, non-public bucket) into content.thumbnail_url etc.,
 -# which only surfaces later as an AccessDenied when a browser tries to load it.
 -CDN_BASE_URL=http://localhost:9000/tinniestudio
@@ -531,7 +539,7 @@ Expected: both pass with no errors. `type-check` specifically confirms nothing e
 
 - [x] **Step 5: Manual verification**
 
-Start the dev server (`npm run dev`), log in as a partner, upload a content thumbnail or partner logo through the existing UI, and confirm the image renders immediately after upload (same as before — the visible behavior doesn't change, only where the URL came from).
+Start the dev server (`npm run dev`), log in as a partner, upload a content thumbnail or partner logo through the existing UI, and confirm the image renders immediately after upload (same as before the visible behavior doesn't change, only where the URL came from).
 
 - [x] **Step 6: Commit**
 
@@ -547,17 +555,18 @@ git commit -m "refactor(uploads): consume backend cdnUrl instead of reconstructi
 ## Task 5: [Backend] Add the CloudFront SDK dependency and signing config
 
 **Files:**
+
 - Modify: `api-service/build.gradle:60-62`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/AppProperties.java:123-125`
 - Modify: `api-service/src/main/resources/application.yml:142-143`
-- Modify: `.env` / `.env.prod` (not committed — see Step 4)
+- Modify: `.env` / `.env.prod` (not committed see Step 4)
 
 - [x] **Step 1: Add the dependency**
 
 `api-service/build.gradle`:
 
 ```diff
-     // AWS SDK v2 (S3-compatible — works with MinIO, S3, R2)
+     // AWS SDK v2 (S3-compatible  works with MinIO, S3, R2)
      implementation platform('software.amazon.awssdk:bom:2.25.0')
      implementation 'software.amazon.awssdk:s3'
 +    implementation 'software.amazon.awssdk:cloudfront'
@@ -580,12 +589,12 @@ Expected: a line showing `software.amazon.awssdk:cloudfront:2.25.0` (version pin
      @Setter
      public static class Cdn {
          private String baseUrl = "http://localhost:3000";
-+        // When false (the default — correct for local/dev, which has no real CloudFront to
++        // When false (the default  correct for local/dev, which has no real CloudFront to
 +        // validate a signed cookie against), video manifest/segment URLs are plain CDN links,
 +        // identical to images. Only ever true in production.
 +        private boolean signingEnabled = false;
 +        private String cloudfrontKeyPairId;
-+        // PEM-encoded PKCS#8 private key, injected via secret/env — never committed. See
++        // PEM-encoded PKCS#8 private key, injected via secret/env  never committed. See
 +        // CloudFrontSigningService for the PEM parsing and the one-time AWS setup this depends on.
 +        private String cloudfrontPrivateKey;
 +        private long signedCookieTtlSeconds = 21_600L; // 6h
@@ -610,7 +619,7 @@ Expected: a line showing `software.amazon.awssdk:cloudfront:2.25.0` (version pin
 +    cookie-domain: ${CDN_COOKIE_DOMAIN:}
 ```
 
-Dev's `.env` needs no changes — every new var defaults to signing-disabled behavior. Add to `.env.prod` (not committed, edit directly on the deployment host or secret store) once Task 8's AWS setup produces real values:
+Dev's `.env` needs no changes every new var defaults to signing-disabled behavior. Add to `.env.prod` (not committed, edit directly on the deployment host or secret store) once Task 8's AWS setup produces real values:
 
 ```
 CDN_SIGNING_ENABLED=true
@@ -626,7 +635,7 @@ CDN_COOKIE_DOMAIN=.tinniestudio.com
 ./gradlew :api-service:test --tests "*ApplicationContext*"
 ```
 
-(Or any existing Spring context smoke test — the goal is confirming `application.yml`'s new keys don't break property binding. If no such test exists, run `./gradlew :api-service:bootRun` locally for a few seconds and confirm no startup exception, then stop it.)
+(Or any existing Spring context smoke test the goal is confirming `application.yml`'s new keys don't break property binding. If no such test exists, run `./gradlew :api-service:bootRun` locally for a few seconds and confirm no startup exception, then stop it.)
 
 - [x] **Step 6: Commit**
 
@@ -641,6 +650,7 @@ git commit -m "feat(cdn): add CloudFront SDK dependency and signed-cookie config
 ## Task 6: [Backend] `CloudFrontSigningService`
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/storage/CloudFrontSigningService.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/shared/storage/CloudFrontSigningServiceTest.java`
 
@@ -726,7 +736,7 @@ class CloudFrontSigningServiceTest {
 ./gradlew :api-service:test --tests "com.tinniestudio.api.shared.storage.CloudFrontSigningServiceTest"
 ```
 
-Expected: compile failure — `CloudFrontSigningService` doesn't exist yet.
+Expected: compile failure `CloudFrontSigningService` doesn't exist yet.
 
 - [x] **Step 3: Implement the service**
 
@@ -751,7 +761,7 @@ import java.util.Optional;
 
 /**
  * Issues CloudFront signed cookies gating access to {@code processed/*} (all HLS manifests and
- * segments, across every video) to viewers who've just passed the existing subscription check —
+ * segments, across every video) to viewers who've just passed the existing subscription check
  * see PlaybackController. Pure local RSA signing, no network call, same reasoning as
  * StorageServiceConfig's S3Presigner: the private key material never leaves this process.
  */
@@ -795,7 +805,7 @@ public class CloudFrontSigningService {
             return keyFactory.generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
         } catch (Exception e) {
             throw new IllegalStateException(
-                "Failed to parse CLOUDFRONT_PRIVATE_KEY — expected a PKCS#8 PEM-encoded RSA private key " +
+                "Failed to parse CLOUDFRONT_PRIVATE_KEY  expected a PKCS#8 PEM-encoded RSA private key " +
                 "(convert a traditional OpenSSL key with: openssl pkcs8 -topk8 -nocrypt -in key.pem -out key-pkcs8.pem)",
                 e);
         }
@@ -824,6 +834,7 @@ git commit -m "feat(cdn): add CloudFrontSigningService for signed video-access c
 ## Task 7: [Backend] Wire signed cookies into the subscription-gated playback endpoints
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/modules/playback/controller/PlaybackController.java`
 - Test: `api-service/src/test/java/com/tinniestudio/api/modules/playback/controller/PlaybackControllerTest.java`
 
@@ -851,7 +862,7 @@ Add two new test methods (near `getContentManifest_returnsManifest`):
             "http://cdn.test/manifest.m3u8", List.of(), 120, 3600);
         when(playbackService.getContentManifest(any(org.springframework.security.core.userdetails.UserDetails.class), any(UUID.class)))
             .thenReturn(manifest);
-        // cloudFrontSigningService.signVideoAccess() is left unstubbed — Mockito's default
+        // cloudFrontSigningService.signVideoAccess() is left unstubbed  Mockito's default
         // answer for an Optional-returning method is Optional.empty(), matching real
         // app.cdn.signing-enabled=false behavior.
 
@@ -906,7 +917,7 @@ Add two new test methods (near `getContentManifest_returnsManifest`):
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.controller.PlaybackControllerTest"
 ```
 
-Expected: the "disabled" test passes already (no code change needed for that case), but the "enabled" test fails — no cookies are set yet since the controller doesn't call `cloudFrontSigningService` at all.
+Expected: the "disabled" test passes already (no code change needed for that case), but the "enabled" test fails no cookies are set yet since the controller doesn't call `cloudFrontSigningService` at all.
 
 - [x] **Step 3: Wire the signing service into the controller**
 
@@ -1001,7 +1012,7 @@ Add the two private helpers at the bottom of the class, right before the final c
     }
 ```
 
-No change to `getTrailerManifest`/`getSeasonTrailerManifest`/`getEpisodeTrailerManifest`/`checkAccess`/`recordProgress`/`getContinueWatching` — these stay exactly as they are.
+No change to `getTrailerManifest`/`getSeasonTrailerManifest`/`getEpisodeTrailerManifest`/`checkAccess`/`recordProgress`/`getContinueWatching` these stay exactly as they are.
 
 - [x] **Step 4: Run the tests to verify they pass**
 
@@ -1031,9 +1042,9 @@ git commit -m "feat(playback): set CloudFront signed cookies on subscription-gat
 
 ## Task 8: [Ops] One-time CloudFront key pair + key group setup
 
-Depends on Task 1 (CloudFront already reading from the bucket) being verified first, since this reuses the same distribution. **Also now depends on Task 11** (storage-key segregation), which a final code review caught as a prerequisite — see Task 11 before doing anything below. Do this before flipping `CDN_SIGNING_ENABLED=true` in production.
+Depends on Task 1 (CloudFront already reading from the bucket) being verified first, since this reuses the same distribution. **Also now depends on Task 11** (storage-key segregation), which a final code review caught as a prerequisite see Task 11 before doing anything below. Do this before flipping `CDN_SIGNING_ENABLED=true` in production.
 
-**Revised:** Steps 4, 5, and 7 below originally said `/processed/*`. Corrected to `/processed/main/*` — restricting the flat, undifferentiated `/processed/*` path would also block anonymous trailer playback (trailers live at `/processed/trailers/*` after Task 11, specifically so they can stay outside this restriction).
+**Revised:** Steps 4, 5, and 7 below originally said `/processed/*`. Corrected to `/processed/main/*` restricting the flat, undifferentiated `/processed/*` path would also block anonymous trailer playback (trailers live at `/processed/trailers/*` after Task 11, specifically so they can stay outside this restriction).
 
 **Files:** none.
 
@@ -1050,7 +1061,7 @@ openssl rsa -pubout -in cf-private-key-pkcs1.pem -out cf-public-key.pem
 openssl pkcs8 -topk8 -nocrypt -in cf-private-key-pkcs1.pem -out cf-private-key.pem
 ```
 
-Verify it now starts with `-----BEGIN PRIVATE KEY-----` (not `-----BEGIN RSA PRIVATE KEY-----` — the latter is the old PKCS#1 format Task 6's `KeyFactory`/`PKCS8EncodedKeySpec` parser can't read):
+Verify it now starts with `-----BEGIN PRIVATE KEY-----` (not `-----BEGIN RSA PRIVATE KEY-----` the latter is the old PKCS#1 format Task 6's `KeyFactory`/`PKCS8EncodedKeySpec` parser can't read):
 
 ```bash
 head -1 cf-private-key.pem
@@ -1060,7 +1071,7 @@ Expected: `-----BEGIN PRIVATE KEY-----`.
 
 - [ ] **Step 3: Create the CloudFront public key and key group**
 
-In the CloudFront console: **Public keys** → create one from `cf-public-key.pem`. Then **Key groups** → create one containing that public key. Note the key group's associated public key's **Key ID** (shown next to the public key in the console) — this is `CLOUDFRONT_KEY_PAIR_ID`.
+In the CloudFront console: **Public keys** → create one from `cf-public-key.pem`. Then **Key groups** → create one containing that public key. Note the key group's associated public key's **Key ID** (shown next to the public key in the console) this is `CLOUDFRONT_KEY_PAIR_ID`.
 
 - [ ] **Step 4: Restrict viewer access on the video cache behavior**
 
@@ -1068,7 +1079,7 @@ In the distribution's behaviors, find (or create) the one matching `/processed/m
 
 - [ ] **Step 5: Add a credentialed-CORS response headers policy to that same behavior**
 
-Create (or reuse) a response headers policy with CORS enabled: `Access-Control-Allow-Credentials: true`, `Access-Control-Allow-Origin: https://tinniestudio.com` (the exact origin — credentialed CORS forbids `*`), `Access-Control-Allow-Methods: GET, HEAD, OPTIONS`. Attach it to the `/processed/main/*` behavior.
+Create (or reuse) a response headers policy with CORS enabled: `Access-Control-Allow-Credentials: true`, `Access-Control-Allow-Origin: https://tinniestudio.com` (the exact origin credentialed CORS forbids `*`), `Access-Control-Allow-Methods: GET, HEAD, OPTIONS`. Attach it to the `/processed/main/*` behavior.
 
 - [ ] **Step 6: Store the secrets and flip the flag**
 
@@ -1077,7 +1088,7 @@ Put `cf-private-key.pem`'s contents into `CLOUDFRONT_PRIVATE_KEY` and the Key ID
 - [ ] **Step 7: Verify end-to-end**
 
 ```bash
-# Without cookies — should be denied now that viewer access is restricted (a MAIN_VIDEO asset):
+# Without cookies  should be denied now that viewer access is restricted (a MAIN_VIDEO asset):
 curl -i https://cdn.tinniestudio.com/processed/main/<a-known-video-asset-id>/master.m3u8
 # A trailer should stay reachable with no cookies at all:
 curl -i https://cdn.tinniestudio.com/processed/trailers/<a-known-trailer-asset-id>/master.m3u8
@@ -1085,13 +1096,14 @@ curl -i https://cdn.tinniestudio.com/processed/trailers/<a-known-trailer-asset-i
 
 Expected: the first returns `HTTP/1.1 403 Forbidden`; the second returns `HTTP/1.1 200 OK`. Then, as a real logged-in subscriber in a browser, load a content detail page and confirm the video plays (this also requires Task 9).
 
-No commit — AWS console + secret-store config only.
+No commit AWS console + secret-store config only.
 
 ---
 
 ## Task 9: [Frontend: client-web] Send credentials on HLS requests
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/components/content/HLSPlayer.tsx:147`
 
 - [x] **Step 1: Add `xhrSetup` to the `Hls` constructor**
@@ -1103,7 +1115,7 @@ No commit — AWS console + secret-store config only.
 +        },
 ```
 
-(Match the existing object's formatting/indentation at that call site — insert as the first property.)
+(Match the existing object's formatting/indentation at that call site insert as the first property.)
 
 - [x] **Step 2: Type-check and lint**
 
@@ -1117,7 +1129,7 @@ Expected: both pass.
 
 - [x] **Step 3: Manual verification (requires Task 8 deployed to a real environment with signing enabled)**
 
-Log in as a subscriber, open a content detail page, start playback, and in the browser's Network tab confirm: (a) the `/playback/manifest/content/{id}` response has 3 `Set-Cookie` headers, (b) subsequent requests to `cdn.tinniestudio.com/processed/...` include a `Cookie` header with `CloudFront-Policy`/`CloudFront-Signature`/`CloudFront-Key-Pair-Id`, (c) the video actually plays. Then confirm trailer playback (no login) still works unaffected — trailers never touch this cookie logic.
+Log in as a subscriber, open a content detail page, start playback, and in the browser's Network tab confirm: (a) the `/playback/manifest/content/{id}` response has 3 `Set-Cookie` headers, (b) subsequent requests to `cdn.tinniestudio.com/processed/...` include a `Cookie` header with `CloudFront-Policy`/`CloudFront-Signature`/`CloudFront-Key-Pair-Id`, (c) the video actually plays. Then confirm trailer playback (no login) still works unaffected trailers never touch this cookie logic.
 
 - [x] **Step 4: Commit**
 
@@ -1131,7 +1143,7 @@ git commit -m "feat(player): send credentials on HLS requests for CloudFront sig
 
 ## Task 10: End-to-end verification checklist
 
-No new code — this is the final sign-off pass tying Tasks 1-9 together in a real environment.
+No new code this is the final sign-off pass tying Tasks 1-9 together in a real environment.
 
 - [ ] **Step 1: Production upload, unsigned-read regression check**
 
@@ -1143,7 +1155,7 @@ Upload a user avatar via the account settings page. Confirm the resulting `avata
 
 - [ ] **Step 3: Video playback with signing enabled**
 
-As in Task 9 Step 3 — full logged-in playback check with cookie inspection.
+As in Task 9 Step 3 full logged-in playback check with cookie inspection.
 
 - [ ] **Step 4: Trailer playback regression check (public, no cookies)**
 
@@ -1164,12 +1176,13 @@ curl -o /dev/null -s -w "%{http_code}\n" https://cdn.tinniestudio.com/thumbnails
 Added after Tasks 1-7/9 were implemented and independently verified, when a final cross-repo code
 review caught a design gap in Task 6/7's original work: `CloudFrontSigningService` scoped the
 signed cookie to the flat `processed/*` prefix, but `media-worker` wrote both MAIN_VIDEO and
-TRAILER output under that exact same prefix with no distinction — Task 8 (not yet executed) would
+TRAILER output under that exact same prefix with no distinction Task 8 (not yet executed) would
 have blocked anonymous trailer playback the moment it restricted CloudFront viewer access on that
 path. See the spec's §3.1 "Correction" for the full writeup. No production exposure occurred,
 since Task 8 hadn't been run yet when this was caught.
 
 **Files:**
+
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/entity/VideoAsset.java`
 - Modify: `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java:121`
 - Test: `media-worker/src/test/java/com/tinniestudio/worker/processor/VideoProcessingServiceTest.java`
@@ -1192,13 +1205,13 @@ already a raw string in this same entity, not an enum:
      private Long fileSizeBytes;
 +
 +    // "MAIN_VIDEO" or "TRAILER" (api-service's VideoAssetType, stored as a plain string here
-+    // like processingStatus below) — read by VideoProcessingService to segregate processed
++    // like processingStatus below)  read by VideoProcessingService to segregate processed
 +    // output under processed/main/ vs processed/trailers/, so CloudFront can restrict viewer
 +    // access to main-video output only while trailers stay publicly reachable.
 +    private String assetType;
 ```
 
-No `@Column` annotation needed — Hibernate's default naming strategy already maps `assetType` →
+No `@Column` annotation needed Hibernate's default naming strategy already maps `assetType` →
 `asset_type`, matching every other unannotated field in this entity.
 
 - [x] **Step 2: Write failing tests for the prefix branch**
@@ -1206,13 +1219,13 @@ No `@Column` annotation needed — Hibernate's default naming strategy already m
 Added two tests to `VideoProcessingServiceTest.java`'s `process` nested class (alongside the
 existing `updatesVideoAssetToReadyOnSuccess`), asserting the exact `manifestUrl` produced for each
 asset type via the existing `ArgumentCaptor<VideoAsset>`/`videoAssetRepo.save()` pattern already
-used in that file — `writesMainVideoOutputUnderProcessedMainPrefix()` (asserts
+used in that file `writesMainVideoOutputUnderProcessedMainPrefix()` (asserts
 `"processed/main/" + assetId + "/master.m3u8"`) and
 `writesTrailerOutputUnderProcessedTrailersPrefix_soCloudFrontCanLeaveItPublic()` (asserts
 `"processed/trailers/" + assetId + "/master.m3u8"`), each setting `asset.setAssetType(...)` on the
 existing `buildAsset()` fixture before calling `service.process(payload)`. Confirmed red: both
 failed against the old flat-prefix code (`BUILD FAILED`, `2 tests completed, 2 failed`), while all
-8 pre-existing tests in the class stayed green (none of them hardcode the prefix string — they use
+8 pre-existing tests in the class stayed green (none of them hardcode the prefix string they use
 `anyString()` matchers for storage calls, so they're unaffected by this change either way).
 
 - [x] **Step 3: Branch the prefix on asset type**
@@ -1225,12 +1238,12 @@ failed against the old flat-prefix code (`BUILD FAILED`, `2 tests completed, 2 f
 +            // Trailers must stay reachable by anonymous visitors (PlaybackController never issues
 +            // a signed CloudFront cookie for them), while main-video output is subscription-gated
 +            // behind one. Segregating the prefix lets CloudFront restrict viewer access to
-+            // processed/main/* only — see CloudFrontSigningService.
++            // processed/main/* only  see CloudFrontSigningService.
 +            String assetPrefix = "processed/" + ("TRAILER".equals(asset.getAssetType()) ? "trailers/" : "main/") + videoAssetId;
 ```
 
 Defaults anything that isn't exactly `"TRAILER"` (including `null`, though the DB column is
-`NOT NULL` so this never actually happens for a real row) to `main/` — a safe default that also
+`NOT NULL` so this never actually happens for a real row) to `main/` a safe default that also
 means every pre-existing test using `buildAsset()` without setting `assetType` keeps passing
 unchanged.
 
@@ -1246,7 +1259,7 @@ Both: `BUILD SUCCESSFUL`. Full module suite confirmed no other regressions.
 - [x] **Step 5: Add a failing test for the CloudFront resource scope, then fix it**
 
 Added `scopesPolicyToProcessedMainOnly_notWholeProcessedPrefix()` to
-`CloudFrontSigningServiceTest.java` — decodes the actual signed policy (CloudFront's cookie uses a
+`CloudFrontSigningServiceTest.java` decodes the actual signed policy (CloudFront's cookie uses a
 URL-safe Base64 variant, `+`/`=`/`/` swapped for `-`/`_`/`~`) and asserts it contains
 `https://cdn.tinniestudio.com/processed/main/*` and does **not** contain `processed/trailers`.
 Confirmed red first (`AssertionError`, the old code still signed the flat `processed/*` prefix).
@@ -1261,7 +1274,7 @@ Fix, `api-service/src/main/java/com/tinniestudio/api/shared/storage/CloudFrontSi
 Plus updated the class Javadoc to explain the trailers exclusion. Re-ran
 `CloudFrontSigningServiceTest` → `BUILD SUCCESSFUL`, all 5 tests passing (3 original + the new
 scope test + the pre-existing domain/TTL test). Re-ran the full `api-service` suite afterward to
-confirm no other regressions (flushing accumulated local-Redis rate-limit keys first — see Task
+confirm no other regressions (flushing accumulated local-Redis rate-limit keys first see Task
 7's notes on why that matters when re-running the full suite repeatedly in one session).
 
 - [x] **Step 6: Update the spec and this plan's Task 8 instructions**

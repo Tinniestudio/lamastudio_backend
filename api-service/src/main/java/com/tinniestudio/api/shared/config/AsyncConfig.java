@@ -22,8 +22,10 @@ public class AsyncConfig {
         return executor;
     }
 
-    // Fans out AdminDashboardServiceImpl's ~11 independent stat/queue-depth lookups so they run
-    // concurrently instead of sequentially — sized for that specific call count, not general
+    // Fans out AdminDashboardServiceImpl's ~11 independent stat/queue-depth lookups
+    // so they run
+    // concurrently instead of sequentially sized for that specific call count, not
+    // general
     // request-handling load.
     @Bean(name = "dashboardTaskExecutor")
     public Executor dashboardTaskExecutor() {

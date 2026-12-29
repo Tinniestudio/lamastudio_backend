@@ -14,8 +14,10 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Daily: charges every subscription whose nextRenewalAt has passed. Each subscription is
- * processed independently inside SubscriptionService.processRenewal (its own row lock + its own
+ * Daily: charges every subscription whose nextRenewalAt has passed. Each
+ * subscription is
+ * processed independently inside SubscriptionService.processRenewal (its own
+ * row lock + its own
  * transaction) so one failure never stops the rest of the batch.
  */
 @Slf4j
@@ -35,12 +37,12 @@ public class RecurringBillingRenewalJob {
         int unexpectedFailures = 0;
         try {
             List<UserSubscription> due = subscriptionRepository
-                .findByAutoRenewTrueAndNextRenewalAtLessThanEqual(Instant.now());
+                    .findByAutoRenewTrueAndNextRenewalAtLessThanEqual(Instant.now());
             for (UserSubscription sub : due) {
                 try {
                     subscriptionService.processRenewal(sub.getId());
                 } catch (Exception ex) {
-                    // A normal decline never reaches here — processRenewal catches that itself and
+                    // A normal decline never reaches here processRenewal catches that itself and
                     // sets PAST_DUE without throwing. An exception here means something unexpected
                     // (DB issue, Stripe infra outage, etc.), not an everyday declined card.
                     log.error("Renewal processing failed for subscription {}: {}", sub.getId(), ex.getMessage(), ex);
@@ -48,9 +50,12 @@ public class RecurringBillingRenewalJob {
                 }
                 processed++;
             }
-            // If every attempted renewal hit an unexpected exception (as opposed to a normal
-            // decline, which doesn't throw), that signals something systemic broke rather than
-            // ordinary payment outcomes — surface it as a job failure instead of a quiet success.
+            // If every attempted renewal hit an unexpected exception (as opposed to a
+            // normal
+            // decline, which doesn't throw), that signals something systemic broke rather
+            // than
+            // ordinary payment outcomes surface it as a job failure instead of a quiet
+            // success.
             if (processed > 0 && unexpectedFailures == processed) {
                 jobLogger.failure(logEntry, "All " + processed + " renewal attempt(s) hit an unexpected error");
             } else {

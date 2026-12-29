@@ -37,7 +37,7 @@ public class JobLogger {
         entry.setItemsProcessed(itemsProcessed);
         entry.setFinishedAt(Instant.now());
         logRepo.save(entry);
-        log.info("[JobLogger] {} completed — {} item(s) processed",
+        log.info("[JobLogger] {} completed  {} item(s) processed",
                 entry.getJobName(), itemsProcessed);
     }
 

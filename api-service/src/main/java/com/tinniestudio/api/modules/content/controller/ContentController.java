@@ -37,7 +37,8 @@ public class ContentController {
             @RequestParam(required = false) Boolean comingSoon,
             @RequestParam(required = false) String mainCategory,
             @PageableDefault(size = 20, sort = "publishedAt") Pageable pageable) {
-        return ResponseEntity.ok(contentService.list(type, category, maturityRating, comingSoon, mainCategory, pageable));
+        return ResponseEntity
+                .ok(contentService.list(type, category, maturityRating, comingSoon, mainCategory, pageable));
     }
 
     @Operation(summary = "Get content by slug")
@@ -52,7 +53,7 @@ public class ContentController {
         return ResponseEntity.ok(contentService.getById(id));
     }
 
-    @Operation(summary = "Record a view event for content — public, works for anonymous viewers " +
+    @Operation(summary = "Record a view event for content  public, works for anonymous viewers " +
             "(Batch 16 #7: anonymous views are tracked with userId=null)")
     @RateLimit(maxRequests = 30, windowMinutes = 1, keyStrategy = "USER_OR_IP")
     @PostMapping("/id/{id}/view")

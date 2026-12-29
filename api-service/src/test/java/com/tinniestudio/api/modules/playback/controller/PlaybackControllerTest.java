@@ -33,14 +33,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false)
 class PlaybackControllerTest {
 
-    @Autowired private MockMvc mockMvc;
-    @Autowired private ObjectMapper objectMapper;
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private ObjectMapper objectMapper;
 
-    @MockBean private PlaybackService playbackService;
-    @MockBean private JwtTokenProvider jwtTokenProvider;
-    @MockBean private JwtAuthenticationFilter jwtAuthenticationFilter;
-    @MockBean private UserDetailsServiceImpl userDetailsService;
-    @MockBean private com.tinniestudio.api.shared.storage.CloudFrontSigningService cloudFrontSigningService;
+    @MockBean
+    private PlaybackService playbackService;
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+    @MockBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockBean
+    private UserDetailsServiceImpl userDetailsService;
+    @MockBean
+    private com.tinniestudio.api.shared.storage.CloudFrontSigningService cloudFrontSigningService;
 
     private static final String CONTEXT_PATH = "/api/v1";
     private static final String USER_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -58,12 +65,13 @@ class PlaybackControllerTest {
     @WithMockUser(username = USER_ID, roles = "USER")
     void checkAccess_returnsAccessGranted() throws Exception {
         UUID contentId = UUID.randomUUID();
-        when(playbackService.checkAccess(any(org.springframework.security.core.userdetails.UserDetails.class), any(UUID.class)))
-            .thenReturn(AccessCheckResponse.granted());
+        when(playbackService.checkAccess(any(org.springframework.security.core.userdetails.UserDetails.class),
+                any(UUID.class)))
+                .thenReturn(AccessCheckResponse.granted());
 
         mockMvc.perform(getWithContext("/playback/access/" + contentId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.hasAccess").value(true));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hasAccess").value(true));
     }
 
     @Test
@@ -72,13 +80,14 @@ class PlaybackControllerTest {
     void getContentManifest_returnsManifest() throws Exception {
         UUID contentId = UUID.randomUUID();
         PlaybackManifestResponse manifest = new PlaybackManifestResponse(
-            "http://cdn.test/manifest.m3u8", List.of(), 120, 3600);
-        when(playbackService.getContentManifest(any(org.springframework.security.core.userdetails.UserDetails.class), any(UUID.class)))
-            .thenReturn(manifest);
+                "http://cdn.test/manifest.m3u8", List.of(), 120, 3600);
+        when(playbackService.getContentManifest(any(org.springframework.security.core.userdetails.UserDetails.class),
+                any(UUID.class)))
+                .thenReturn(manifest);
 
         mockMvc.perform(getWithContext("/playback/manifest/content/" + contentId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/manifest.m3u8"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/manifest.m3u8"));
     }
 
     @Test
@@ -87,16 +96,18 @@ class PlaybackControllerTest {
     void getContentManifest_noCookies_whenSigningDisabled() throws Exception {
         UUID contentId = UUID.randomUUID();
         PlaybackManifestResponse manifest = new PlaybackManifestResponse(
-            "http://cdn.test/manifest.m3u8", List.of(), 120, 3600);
-        when(playbackService.getContentManifest(any(org.springframework.security.core.userdetails.UserDetails.class), any(UUID.class)))
-            .thenReturn(manifest);
-        // cloudFrontSigningService.signVideoAccess() is left unstubbed — Mockito's default
+                "http://cdn.test/manifest.m3u8", List.of(), 120, 3600);
+        when(playbackService.getContentManifest(any(org.springframework.security.core.userdetails.UserDetails.class),
+                any(UUID.class)))
+                .thenReturn(manifest);
+        // cloudFrontSigningService.signVideoAccess() is left unstubbed Mockito's
+        // default
         // answer for an Optional-returning method is Optional.empty(), matching real
         // app.cdn.signing-enabled=false behavior.
 
         mockMvc.perform(getWithContext("/playback/manifest/content/" + contentId))
-            .andExpect(status().isOk())
-            .andExpect(header().doesNotExist("Set-Cookie"));
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Set-Cookie"));
     }
 
     @Test
@@ -105,29 +116,30 @@ class PlaybackControllerTest {
     void getContentManifest_setsCloudFrontCookies_whenSigningEnabled() throws Exception {
         UUID contentId = UUID.randomUUID();
         PlaybackManifestResponse manifest = new PlaybackManifestResponse(
-            "http://cdn.test/manifest.m3u8", List.of(), 120, 3600);
-        when(playbackService.getContentManifest(any(org.springframework.security.core.userdetails.UserDetails.class), any(UUID.class)))
-            .thenReturn(manifest);
+                "http://cdn.test/manifest.m3u8", List.of(), 120, 3600);
+        when(playbackService.getContentManifest(any(org.springframework.security.core.userdetails.UserDetails.class),
+                any(UUID.class)))
+                .thenReturn(manifest);
 
         com.tinniestudio.api.shared.config.AppProperties realProps = new com.tinniestudio.api.shared.config.AppProperties();
         realProps.getCdn().setSigningEnabled(true);
         realProps.getCdn().setBaseUrl("https://cdn.tinniestudio.com");
         realProps.getCdn().setCloudfrontKeyPairId("APKATEST123");
         realProps.getCdn().setCloudfrontPrivateKey(generateTestPrivateKeyPem());
-        com.tinniestudio.api.shared.storage.CloudFrontSigningService realSigningService =
-            new com.tinniestudio.api.shared.storage.CloudFrontSigningService(realProps);
+        com.tinniestudio.api.shared.storage.CloudFrontSigningService realSigningService = new com.tinniestudio.api.shared.storage.CloudFrontSigningService(
+                realProps);
         when(cloudFrontSigningService.signVideoAccess()).thenReturn(realSigningService.signVideoAccess());
         when(cloudFrontSigningService.cookieDomain()).thenReturn("");
         when(cloudFrontSigningService.cookieMaxAgeSeconds()).thenReturn(21_600L);
 
         mockMvc.perform(getWithContext("/playback/manifest/content/" + contentId))
-            .andExpect(status().isOk())
-            .andExpect(header().stringValues("Set-Cookie",
-                org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.startsWith("CloudFront-Policy="))))
-            .andExpect(header().stringValues("Set-Cookie",
-                org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.startsWith("CloudFront-Signature="))))
-            .andExpect(header().stringValues("Set-Cookie",
-                org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.startsWith("CloudFront-Key-Pair-Id="))));
+                .andExpect(status().isOk())
+                .andExpect(header().stringValues("Set-Cookie",
+                        org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.startsWith("CloudFront-Policy="))))
+                .andExpect(header().stringValues("Set-Cookie",
+                        org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.startsWith("CloudFront-Signature="))))
+                .andExpect(header().stringValues("Set-Cookie",
+                        org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.startsWith("CloudFront-Key-Pair-Id="))));
     }
 
     private String generateTestPrivateKeyPem() throws Exception {
@@ -144,13 +156,14 @@ class PlaybackControllerTest {
     void getEpisodeManifest_returnsManifest() throws Exception {
         UUID episodeId = UUID.randomUUID();
         PlaybackManifestResponse manifest = new PlaybackManifestResponse(
-            "http://cdn.test/episode.m3u8", List.of(), null, 1800);
-        when(playbackService.getEpisodeManifest(any(org.springframework.security.core.userdetails.UserDetails.class), any(UUID.class)))
-            .thenReturn(manifest);
+                "http://cdn.test/episode.m3u8", List.of(), null, 1800);
+        when(playbackService.getEpisodeManifest(any(org.springframework.security.core.userdetails.UserDetails.class),
+                any(UUID.class)))
+                .thenReturn(manifest);
 
         mockMvc.perform(getWithContext("/playback/manifest/episode/" + episodeId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/episode.m3u8"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/episode.m3u8"));
     }
 
     @Test
@@ -158,15 +171,15 @@ class PlaybackControllerTest {
     void getTrailerManifest_returnsManifestWithoutAuth() throws Exception {
         UUID contentId = UUID.randomUUID();
         PlaybackManifestResponse manifest = new PlaybackManifestResponse(
-            "http://cdn.test/trailer.m3u8", List.of(), null, 90);
+                "http://cdn.test/trailer.m3u8", List.of(), null, 90);
         when(playbackService.getTrailerManifest(any(UUID.class)))
-            .thenReturn(manifest);
+                .thenReturn(manifest);
 
-        // Deliberately no @WithMockUser — proves this endpoint needs no authentication.
+        // Deliberately no @WithMockUser proves this endpoint needs no authentication.
         mockMvc.perform(getWithContext("/playback/manifest/content/" + contentId + "/trailer"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/trailer.m3u8"))
-            .andExpect(jsonPath("$.data.resumeAt").doesNotExist());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/trailer.m3u8"))
+                .andExpect(jsonPath("$.data.resumeAt").doesNotExist());
     }
 
     @Test
@@ -174,13 +187,13 @@ class PlaybackControllerTest {
     void getSeasonTrailerManifest_returnsManifestWithoutAuth() throws Exception {
         UUID seasonId = UUID.randomUUID();
         PlaybackManifestResponse manifest = new PlaybackManifestResponse(
-            "http://cdn.test/season-trailer.m3u8", List.of(), null, 60);
+                "http://cdn.test/season-trailer.m3u8", List.of(), null, 60);
         when(playbackService.getSeasonTrailerManifest(any(UUID.class)))
-            .thenReturn(manifest);
+                .thenReturn(manifest);
 
         mockMvc.perform(getWithContext("/playback/manifest/season/" + seasonId + "/trailer"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/season-trailer.m3u8"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/season-trailer.m3u8"));
     }
 
     @Test
@@ -188,13 +201,13 @@ class PlaybackControllerTest {
     void getEpisodeTrailerManifest_returnsManifestWithoutAuth() throws Exception {
         UUID episodeId = UUID.randomUUID();
         PlaybackManifestResponse manifest = new PlaybackManifestResponse(
-            "http://cdn.test/episode-trailer.m3u8", List.of(), null, 45);
+                "http://cdn.test/episode-trailer.m3u8", List.of(), null, 45);
         when(playbackService.getEpisodeTrailerManifest(any(UUID.class)))
-            .thenReturn(manifest);
+                .thenReturn(manifest);
 
         mockMvc.perform(getWithContext("/playback/manifest/episode/" + episodeId + "/trailer"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/episode-trailer.m3u8"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.manifestUrl").value("http://cdn.test/episode-trailer.m3u8"));
     }
 
     @Test
@@ -211,8 +224,8 @@ class PlaybackControllerTest {
         mockMvc.perform(postWithContext("/playback/progress")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.message").value("Progress recorded successfully"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Progress recorded successfully"));
     }
 
     @Test
@@ -220,14 +233,14 @@ class PlaybackControllerTest {
     @WithMockUser(username = USER_ID, roles = "USER")
     void getContinueWatching_returnsArray() throws Exception {
         ContinueWatchingItem item = new ContinueWatchingItem(
-            UUID.randomUUID(), null, "My Movie", null, null,
-            300, 3600, new BigDecimal("8.33"), Instant.now());
+                UUID.randomUUID(), null, "My Movie", null, null,
+                300, 3600, new BigDecimal("8.33"), Instant.now());
         when(playbackService.getContinueWatching(any(UUID.class)))
-            .thenReturn(List.of(item));
+                .thenReturn(List.of(item));
 
         mockMvc.perform(getWithContext("/playback/continue-watching"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data").isArray())
-            .andExpect(jsonPath("$.data[0].title").value("My Movie"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray())
+                .andExpect(jsonPath("$.data[0].title").value("My Movie"));
     }
 }

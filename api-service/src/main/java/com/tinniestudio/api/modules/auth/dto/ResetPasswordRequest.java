@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
-// @Getter/@Setter only — not @Data: @Data's generated toString() would print the raw
+// @Getter/@Setter only  not @Data: @Data's generated toString() would print the raw
 // token/password if this object is ever logged (e.g. TRACE-level MVC argument-resolution logging).
 @Getter
 @Setter
@@ -21,9 +21,6 @@ public class ResetPasswordRequest {
     @Schema(description = "New password (min 8 chars, must include uppercase, lowercase, digit and special character @$!%*?&)", example = "NewStr0ng!Pass", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "New password is required")
     @Size(min = 8, max = 128, message = "Password must be between 8 and 128 characters")
-    @Pattern(
-        regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]+$",
-        message = "Password must contain at least one uppercase letter, lowercase letter, digit, and special character"
-    )
+    @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]+$", message = "Password must contain at least one uppercase letter, lowercase letter, digit, and special character")
     private String newPassword;
 }

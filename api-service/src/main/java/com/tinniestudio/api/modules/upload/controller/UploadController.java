@@ -36,9 +36,8 @@ public class UploadController {
     private final UploadService uploadService;
     private final UploadConfig uploadConfig;
 
-    @Operation(summary = "Create a presigned upload session — returns a URL for direct-to-bucket upload")
-    @RateLimit(maxRequests = 10, windowMinutes = 15, keyStrategy = "USER_OR_IP",
-               errorMessage = "Too many upload requests. Please wait before trying again.")
+    @Operation(summary = "Create a presigned upload session  returns a URL for direct-to-bucket upload")
+    @RateLimit(maxRequests = 10, windowMinutes = 15, keyStrategy = "USER_OR_IP", errorMessage = "Too many upload requests. Please wait before trying again.")
     @PostMapping("/sessions")
     public ResponseEntity<UploadSessionResponse> createSession(
             @AuthenticationPrincipal UserDetails principal,
@@ -47,8 +46,7 @@ public class UploadController {
         return ResponseEntity.status(HttpStatus.CREATED).body(uploadService.createSession(userId, req));
     }
 
-    @Operation(summary = "Complete an upload session — verifies object exists in storage, triggers processing if applicable",
-        description = "Body is only required for SUBTITLE uploads (languageCode, optional label/isDefault); omit for every other upload type.")
+    @Operation(summary = "Complete an upload session  verifies object exists in storage, triggers processing if applicable", description = "Body is only required for SUBTITLE uploads (languageCode, optional label/isDefault); omit for every other upload type.")
     @PostMapping("/{sessionId}/complete")
     public ResponseEntity<CompleteUploadResponse> complete(
             @AuthenticationPrincipal UserDetails principal,
@@ -68,7 +66,7 @@ public class UploadController {
         return ResponseEntity.ok(uploadService.getPartUploadUrl(userId, sessionId, partNumber));
     }
 
-    @Operation(summary = "List parts already uploaded for a multipart session — the resume mechanism")
+    @Operation(summary = "List parts already uploaded for a multipart session  the resume mechanism")
     @GetMapping("/{sessionId}/parts")
     public ResponseEntity<List<UploadedPartResponse>> listUploadedParts(
             @AuthenticationPrincipal UserDetails principal,
@@ -86,8 +84,8 @@ public class UploadController {
             @RequestParam UploadType uploadType) {
         UUID userId = CurrentUser.id(principal);
         return uploadService.findActiveSession(userId, targetEntityType, targetEntityId, uploadType)
-            .<ResponseEntity<?>>map(ResponseEntity::ok)
-            .orElseGet(() -> ResponseEntity.noContent().build());
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @Operation(summary = "Get upload session status and video processing progress")
@@ -103,10 +101,9 @@ public class UploadController {
     @GetMapping("/constraints")
     public ResponseEntity<UploadConstraintsResponse> getConstraints(@RequestParam UploadType assetType) {
         return ResponseEntity.ok(new UploadConstraintsResponse(
-            uploadConfig.getAllowedMimeTypes(assetType),
-            uploadConfig.getMaxBytes(assetType),
-            UploadConfig.MAX_DURATION_SECONDS,
-            uploadConfig.isAudioRequired(assetType)
-        ));
+                uploadConfig.getAllowedMimeTypes(assetType),
+                uploadConfig.getMaxBytes(assetType),
+                UploadConfig.MAX_DURATION_SECONDS,
+                uploadConfig.isAudioRequired(assetType)));
     }
 }

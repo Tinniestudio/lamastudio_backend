@@ -2,32 +2,32 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give every Stripe Checkout Session a real, short expiry instead of Stripe's default 24-hour window, record that deadline on `Payment`, and flip a `PENDING` payment to `FAILED` once it's genuinely dead — via a fast webhook path (`checkout.session.expired`) and a fallback sweep job for anything the webhook missed.
+**Goal:** Give every Stripe Checkout Session a real, short expiry instead of Stripe's default 24-hour window, record that deadline on `Payment`, and flip a `PENDING` payment to `FAILED` once it's genuinely dead via a fast webhook path (`checkout.session.expired`) and a fallback sweep job for anything the webhook missed.
 
-**Architecture:** One new nullable `expires_at` column on `payments`, computed once in `StripeServiceImpl.createCheckoutSession()` and threaded back to `SubscriptionServiceImpl.initiateCheckout()` through an extended `StripeService.CreateCheckoutResult` record (avoids recomputing `Instant.now()` twice for what must be "the same value"). `StripeWebhookController` gains a `checkout.session.expired` case that reuses the existing `SubscriptionService.failPayment(reference, reason)` — no new fail-a-payment logic. A new `PendingPaymentExpiryJob`, following `ExpiredUploadSessionCleanupJob`'s exact `@Scheduled` + `@SchedulerLock` + `JobLogger` template, sweeps every 5 minutes for anything the webhook missed, reusing the same `failPayment`.
+**Architecture:** One new nullable `expires_at` column on `payments`, computed once in `StripeServiceImpl.createCheckoutSession()` and threaded back to `SubscriptionServiceImpl.initiateCheckout()` through an extended `StripeService.CreateCheckoutResult` record (avoids recomputing `Instant.now()` twice for what must be "the same value"). `StripeWebhookController` gains a `checkout.session.expired` case that reuses the existing `SubscriptionService.failPayment(reference, reason)` no new fail-a-payment logic. A new `PendingPaymentExpiryJob`, following `ExpiredUploadSessionCleanupJob`'s exact `@Scheduled` + `@SchedulerLock` + `JobLogger` template, sweeps every 5 minutes for anything the webhook missed, reusing the same `failPayment`.
 
 **Tech Stack:** Spring Boot 3.3.5, JUnit 5 + Mockito 5.11 (inline mock maker, `mockStatic` works with no extra dependency) + AssertJ, Testcontainers (Postgres), Flyway, stripe-java 26.3.0.
 
 **Covers spec:** `docs/superpowers/specs/2026-09-21-payment-session-expiry-design.md`
 
-**Depends on:** none — entirely self-contained, server-only.
+**Depends on:** none entirely self-contained, server-only.
 
 ---
 
 ## Two findings from reading the real code that change the plan from the spec's literal text
 
-The spec was written at a design level and said to verify everything against actual source before planning. Two things the actual code revealed contradict the spec's literal snippets — both are incorporated into the tasks below, not left for the implementer to discover mid-task.
+The spec was written at a design level and said to verify everything against actual source before planning. Two things the actual code revealed contradict the spec's literal snippets both are incorporated into the tasks below, not left for the implementer to discover mid-task.
 
-**1. Stripe rejects a 15-minute expiry — 30 minutes is the real minimum.**
+**1. Stripe rejects a 15-minute expiry 30 minutes is the real minimum.**
 `SessionCreateParams.expiresAt`'s own javadoc (bundled in `stripe-java-26.3.0-sources.jar`, `com/stripe/param/checkout/SessionCreateParams.java` line ~152) reads:
 
 > "The Epoch time in seconds at which the Checkout Session will expire. **It can be anywhere from 30 minutes to 24 hours after Checkout Session creation.** By default, this value is 24 hours from creation."
 
-Stripe's API validates this server-side — `Session.create()` with an `expires_at` less than 30 minutes out throws `InvalidRequestException`, which would break checkout entirely in production. This plan uses **30 minutes**, the closest value to the spec's intent that Stripe's API actually accepts. This is a hard external constraint, not a judgment call — the spec's "15 minutes" is infeasible as written.
+Stripe's API validates this server-side `Session.create()` with an `expires_at` less than 30 minutes out throws `InvalidRequestException`, which would break checkout entirely in production. This plan uses **30 minutes**, the closest value to the spec's intent that Stripe's API actually accepts. This is a hard external constraint, not a judgment call the spec's "15 minutes" is infeasible as written.
 
-**2. `Payment.providerReference` at checkout creation is usually the PaymentIntent ID, not the Checkout Session ID — the webhook case must look up the same way.**
+**2. `Payment.providerReference` at checkout creation is usually the PaymentIntent ID, not the Checkout Session ID the webhook case must look up the same way.**
 
-The spec's design doc says: *"`session.getId()` matches `Payment.providerReference` as stored at checkout-creation time... confirmed against `SubscriptionServiceImpl`'s checkout-creation code."* Reading that code (`SubscriptionServiceImpl.initiateCheckout()`, lines 133-135) shows the opposite:
+The spec's design doc says: _"`session.getId()` matches `Payment.providerReference` as stored at checkout-creation time... confirmed against `SubscriptionServiceImpl`'s checkout-creation code."_ Reading that code (`SubscriptionServiceImpl.initiateCheckout()`, lines 133-135) shows the opposite:
 
 ```java
 payment.setProviderReference(checkout.paymentIntentId() != null
@@ -35,27 +35,29 @@ payment.setProviderReference(checkout.paymentIntentId() != null
         : checkout.checkoutSessionId());
 ```
 
-Since `StripeServiceImpl.createCheckoutSession()` uses `Mode.PAYMENT`, Stripe creates the underlying `PaymentIntent` synchronously at Session-creation time — `session.getPaymentIntent()` (aliased as `checkout.paymentIntentId()`) is populated immediately, essentially always. So `providerReference` is stored as the **PaymentIntent ID** (`pi_...`), not the Checkout Session ID (`cs_...`), in the normal case. If the webhook case called `failPayment(session.getId(), ...)` literally as the spec's snippet shows, the lookup would find nothing on virtually every real expiry — the fast path would silently no-op every time (the fallback sweep would still eventually catch it via `providerReference`, since that job looks up by the already-correct stored value, but that defeats the entire point of having a fast path).
+Since `StripeServiceImpl.createCheckoutSession()` uses `Mode.PAYMENT`, Stripe creates the underlying `PaymentIntent` synchronously at Session-creation time `session.getPaymentIntent()` (aliased as `checkout.paymentIntentId()`) is populated immediately, essentially always. So `providerReference` is stored as the **PaymentIntent ID** (`pi_...`), not the Checkout Session ID (`cs_...`), in the normal case. If the webhook case called `failPayment(session.getId(), ...)` literally as the spec's snippet shows, the lookup would find nothing on virtually every real expiry the fast path would silently no-op every time (the fallback sweep would still eventually catch it via `providerReference`, since that job looks up by the already-correct stored value, but that defeats the entire point of having a fast path).
 
-Task 3 below uses the same fallback Stripe itself gives on the `Session` object at read time: `session.getPaymentIntent() != null ? session.getPaymentIntent() : session.getId()` — mirroring the exact logic `initiateCheckout()` used to decide what to store in the first place.
+Task 3 below uses the same fallback Stripe itself gives on the `Session` object at read time: `session.getPaymentIntent() != null ? session.getPaymentIntent() : session.getId()` mirroring the exact logic `initiateCheckout()` used to decide what to store in the first place.
 
 ---
 
 ## File Structure
 
 **Modify:**
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Payment.java` — add `expiresAt` field
-- `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/StripeService.java` — add `expiresAt` to `CreateCheckoutResult`
-- `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/StripeServiceImpl.java` — `.setExpiresAt(...)` + populate the new record field
-- `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java` — persist `Payment.expiresAt` from the checkout result
-- `api-service/src/main/java/com/tinniestudio/api/modules/billing/controller/StripeWebhookController.java` — new `checkout.session.expired` case
-- `api-service/src/main/java/com/tinniestudio/api/modules/billing/repository/PaymentRepository.java` — new `findExpiredPending` query
-- `api-service/src/test/java/com/tinniestudio/api/billing/service/StripeServiceTest.java` — new expiry test
-- `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java` — updated `CreateCheckoutResult` call site + new test
-- `api-service/src/test/java/com/tinniestudio/api/billing/controller/StripeWebhookIntegrationTest.java` — new `checkout.session.expired` tests
-- `api-service/src/test/java/com/tinniestudio/api/modules/jobs/BackgroundJobsTest.java` — new `PendingPaymentExpiryJob` tests
+
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/Payment.java` add `expiresAt` field
+- `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/StripeService.java` add `expiresAt` to `CreateCheckoutResult`
+- `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/StripeServiceImpl.java` `.setExpiresAt(...)` + populate the new record field
+- `api-service/src/main/java/com/tinniestudio/api/modules/billing/service/SubscriptionServiceImpl.java` persist `Payment.expiresAt` from the checkout result
+- `api-service/src/main/java/com/tinniestudio/api/modules/billing/controller/StripeWebhookController.java` new `checkout.session.expired` case
+- `api-service/src/main/java/com/tinniestudio/api/modules/billing/repository/PaymentRepository.java` new `findExpiredPending` query
+- `api-service/src/test/java/com/tinniestudio/api/billing/service/StripeServiceTest.java` new expiry test
+- `api-service/src/test/java/com/tinniestudio/api/billing/service/SubscriptionServiceTest.java` updated `CreateCheckoutResult` call site + new test
+- `api-service/src/test/java/com/tinniestudio/api/billing/controller/StripeWebhookIntegrationTest.java` new `checkout.session.expired` tests
+- `api-service/src/test/java/com/tinniestudio/api/modules/jobs/BackgroundJobsTest.java` new `PendingPaymentExpiryJob` tests
 
 **Create:**
+
 - `api-service/src/main/resources/db/migration/V56__add_payment_expires_at_column.sql`
 - `api-service/src/main/java/com/tinniestudio/api/modules/jobs/PendingPaymentExpiryJob.java`
 
@@ -68,6 +70,7 @@ Task 3 below uses the same fallback Stripe itself gives on the `Session` object 
 - [ ] **Step 1: Add the field to `Payment.java`**
 
 Find:
+
 ```java
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
@@ -77,6 +80,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
@@ -85,7 +89,7 @@ Replace with:
      * Stripe Checkout Session deadline, mirrored from the same value sent to Stripe at checkout
      * creation (see StripeServiceImpl.createCheckoutSession). Nullable: pre-existing PENDING rows
      * created before this column existed have no known real expiry and are intentionally never
-     * matched by PendingPaymentExpiryJob's sweep — no retroactive backfill (Payment Session Expiry
+     * matched by PendingPaymentExpiryJob's sweep  no retroactive backfill (Payment Session Expiry
      * design, 2026-09-21).
      */
     @Column(name = "expires_at")
@@ -117,10 +121,10 @@ CREATE INDEX IF NOT EXISTS idx_payments_pending_expires_at
 - [ ] **Step 3: Compile and run the full suite to confirm the migration applies cleanly**
 
 Run: `./gradlew :api-service:compileJava`
-Expected: `BUILD SUCCESSFUL` — a new nullable column with a plain Lombok setter doesn't break any existing caller.
+Expected: `BUILD SUCCESSFUL` a new nullable column with a plain Lombok setter doesn't break any existing caller.
 
 Run: `./gradlew :api-service:test --tests "*Payment*" --tests StripeWebhookIntegrationTest`
-Expected: `BUILD SUCCESSFUL` — this exercises Flyway against a real Testcontainers Postgres instance (via `StripeWebhookIntegrationTest`), confirming `V56` applies without error alongside the existing schema.
+Expected: `BUILD SUCCESSFUL` this exercises Flyway against a real Testcontainers Postgres instance (via `StripeWebhookIntegrationTest`), confirming `V56` applies without error alongside the existing schema.
 
 - [ ] **Step 4: Commit**
 
@@ -138,6 +142,7 @@ git commit -m "feat: add nullable Payment.expiresAt column for checkout session 
 - [ ] **Step 1: Write the failing tests**
 
 In `StripeServiceTest.java`, find the full file content:
+
 ```java
 package com.tinniestudio.api.billing.service;
 
@@ -180,6 +185,7 @@ class StripeServiceTest {
 ```
 
 Replace with:
+
 ```java
 package com.tinniestudio.api.billing.service;
 
@@ -258,6 +264,7 @@ class StripeServiceTest {
 ```
 
 In `SubscriptionServiceTest.java`, find:
+
 ```java
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -267,6 +274,7 @@ import java.util.UUID;
 ```
 
 Replace with:
+
 ```java
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -277,6 +285,7 @@ import java.util.UUID;
 ```
 
 Find:
+
 ```java
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -284,6 +293,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 ```
 
 Replace with:
+
 ```java
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -292,19 +302,22 @@ import org.mockito.junit.jupiter.MockitoExtension;
 ```
 
 Find the existing call site that breaks once `CreateCheckoutResult` gains a 4th field:
+
 ```java
             when(stripeService.createCheckoutSession(anyLong(), anyString(), anyString(), anyString(), anyString(), anyMap()))
                 .thenReturn(new StripeService.CreateCheckoutResult("cs_123", "pi_123", "https://checkout.stripe.com/pay/cs_123"));
 ```
 
 Replace with:
+
 ```java
             when(stripeService.createCheckoutSession(anyLong(), anyString(), anyString(), anyString(), anyString(), anyMap()))
                 .thenReturn(new StripeService.CreateCheckoutResult("cs_123", "pi_123",
                     "https://checkout.stripe.com/pay/cs_123", Instant.now().plus(30, ChronoUnit.MINUTES)));
 ```
 
-Add a new test to the `InitiateCheckout` nested class — find:
+Add a new test to the `InitiateCheckout` nested class find:
+
 ```java
         @Test
         @DisplayName("user with existing active paid subscription throws BadRequestException")
@@ -312,6 +325,7 @@ Add a new test to the `InitiateCheckout` nested class — find:
 ```
 
 Replace with (inserting the new test immediately before it):
+
 ```java
         @Test
         @DisplayName("sets Payment.expiresAt from the Stripe checkout result")
@@ -345,16 +359,18 @@ Replace with (inserting the new test immediately before it):
 - [ ] **Step 2: Run to verify the new/changed tests fail**
 
 Run: `./gradlew :api-service:test --tests StripeServiceTest --tests SubscriptionServiceTest`
-Expected: FAIL to compile — `CreateCheckoutResult` doesn't take a 4th arg yet, `Session.getExpiresAt()`/`.setExpiresAt(...)` aren't wired, `Payment.getExpiresAt()` isn't set anywhere yet.
+Expected: FAIL to compile `CreateCheckoutResult` doesn't take a 4th arg yet, `Session.getExpiresAt()`/`.setExpiresAt(...)` aren't wired, `Payment.getExpiresAt()` isn't set anywhere yet.
 
 - [ ] **Step 3: Extend `CreateCheckoutResult` in `StripeService.java`**
 
 Find:
+
 ```java
     record CreateCheckoutResult(String checkoutSessionId, String paymentIntentId, String checkoutUrl) {}
 ```
 
 Replace with:
+
 ```java
     record CreateCheckoutResult(String checkoutSessionId, String paymentIntentId, String checkoutUrl, java.time.Instant expiresAt) {}
 ```
@@ -362,6 +378,7 @@ Replace with:
 - [ ] **Step 4: Set the expiry in `StripeServiceImpl.java`**
 
 Find:
+
 ```java
 import com.tinniestudio.api.shared.config.StripeProperties;
 import com.stripe.exception.SignatureVerificationException;
@@ -415,6 +432,7 @@ public class StripeServiceImpl implements StripeService {
 ```
 
 Replace with:
+
 ```java
 import com.tinniestudio.api.shared.config.StripeProperties;
 import com.stripe.exception.SignatureVerificationException;
@@ -439,7 +457,7 @@ public class StripeServiceImpl implements StripeService {
 
     /**
      * 30 minutes is Stripe's own hard minimum for Checkout Session expires_at (validated
-     * server-side by Stripe's API — a shorter value throws InvalidRequestException). This is the
+     * server-side by Stripe's API  a shorter value throws InvalidRequestException). This is the
      * shortest deadline Stripe allows, matching the Payment Session Expiry design's intent of a
      * short-lived session even though its literal "15 minutes" isn't achievable.
      */
@@ -483,6 +501,7 @@ public class StripeServiceImpl implements StripeService {
 - [ ] **Step 5: Persist it on `Payment` in `SubscriptionServiceImpl.java`**
 
 Find:
+
 ```java
         payment.setProviderReference(checkout.paymentIntentId() != null
                 ? checkout.paymentIntentId()
@@ -491,6 +510,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
         payment.setProviderReference(checkout.paymentIntentId() != null
                 ? checkout.paymentIntentId()
@@ -513,13 +533,14 @@ git commit -m "feat: set 30-minute Stripe checkout session expiry and persist it
 
 ---
 
-### Task 3: Webhook fast path — `checkout.session.expired`
+### Task 3: Webhook fast path `checkout.session.expired`
 
 **Files:** `StripeWebhookController.java`, `StripeWebhookIntegrationTest.java`
 
 - [ ] **Step 1: Write the failing tests**
 
 In `StripeWebhookIntegrationTest.java`, find:
+
 ```java
 import com.tinniestudio.api.modules.billing.service.StripeService;
 import com.tinniestudio.api.modules.billing.service.SubscriptionService;
@@ -531,6 +552,7 @@ import com.stripe.model.PaymentIntent;
 ```
 
 Replace with:
+
 ```java
 import com.tinniestudio.api.modules.billing.service.StripeService;
 import com.tinniestudio.api.modules.billing.service.SubscriptionService;
@@ -543,12 +565,14 @@ import com.stripe.model.checkout.Session;
 ```
 
 Find:
+
 ```java
     @Test
     @DisplayName("POST /webhooks/stripe is a public endpoint (no auth token required)")
 ```
 
 Replace with (inserting the two new tests immediately before it):
+
 ```java
     @Test
     @DisplayName("POST /webhooks/stripe with checkout.session.expired fails the payment by its payment intent id")
@@ -582,7 +606,7 @@ Replace with (inserting the two new tests immediately before it):
     void checkoutSessionExpired_fallsBackToSessionIdWhenNoPaymentIntent() throws Exception {
         Session session = new Session();
         session.setId("cs_expired_456");
-        // No payment intent set on this session — the handler must fall back to the session id,
+        // No payment intent set on this session  the handler must fall back to the session id,
         // matching the exact fallback SubscriptionServiceImpl.initiateCheckout() used when it
         // originally decided what to store as Payment.providerReference.
 
@@ -612,11 +636,12 @@ Replace with (inserting the two new tests immediately before it):
 - [ ] **Step 2: Run to verify the new tests fail**
 
 Run: `./gradlew :api-service:test --tests StripeWebhookIntegrationTest`
-Expected: FAIL — `checkout.session.expired` currently hits the `default -> log.debug(...)` branch, so `subscriptionService.failPayment(...)` is never called; both new `verify(...)` calls fail.
+Expected: FAIL `checkout.session.expired` currently hits the `default -> log.debug(...)` branch, so `subscriptionService.failPayment(...)` is never called; both new `verify(...)` calls fail.
 
 - [ ] **Step 3: Add the case to `StripeWebhookController.java`**
 
 Find:
+
 ```java
             case "payment_intent.payment_failed" -> {
                 Optional<StripeObject> obj = event.getDataObjectDeserializer().getObject();
@@ -630,6 +655,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
             case "payment_intent.payment_failed" -> {
                 Optional<StripeObject> obj = event.getDataObjectDeserializer().getObject();
@@ -644,7 +670,7 @@ Replace with:
                 if (obj.isPresent() && obj.get() instanceof Session session) {
                     // Mirrors the exact fallback SubscriptionServiceImpl.initiateCheckout() used to
                     // decide Payment.providerReference at checkout-creation time: the PaymentIntent id
-                    // when one exists (the normal case — Mode.PAYMENT creates it synchronously), else
+                    // when one exists (the normal case  Mode.PAYMENT creates it synchronously), else
                     // the Checkout Session id.
                     String reference = session.getPaymentIntent() != null
                         ? session.getPaymentIntent()
@@ -658,7 +684,7 @@ Replace with:
 - [ ] **Step 4: Run the tests**
 
 Run: `./gradlew :api-service:test --tests StripeWebhookIntegrationTest`
-Expected: PASS — all tests in this class, including the 2 new ones.
+Expected: PASS all tests in this class, including the 2 new ones.
 
 - [ ] **Step 5: Commit**
 
@@ -676,6 +702,7 @@ git commit -m "feat: handle checkout.session.expired webhook to fail stale pendi
 - [ ] **Step 1: Write the failing tests**
 
 In `BackgroundJobsTest.java`, find:
+
 ```java
 import com.tinniestudio.api.modules.jobs.entity.JobExecutionLog;
 import com.tinniestudio.api.modules.notification.repository.NotificationRepository;
@@ -688,6 +715,7 @@ import com.tinniestudio.api.shared.storage.StorageService;
 ```
 
 Replace with:
+
 ```java
 import com.tinniestudio.api.modules.billing.repository.PaymentRepository;
 import com.tinniestudio.api.modules.billing.service.SubscriptionService;
@@ -704,6 +732,7 @@ import com.tinniestudio.api.shared.storage.StorageService;
 ```
 
 Find:
+
 ```java
     @Mock UploadSessionRepository uploadSessionRepo;
     @Mock VideoAssetRepository videoAssetRepo;
@@ -720,6 +749,7 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Mock UploadSessionRepository uploadSessionRepo;
     @Mock VideoAssetRepository videoAssetRepo;
@@ -739,6 +769,7 @@ Replace with:
 ```
 
 Find (the end of the class, the last test and closing brace):
+
 ```java
     @Test
     @DisplayName("expired session cleanup job records failure when repo throws")
@@ -754,6 +785,7 @@ Find (the end of the class, the last test and closing brace):
 ```
 
 Replace with:
+
 ```java
     @Test
     @DisplayName("expired session cleanup job records failure when repo throws")
@@ -788,7 +820,7 @@ Replace with:
     }
 
     @Test
-    @DisplayName("pending payment expiry job is a no-op when nothing has expired — the normal case, since the webhook already handled it")
+    @DisplayName("pending payment expiry job is a no-op when nothing has expired  the normal case, since the webhook already handled it")
     void pendingPaymentExpiryJob_nothingExpired_logsZero() {
         when(jobLogger.start(any())).thenReturn(fakeLog("PendingPaymentExpiryJob"));
         when(paymentRepository.findExpiredPending(eq(PaymentStatus.PENDING), any()))
@@ -818,11 +850,12 @@ Replace with:
 - [ ] **Step 2: Run to verify the new tests fail**
 
 Run: `./gradlew :api-service:test --tests BackgroundJobsTest`
-Expected: FAIL to compile — `PaymentRepository.findExpiredPending(...)` doesn't exist yet and `PendingPaymentExpiryJob` doesn't exist yet.
+Expected: FAIL to compile `PaymentRepository.findExpiredPending(...)` doesn't exist yet and `PendingPaymentExpiryJob` doesn't exist yet.
 
 - [ ] **Step 3: Add the query to `PaymentRepository.java`**
 
 Find:
+
 ```java
     @Query("SELECT COUNT(p) FROM Payment p " +
            "WHERE p.createdAt >= :from AND p.createdAt < :to AND p.status = 'SUCCESSFUL'")
@@ -831,12 +864,13 @@ Find:
 ```
 
 Replace with:
+
 ```java
     @Query("SELECT COUNT(p) FROM Payment p " +
            "WHERE p.createdAt >= :from AND p.createdAt < :to AND p.status = 'SUCCESSFUL'")
     long countSuccessfulBetween(@Param("from") Instant from, @Param("to") Instant to);
 
-    /** Fallback sweep target for PendingPaymentExpiryJob — anything the checkout.session.expired webhook missed. */
+    /** Fallback sweep target for PendingPaymentExpiryJob  anything the checkout.session.expired webhook missed. */
     @Query("SELECT p FROM Payment p WHERE p.status = :status AND p.expiresAt IS NOT NULL AND p.expiresAt < :now")
     List<Payment> findExpiredPending(@Param("status") PaymentStatus status, @Param("now") Instant now);
 }
@@ -867,7 +901,7 @@ import java.util.List;
  * Every 5 minutes: fallback sweep for PENDING Payments whose Stripe Checkout Session has passed
  * its own recorded expiry (Payment.expiresAt) but never got a checkout.session.expired webhook
  * (missed delivery, downtime, etc). This only ever catches what the webhook fast path
- * (StripeWebhookController) missed — on the normal path the Payment is already FAILED by the time
+ * (StripeWebhookController) missed  on the normal path the Payment is already FAILED by the time
  * this job runs, so a typical run processes zero items.
  */
 @Slf4j
@@ -899,12 +933,12 @@ public class PendingPaymentExpiryJob {
 - [ ] **Step 5: Run the tests**
 
 Run: `./gradlew :api-service:test --tests BackgroundJobsTest`
-Expected: PASS — all tests in this class, including the 3 new ones.
+Expected: PASS all tests in this class, including the 3 new ones.
 
 - [ ] **Step 6: Run the full suite**
 
 Run: `./gradlew :api-service:test`
-Expected: `BUILD SUCCESSFUL`, modulo this repo's known pre-existing unrelated Testcontainers/environment failures (if any — distinguish those from anything newly introduced).
+Expected: `BUILD SUCCESSFUL`, modulo this repo's known pre-existing unrelated Testcontainers/environment failures (if any distinguish those from anything newly introduced).
 
 - [ ] **Step 7: Commit**
 
@@ -917,9 +951,9 @@ git commit -m "feat: add PendingPaymentExpiryJob fallback sweep for expired pend
 
 ## Self-Review Notes
 
-- **Spec coverage:** §1 (real, shorter expiry + `expires_at` column) — Tasks 1 & 2; §2 (webhook fast path reusing `failPayment`) — Task 3; §3 (fallback sweep job following `ExpiredUploadSessionCleanupJob`'s template) — Task 4. All three numbered sections of the design doc have a corresponding task.
-- **Two deviations from the spec's literal text, both evidence-based and called out up front (not buried mid-task):** (1) 30 minutes instead of 15 — Stripe's own bundled SDK javadoc states 30 minutes is the hard minimum `expires_at` Stripe's API accepts; 15 minutes would make every checkout call throw `InvalidRequestException` in production. (2) The webhook case looks up by `session.getPaymentIntent() != null ? session.getPaymentIntent() : session.getId()`, not literally `session.getId()` as the spec's snippet showed — reading `SubscriptionServiceImpl.initiateCheckout()` (the actual code the spec cites as its own confirmation) shows `providerReference` is stored as the PaymentIntent id whenever one exists, which in `Mode.PAYMENT` is essentially always immediately. Both deviations are pure bugfixes relative to spec intent, not scope changes — the design's core mechanism (fast path + fallback sweep, both reusing `failPayment`) is unchanged.
-- **Non-goals respected:** no retroactive backfill of `expiresAt` (Task 1's migration only adds the nullable column, no `UPDATE`); no change to `payment_intent.payment_failed`'s existing behavior (Task 3 only adds a new `case`, doesn't touch the existing one); the fallback job never calls Stripe's API, only reads `Payment.expiresAt` (Task 4's `PendingPaymentExpiryJob` has no Stripe SDK import at all — consistent with the `StripeService` interface's own constitution comment restricting `com.stripe.*` imports to `StripeServiceImpl`).
-- **Placeholder scan:** no task contains a "TODO", "..." elision, or pseudocode — every find/replace block is the complete, real surrounding code as read from the actual files on disk during planning, including full class bodies for the two files (`StripeServiceTest.java`) that were replaced wholesale because the whole file was short enough to show in full.
-- **Type consistency:** `expiresAt` is `Instant` end-to-end — `StripeService.CreateCheckoutResult.expiresAt()` returns `Instant`, `StripeServiceImpl` computes it as `Instant`, `SubscriptionServiceImpl` passes it straight through to `Payment.setExpiresAt(Instant)`, `PaymentRepository.findExpiredPending` compares `Instant` to `Instant`. The only place it's converted to a primitive is `.getEpochSecond()` at the single point Stripe's raw params API actually requires a `Long` (`SessionCreateParams.Builder.setExpiresAt(Long)`) — never re-derived or duplicated elsewhere.
-- **Ordering dependency respected:** Task 2 (compute + persist `expiresAt`) must land before Task 4 (sweep job queries it) can find anything real to test end-to-end-in-spirit, and before Task 3's webhook fast path is the *only* path exercised in practice — this plan's task order (1 → 2 → 3 → 4) matches that dependency chain; Task 3 and Task 4 do not depend on each other and could be reordered without breaking anything, but are kept in spec order for readability.
+- **Spec coverage:** §1 (real, shorter expiry + `expires_at` column) Tasks 1 & 2; §2 (webhook fast path reusing `failPayment`) Task 3; §3 (fallback sweep job following `ExpiredUploadSessionCleanupJob`'s template) Task 4. All three numbered sections of the design doc have a corresponding task.
+- **Two deviations from the spec's literal text, both evidence-based and called out up front (not buried mid-task):** (1) 30 minutes instead of 15 Stripe's own bundled SDK javadoc states 30 minutes is the hard minimum `expires_at` Stripe's API accepts; 15 minutes would make every checkout call throw `InvalidRequestException` in production. (2) The webhook case looks up by `session.getPaymentIntent() != null ? session.getPaymentIntent() : session.getId()`, not literally `session.getId()` as the spec's snippet showed reading `SubscriptionServiceImpl.initiateCheckout()` (the actual code the spec cites as its own confirmation) shows `providerReference` is stored as the PaymentIntent id whenever one exists, which in `Mode.PAYMENT` is essentially always immediately. Both deviations are pure bugfixes relative to spec intent, not scope changes the design's core mechanism (fast path + fallback sweep, both reusing `failPayment`) is unchanged.
+- **Non-goals respected:** no retroactive backfill of `expiresAt` (Task 1's migration only adds the nullable column, no `UPDATE`); no change to `payment_intent.payment_failed`'s existing behavior (Task 3 only adds a new `case`, doesn't touch the existing one); the fallback job never calls Stripe's API, only reads `Payment.expiresAt` (Task 4's `PendingPaymentExpiryJob` has no Stripe SDK import at all consistent with the `StripeService` interface's own constitution comment restricting `com.stripe.*` imports to `StripeServiceImpl`).
+- **Placeholder scan:** no task contains a "TODO", "..." elision, or pseudocode every find/replace block is the complete, real surrounding code as read from the actual files on disk during planning, including full class bodies for the two files (`StripeServiceTest.java`) that were replaced wholesale because the whole file was short enough to show in full.
+- **Type consistency:** `expiresAt` is `Instant` end-to-end `StripeService.CreateCheckoutResult.expiresAt()` returns `Instant`, `StripeServiceImpl` computes it as `Instant`, `SubscriptionServiceImpl` passes it straight through to `Payment.setExpiresAt(Instant)`, `PaymentRepository.findExpiredPending` compares `Instant` to `Instant`. The only place it's converted to a primitive is `.getEpochSecond()` at the single point Stripe's raw params API actually requires a `Long` (`SessionCreateParams.Builder.setExpiresAt(Long)`) never re-derived or duplicated elsewhere.
+- **Ordering dependency respected:** Task 2 (compute + persist `expiresAt`) must land before Task 4 (sweep job queries it) can find anything real to test end-to-end-in-spirit, and before Task 3's webhook fast path is the _only_ path exercised in practice this plan's task order (1 → 2 → 3 → 4) matches that dependency chain; Task 3 and Task 4 do not depend on each other and could be reordered without breaking anything, but are kept in spec order for readability.

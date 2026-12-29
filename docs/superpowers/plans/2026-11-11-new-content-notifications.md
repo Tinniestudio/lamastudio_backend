@@ -2,21 +2,22 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Broadcast a notification to every opted-in user when a title is published or a new season/episode is added to an already-published show, delivered via both in-app and real email per each user's own channel preference — plus an unrelated but small addendum fixing episode-select trailer-swap/scroll behavior on two content-detail pages.
+**Goal:** Broadcast a notification to every opted-in user when a title is published or a new season/episode is added to an already-published show, delivered via both in-app and real email per each user's own channel preference plus an unrelated but small addendum fixing episode-select trailer-swap/scroll behavior on two content-detail pages.
 
 **Architecture:** Part 1 (backend-heavy) generalizes the existing single-recipient notification pipeline to support multiple templates per event (one per channel) and real email sending, adds two new event types fired from the content/season/episode publish paths, and fans them out to every user via an async RabbitMQ consumer with an idempotency guard. Part 2 (frontend-only, independent) fixes two small, unrelated UI bugs on the same content-detail surface.
 
-**Tech Stack:** Spring Boot / Java / JPA / Flyway / RabbitMQ (server), Next.js / React / TypeScript (tinniestudio-client-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (frontend — no test framework in this repo).
+**Tech Stack:** Spring Boot / Java / JPA / Flyway / RabbitMQ (server), Next.js / React / TypeScript (tinniestudio-client-web), JUnit 5 + Mockito (backend tests), manual + `tsc --noEmit` + `eslint` (frontend no test framework in this repo).
 
 **Spec:** `docs/superpowers/specs/2026-11-11-new-content-notifications-design.md`
 
 ---
 
-## Part 1 — Notification Broadcast Infrastructure
+## Part 1 Notification Broadcast Infrastructure
 
-### Task 1: Migration + entity — one template per (event_type, channel)
+### Task 1: Migration + entity one template per (event_type, channel)
 
 **Files:**
+
 - Create: `server/api-service/src/main/resources/db/migration/V61__notification_templates_channel_unique.sql`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/shared/entity/NotificationTemplate.java`
 
@@ -27,7 +28,7 @@
 
 -- Was UNIQUE on event_type alone, so an event type could only ever have one template row
 -- with one channel. Moving to (event_type, channel) lets an event type have up to two active
--- rows — one IN_APP, one EMAIL — each with independent copy, needed so a single event can
+-- rows  one IN_APP, one EMAIL  each with independent copy, needed so a single event can
 -- deliver via both channels with different wording (email can be longer/more formal).
 ALTER TABLE notification_templates DROP CONSTRAINT IF EXISTS notification_templates_event_type_key;
 ALTER TABLE notification_templates ADD CONSTRAINT notification_templates_event_type_channel_key
@@ -65,7 +66,7 @@ public class NotificationTemplate extends BaseEntity {
     private NotificationEventType eventType;
 ```
 
-(No other field in this file changes. `ddl-auto: none` in `application.yml` means Hibernate never actually enforces this annotation as DDL — Flyway's `V61` migration above is what makes the constraint real — but the entity annotation should still accurately describe what's enforced, not lie about a single-column uniqueness that no longer exists.)
+(No other field in this file changes. `ddl-auto: none` in `application.yml` means Hibernate never actually enforces this annotation as DDL Flyway's `V61` migration above is what makes the constraint real but the entity annotation should still accurately describe what's enforced, not lie about a single-column uniqueness that no longer exists.)
 
 - [ ] **Step 3: Run the full test module to confirm nothing broke**
 
@@ -75,7 +76,7 @@ Run from `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server`:
 ./gradlew :api-service:test
 ```
 
-Expected: same pass/fail counts as before this change (this step only changes a constraint definition, no behavior yet — later tasks will exercise it).
+Expected: same pass/fail counts as before this change (this step only changes a constraint definition, no behavior yet later tasks will exercise it).
 
 - [ ] **Step 4: Commit**
 
@@ -89,6 +90,7 @@ git commit -m "feat: allow one notification template per (event_type, channel)"
 ### Task 2: Repository + admin CRUD validation for the new constraint
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/notification/repository/NotificationTemplateRepository.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/notification/service/NotificationTemplateServiceImpl.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/notification/service/NotificationTemplateServiceTest.java`
@@ -146,7 +148,7 @@ with:
     }
 ```
 
-(The other existing tests in this file — `create_savesTemplate`, `update_throwsNotFound_whenMissing`, `list_returnsAll`, `delete_throwsNotFound_whenMissing` — are unaffected and stay exactly as they are. `create_savesTemplate`'s existing `when(templateRepo.existsByEventType(...))` stub will no longer be called by the implementation after Step 3 below, but since it's a `when(...).thenReturn(false)` stub on an unrelated mock method that's simply never invoked, Mockito's default `lenient` behavior for unused stubs in this test class — confirmed by the class already relying on default strictness elsewhere without issue — will not fail the test; update it anyway for clarity:)
+(The other existing tests in this file `create_savesTemplate`, `update_throwsNotFound_whenMissing`, `list_returnsAll`, `delete_throwsNotFound_whenMissing` are unaffected and stay exactly as they are. `create_savesTemplate`'s existing `when(templateRepo.existsByEventType(...))` stub will no longer be called by the implementation after Step 3 below, but since it's a `when(...).thenReturn(false)` stub on an unrelated mock method that's simply never invoked, Mockito's default `lenient` behavior for unused stubs in this test class confirmed by the class already relying on default strictness elsewhere without issue will not fail the test; update it anyway for clarity:)
 
 Replace in `create_savesTemplate`:
 
@@ -169,7 +171,7 @@ Run from `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server`:
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.service.NotificationTemplateServiceTest"
 ```
 
-Expected: FAIL — `existsByEventTypeAndChannel` doesn't exist yet on the repository interface (compile error) or the two new tests fail since the service still calls the old method.
+Expected: FAIL `existsByEventTypeAndChannel` doesn't exist yet on the repository interface (compile error) or the two new tests fail since the service still calls the old method.
 
 - [ ] **Step 3: Add the repository method**
 
@@ -194,7 +196,7 @@ public interface NotificationTemplateRepository extends JpaRepository<Notificati
 }
 ```
 
-(`findByEventTypeAndIsActiveTrue` stays — it's about to be removed from `NotificationServiceImpl` in Task 3, but keeping it on the repository for this task avoids an intermediate broken state; Task 3 will delete it once nothing calls it. Add the needed imports: `import com.tinniestudio.api.shared.entity.DomainEnums.NotificationChannel;` and `import java.util.List;` alongside the existing `NotificationEventType` import.)
+(`findByEventTypeAndIsActiveTrue` stays it's about to be removed from `NotificationServiceImpl` in Task 3, but keeping it on the repository for this task avoids an intermediate broken state; Task 3 will delete it once nothing calls it. Add the needed imports: `import com.tinniestudio.api.shared.entity.DomainEnums.NotificationChannel;` and `import java.util.List;` alongside the existing `NotificationEventType` import.)
 
 - [ ] **Step 4: Update the service to use the new validation**
 
@@ -229,7 +231,7 @@ with:
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.service.NotificationTemplateServiceTest"
 ```
 
-Expected: PASS — all tests, including the two new ones.
+Expected: PASS all tests, including the two new ones.
 
 - [ ] **Step 6: Commit**
 
@@ -240,16 +242,17 @@ git commit -m "feat: validate template uniqueness per (event_type, channel), not
 
 ---
 
-### Task 3: Generalize `sendNotification()` — multi-channel, placeholders, real email
+### Task 3: Generalize `sendNotification()` multi-channel, placeholders, real email
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/notification/service/NotificationService.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/notification/service/NotificationServiceImpl.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/notification/service/NotificationServiceTest.java`
 
-This is the central change: `sendNotification` currently looks up exactly one template and always creates an in-app `Notification` row (even for a template whose `channel` is `EMAIL` — it just never actually sent anything, since no code path dispatched to `ResendEmailService`). After this task: it loops over every active template for the event type (zero, one, or two rows), checks that user's preference independently per channel, and for `IN_APP` creates a `Notification` row exactly as before; for `EMAIL` sends a real email via `ResendEmailService` and does **not** create a `Notification` row (an email-channel template's copy is a different, parallel message, not something that should also silently appear in the in-app bell list under the in-app template's old behavior of "create a row regardless of channel"). It also adds `{placeholder}` substitution in title/body, needed so a broadcast notification can say e.g. "*The Last Horizon* is now available" instead of static boilerplate.
+This is the central change: `sendNotification` currently looks up exactly one template and always creates an in-app `Notification` row (even for a template whose `channel` is `EMAIL` it just never actually sent anything, since no code path dispatched to `ResendEmailService`). After this task: it loops over every active template for the event type (zero, one, or two rows), checks that user's preference independently per channel, and for `IN_APP` creates a `Notification` row exactly as before; for `EMAIL` sends a real email via `ResendEmailService` and does **not** create a `Notification` row (an email-channel template's copy is a different, parallel message, not something that should also silently appear in the in-app bell list under the in-app template's old behavior of "create a row regardless of channel"). It also adds `{placeholder}` substitution in title/body, needed so a broadcast notification can say e.g. "_The Last Horizon_ is now available" instead of static boilerplate.
 
-- [ ] **Step 1: Write the failing tests — full replacement of the test file**
+- [ ] **Step 1: Write the failing tests full replacement of the test file**
 
 Replace the entire contents of `NotificationServiceTest.java` with:
 
@@ -304,7 +307,7 @@ class NotificationServiceTest {
         NotificationTemplate t = new NotificationTemplate();
         t.setEventType(NotificationEventType.CONTENT_PROCESSED);
         t.setTitleTemplate("Your content is ready");
-        t.setBodyTemplate("Hi — your content has finished processing.");
+        t.setBodyTemplate("Hi  your content has finished processing.");
         t.setChannel(NotificationChannel.EMAIL);
         t.setIsActive(true);
         return t;
@@ -629,7 +632,7 @@ public class NotificationServiceImpl implements NotificationService {
             String body = applyPlaceholders(template.getBodyTemplate(), placeholders);
 
             if (template.getChannel() == NotificationChannel.EMAIL) {
-                // A real email send, not an in-app row — an EMAIL-channel template is a distinct
+                // A real email send, not an in-app row  an EMAIL-channel template is a distinct
                 // message with its own copy, not something that should also silently appear in
                 // the in-app bell list the way the old (never-actually-sending) code did.
                 sendEmailNotification(userId, title, body);
@@ -724,7 +727,7 @@ public class NotificationServiceImpl implements NotificationService {
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.service.NotificationServiceTest"
 ```
 
-Expected: PASS — all tests.
+Expected: PASS all tests.
 
 - [ ] **Step 6: Run the full test module to check for unrelated regressions**
 
@@ -732,7 +735,7 @@ Expected: PASS — all tests.
 ./gradlew :api-service:test
 ```
 
-Expected: no new failures outside `NotificationServiceTest` (callers of the original 4-arg `sendNotification` — `NotificationConsumer`, `PartnerApplicationServiceImpl` — are unaffected since that overload still exists and now just delegates).
+Expected: no new failures outside `NotificationServiceTest` (callers of the original 4-arg `sendNotification` `NotificationConsumer`, `PartnerApplicationServiceImpl` are unaffected since that overload still exists and now just delegates).
 
 - [ ] **Step 7: Commit**
 
@@ -746,6 +749,7 @@ git commit -m "feat: generalize sendNotification to multi-channel templates with
 ### Task 4: New event types + lightweight user-id projection query
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/shared/entity/DomainEnums.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/user/repository/UserRepository.java`
 
@@ -787,7 +791,7 @@ In `UserRepository.java`, add `import java.util.List;` alongside the existing `i
 
 ```java
     /**
-     * Every non-deleted user's id, for fan-out broadcasts (e.g. new-content notifications) —
+     * Every non-deleted user's id, for fan-out broadcasts (e.g. new-content notifications)
      * a lightweight projection, not full User entities, since a broadcast audience can be the
      * entire user base. Deliberately does not additionally filter on accountStatus: a
      * suspended/banned account still has notification preferences that should be honored the
@@ -818,6 +822,7 @@ git commit -m "feat: add CONTENT_PUBLISHED/EPISODE_PUBLISHED event types and act
 ### Task 5: `ContentService.transitionStatus` publishes `CONTENT_PUBLISHED`
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/content/service/ContentService.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/content/service/ContentServiceTest.java`
 
@@ -876,7 +881,7 @@ with:
         }
 ```
 
-Add these imports to the top of the test file if not already present: `import org.mockito.ArgumentCaptor;` and `import static org.mockito.ArgumentMatchers.eq;` (check the existing import block first — this file already imports `any` via `import static org.mockito.ArgumentMatchers.any;`, confirm `ArgumentCaptor`/`eq` aren't already imported before adding, to avoid a duplicate-import compile error).
+Add these imports to the top of the test file if not already present: `import org.mockito.ArgumentCaptor;` and `import static org.mockito.ArgumentMatchers.eq;` (check the existing import block first this file already imports `any` via `import static org.mockito.ArgumentMatchers.any;`, confirm `ArgumentCaptor`/`eq` aren't already imported before adding, to avoid a duplicate-import compile error).
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -886,7 +891,7 @@ Run from `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/server`:
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.content.service.ContentServiceTest"
 ```
 
-Expected: FAIL — `processingToPublishedSetsPublishedAtAndPublishesBroadcast` fails because no publish call happens yet.
+Expected: FAIL `processingToPublishedSetsPublishedAtAndPublishesBroadcast` fails because no publish call happens yet.
 
 - [ ] **Step 3: Add the publish call**
 
@@ -947,7 +952,7 @@ with:
     }
 ```
 
-(`rabbitTemplate`, `RabbitConfig`, `Map`, and `log` are all already fields/imports in this class — used by the existing `recordView` method. No new imports needed.)
+(`rabbitTemplate`, `RabbitConfig`, `Map`, and `log` are all already fields/imports in this class used by the existing `recordView` method. No new imports needed.)
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -955,7 +960,7 @@ with:
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.content.service.ContentServiceTest"
 ```
 
-Expected: PASS — all tests, including the two new/changed ones.
+Expected: PASS all tests, including the two new/changed ones.
 
 - [ ] **Step 5: Commit**
 
@@ -969,6 +974,7 @@ git commit -m "feat: publish CONTENT_PUBLISHED broadcast when content transition
 ### Task 6: `SeasonService`/`EpisodeService` publish `EPISODE_PUBLISHED`
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/season/service/SeasonService.java`
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/episode/service/EpisodeService.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/season/service/SeasonServiceTest.java`
@@ -1007,7 +1013,7 @@ In `SeasonServiceTest.java`, add `@Mock private RabbitTemplate rabbitTemplate;` 
         @Test
         @DisplayName("does not publish EPISODE_PUBLISHED when the parent content is not yet PUBLISHED")
         void doesNotPublishWhenParentNotYetPublished() {
-            // seriesContent defaults to DRAFT in setUp() — unchanged here.
+            // seriesContent defaults to DRAFT in setUp()  unchanged here.
             CreateSeasonRequest req = new CreateSeasonRequest(1, "Season One", null, null, null, null);
             when(contentRepository.findById(contentId)).thenReturn(Optional.of(seriesContent));
             when(seasonRepository.existsByContentIdAndSeasonNumber(contentId, 1)).thenReturn(false);
@@ -1024,7 +1030,7 @@ In `SeasonServiceTest.java`, add `@Mock private RabbitTemplate rabbitTemplate;` 
         }
 ```
 
-Add `import static org.mockito.ArgumentMatchers.eq;` to the test file's imports if not already present (check first — this file currently imports only `any` via `import static org.mockito.ArgumentMatchers.any;`).
+Add `import static org.mockito.ArgumentMatchers.eq;` to the test file's imports if not already present (check first this file currently imports only `any` via `import static org.mockito.ArgumentMatchers.any;`).
 
 - [ ] **Step 2: Write the failing test for `EpisodeService`**
 
@@ -1058,7 +1064,7 @@ In `EpisodeServiceTest.java`, add `@Mock private RabbitTemplate rabbitTemplate;`
         @Test
         @DisplayName("does not publish EPISODE_PUBLISHED when the parent content is not yet PUBLISHED")
         void doesNotPublishWhenParentNotYetPublished() {
-            // content defaults to DRAFT in setUp() — unchanged here.
+            // content defaults to DRAFT in setUp()  unchanged here.
             CreateEpisodeRequest req = new CreateEpisodeRequest(null, "New Episode", null, null, 2400, null);
             when(seasonRepository.findById(seasonId)).thenReturn(Optional.of(season));
             when(episodeRepository.findMaxEpisodeNumberBySeasonId(seasonId)).thenReturn(Optional.of(2));
@@ -1236,7 +1242,7 @@ with:
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.season.service.SeasonServiceTest" --tests "com.tinniestudio.api.modules.episode.service.EpisodeServiceTest"
 ```
 
-Expected: PASS — all tests in both classes.
+Expected: PASS all tests in both classes.
 
 - [ ] **Step 7: Run the full test module to check for unrelated regressions**
 
@@ -1255,9 +1261,10 @@ git commit -m "feat: publish EPISODE_PUBLISHED when a season/episode is added to
 
 ---
 
-### Task 7: Consumer — fan-out broadcast with idempotency
+### Task 7: Consumer fan-out broadcast with idempotency
 
 **Files:**
+
 - Modify: `server/api-service/src/main/java/com/tinniestudio/api/modules/notification/consumer/NotificationConsumer.java`
 - Modify: `server/api-service/src/test/java/com/tinniestudio/api/modules/notification/consumer/NotificationConsumerTest.java`
 
@@ -1369,7 +1376,7 @@ import com.tinniestudio.api.shared.cache.CacheService;
     @InjectMocks NotificationConsumer consumer;
 ```
 
-Also add `import java.util.List;` and `import static org.mockito.Mockito.doThrow;` if not already covered by the existing wildcard `import static org.mockito.Mockito.*;` (check first — this file already has that wildcard import, so `doThrow` is already available; `List` needs adding alongside the existing `Map`/`Optional`/`UUID` imports).
+Also add `import java.util.List;` and `import static org.mockito.Mockito.doThrow;` if not already covered by the existing wildcard `import static org.mockito.Mockito.*;` (check first this file already has that wildcard import, so `doThrow` is already available; `List` needs adding alongside the existing `Map`/`Optional`/`UUID` imports).
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -1413,7 +1420,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationConsumer {
 
-    // Not released after processing (unlike a mutual-exclusion job lock) — this is a dedup/seen
+    // Not released after processing (unlike a mutual-exclusion job lock)  this is a dedup/seen
     // marker, not a concurrency lock. A given (eventType, referenceId) is only ever meant to be
     // broadcast once, ever, so the lock should simply outlive any realistic redelivery window
     // rather than being deleted in a finally block.
@@ -1454,20 +1461,20 @@ public class NotificationConsumer {
                 // Auto-retire: this asset becomes "the" active one for its (content, assetType)
                 // pair, every sibling that was previously active gets flipped off. Guarded on
                 // asset.getContent() != null because a video processed before B6 (video-linking
-                // fix) landed may have no content link at all — nothing to retire against, and
+                // fix) landed may have no content link at all  nothing to retire against, and
                 // no isActive semantics apply to an unlinked asset.
                 //
                 // Delegated to VideoActivationService so the sibling-retire UPDATE and this
-                // asset's own save() commit in one transaction — done inline in the same method
+                // asset's own save() commit in one transaction  done inline in the same method
                 // (no enclosing @Transactional here), a crash between the two writes could
                 // otherwise leave zero active assets for this (content, assetType) pair.
                 // processingStatus was already set above on this same in-memory entity, so the
-                // service's own save() persists both fields together — no separate save needed.
+                // service's own save() persists both fields together  no separate save needed.
                 videoActivationService.activateAndRetireSiblings(asset);
             } else {
                 if (succeeded) {
                     log.warn("VideoAsset {} processed successfully but has no content link " +
-                            "(pre-B6 legacy data?) — cannot activate", assetId);
+                            "(pre-B6 legacy data?)  cannot activate", assetId);
                 }
                 videoAssetRepo.save(asset);
             }
@@ -1478,16 +1485,16 @@ public class NotificationConsumer {
                 return;
             }
             // CONTENT, not VIDEO_ASSET: the notification is about a piece of content finishing
-            // processing, and the frontend has a content page to deep-link to — it has no
+            // processing, and the frontend has a content page to deep-link to  it has no
             // video-asset detail view. contentId was already resolved above (it's how we found
             // the recipient), it just wasn't what got sent as the reference before this fix.
             //
             // Known limitation: media-worker's publisher (VideoProcessingService) only includes a
             // real contentId in this message when VideoAsset.contentId is set, which nothing in
-            // the upload-completion path populates yet (see UploadService.completeSession) — so
+            // the upload-completion path populates yet (see UploadService.completeSession)  so
             // in practice this branch is rarely reached today; contentRepo.findById(contentId)
             // above returns empty and we return early instead. That's the video-upload-to-content
-            // linking gap (tracked separately, not fixed here) — this fix is still correct for the
+            // linking gap (tracked separately, not fixed here)  this fix is still correct for the
             // day that gap closes, and is a strict improvement over the old VIDEO_ASSET reference,
             // which could never deep-link correctly even with a valid id.
             notificationService.sendNotification(
@@ -1536,7 +1543,7 @@ public class NotificationConsumer {
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.notification.consumer.NotificationConsumerTest"
 ```
 
-Expected: PASS — all tests, including the existing `CONTENT_PROCESSED` ones (unchanged behavior, now routed through `handleContentProcessed`) and the four new ones.
+Expected: PASS all tests, including the existing `CONTENT_PROCESSED` ones (unchanged behavior, now routed through `handleContentProcessed`) and the four new ones.
 
 - [ ] **Step 5: Run the full test module to check for unrelated regressions**
 
@@ -1555,13 +1562,14 @@ git commit -m "feat: fan CONTENT_PUBLISHED/EPISODE_PUBLISHED broadcasts out to a
 
 ---
 
-## Part 2 — Episode-select trailer swap + scroll addendum
+## Part 2 Episode-select trailer swap + scroll addendum
 
-Independent of Part 1 — a small, unrelated UX fix on the content-detail pages, surfaced during the same brainstorming session. No backend changes.
+Independent of Part 1 a small, unrelated UX fix on the content-detail pages, surfaced during the same brainstorming session. No backend changes.
 
-### Task 8: `ContentDetail.tsx` — trailer actually swaps per episode, plus scroll-into-view
+### Task 8: `ContentDetail.tsx` trailer actually swaps per episode, plus scroll-into-view
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/components/content/ContentDetail.tsx`
 
 - [ ] **Step 1: Add a ref for the hero wrapper and parameterize the trailer hook**
@@ -1627,13 +1635,13 @@ export default function ContentDetail({
 Add `useRef` to the existing React import:
 
 ```tsx
-import React, { useState } from 'react';
+import React, { useState } from "react";
 ```
 
 becomes:
 
 ```tsx
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState } from "react";
 ```
 
 - [ ] **Step 2: Attach the ref to the hero wrapper**
@@ -1650,7 +1658,7 @@ with:
       <div ref={heroRef} className='relative w-full bg-black border-b border-white/5 shadow-2xl overflow-hidden'>
 ```
 
-(This is the hero wrapper div, the topmost element returned by the component — not the inner `aspect-video` div one level down.)
+(This is the hero wrapper div, the topmost element returned by the component not the inner `aspect-video` div one level down.)
 
 - [ ] **Step 3: Type-check and lint**
 
@@ -1660,7 +1668,7 @@ Run from `/home/ultimate/Desktop/TechItCheap.org/TinnieStudio.com/tinniestudio-c
 npm run type-check && npm run lint
 ```
 
-Expected: both PASS with no new errors on this file. Note: this file has unrelated, pre-existing uncommitted changes on this branch — `git diff` before staging to confirm your edit sits alongside (not conflicting with) that other work, and stage only your own hunks (`git add -p`) rather than the whole file if the unrelated change is still present and uncommitted at the time you do this task.
+Expected: both PASS with no new errors on this file. Note: this file has unrelated, pre-existing uncommitted changes on this branch `git diff` before staging to confirm your edit sits alongside (not conflicting with) that other work, and stage only your own hunks (`git add -p`) rather than the whole file if the unrelated change is still present and uncommitted at the time you do this task.
 
 - [ ] **Step 4: Manual verification**
 
@@ -1675,9 +1683,10 @@ git commit -m "fix: make episode selection swap the hero trailer and scroll it i
 
 ---
 
-### Task 9: `SeasonContentDetail.tsx` — scroll-into-view (trailer swap already works here)
+### Task 9: `SeasonContentDetail.tsx` scroll-into-view (trailer swap already works here)
 
 **Files:**
+
 - Modify: `tinniestudio-client-web/src/components/content/SeasonContentDetail.tsx`
 
 - [ ] **Step 1: Add a ref and scroll call**
@@ -1685,63 +1694,63 @@ git commit -m "fix: make episode selection swap the hero trailer and scroll it i
 Replace:
 
 ```tsx
-  const { isInList, toggle: handleAddToList } = useToggleFavorite(data.id);
-  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const userSubscription = subscription ?? user?.subscription ?? null;
+const { isInList, toggle: handleAddToList } = useToggleFavorite(data.id);
+const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+const userSubscription = subscription ?? user?.subscription ?? null;
 
-  const { asset: heroAsset } = useTrailerManifest({
-    episodeId: activeEpisode?.id,
-    seasonId: activeSeason?.id,
-    contentId: data.id,
-  });
+const { asset: heroAsset } = useTrailerManifest({
+  episodeId: activeEpisode?.id,
+  seasonId: activeSeason?.id,
+  contentId: data.id,
+});
 
-  const handleEpisodeSelect = (ep: Episode) => {
-    setActiveEpisode(ep);
-    if (activeSeason) {
-      router.push(`${basePath}/${data.slug}/${activeSeason.slug}/${ep.slug}`, {
-        scroll: false,
-      });
-    }
-  };
+const handleEpisodeSelect = (ep: Episode) => {
+  setActiveEpisode(ep);
+  if (activeSeason) {
+    router.push(`${basePath}/${data.slug}/${activeSeason.slug}/${ep.slug}`, {
+      scroll: false,
+    });
+  }
+};
 ```
 
 with:
 
 ```tsx
-  const { isInList, toggle: handleAddToList } = useToggleFavorite(data.id);
-  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const userSubscription = subscription ?? user?.subscription ?? null;
-  const heroRef = useRef<HTMLDivElement>(null);
+const { isInList, toggle: handleAddToList } = useToggleFavorite(data.id);
+const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+const userSubscription = subscription ?? user?.subscription ?? null;
+const heroRef = useRef<HTMLDivElement>(null);
 
-  const { asset: heroAsset } = useTrailerManifest({
-    episodeId: activeEpisode?.id,
-    seasonId: activeSeason?.id,
-    contentId: data.id,
-  });
+const { asset: heroAsset } = useTrailerManifest({
+  episodeId: activeEpisode?.id,
+  seasonId: activeSeason?.id,
+  contentId: data.id,
+});
 
-  const handleEpisodeSelect = (ep: Episode) => {
-    setActiveEpisode(ep);
-    if (activeSeason) {
-      router.push(`${basePath}/${data.slug}/${activeSeason.slug}/${ep.slug}`, {
-        scroll: false,
-      });
-    }
-    heroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+const handleEpisodeSelect = (ep: Episode) => {
+  setActiveEpisode(ep);
+  if (activeSeason) {
+    router.push(`${basePath}/${data.slug}/${activeSeason.slug}/${ep.slug}`, {
+      scroll: false,
+    });
+  }
+  heroRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
 ```
 
-(`scroll: false` on the `router.push` stays exactly as-is — it suppresses Next.js's own scroll-to-top behavior for this soft navigation, deliberately, so it doesn't fight with the explicit `scrollIntoView` call, which is now the sole scroll mechanism here.)
+(`scroll: false` on the `router.push` stays exactly as-is it suppresses Next.js's own scroll-to-top behavior for this soft navigation, deliberately, so it doesn't fight with the explicit `scrollIntoView` call, which is now the sole scroll mechanism here.)
 
 Add `useRef` to the existing React import, same as Task 8:
 
 ```tsx
-import React, { useState } from 'react';
+import React, { useState } from "react";
 ```
 
 becomes:
 
 ```tsx
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState } from "react";
 ```
 
 - [ ] **Step 2: Attach the ref to the hero wrapper**
@@ -1781,8 +1790,8 @@ git commit -m "fix: scroll the hero trailer into view on episode selection"
 
 ## Self-Review Notes
 
-**Spec coverage:** Trigger points (Task 5, 6), async fan-out with idempotency (Task 7), template schema change (Task 1), multi-channel + placeholder + real email generalization (Task 3), admin CRUD validation update (Task 2), new event types + audience query (Task 4), episode deep-link (no client change needed, per spec — confirmed `NotificationBell.tsx`'s existing `CONTENT` case already covers both new event types since both use `referenceType=CONTENT`), and the addendum (Tasks 8, 9) are all covered.
+**Spec coverage:** Trigger points (Task 5, 6), async fan-out with idempotency (Task 7), template schema change (Task 1), multi-channel + placeholder + real email generalization (Task 3), admin CRUD validation update (Task 2), new event types + audience query (Task 4), episode deep-link (no client change needed, per spec confirmed `NotificationBell.tsx`'s existing `CONTENT` case already covers both new event types since both use `referenceType=CONTENT`), and the addendum (Tasks 8, 9) are all covered.
 
-**Pre-flight check carried from the spec, not a task in this plan**: before shipping, audit any existing `EMAIL`-channel `notification_templates` rows in production — generalizing real sending means any of them would start actually emailing for the first time. This is an operational step, not code, so it isn't a task here, but don't skip it at rollout.
+**Pre-flight check carried from the spec, not a task in this plan**: before shipping, audit any existing `EMAIL`-channel `notification_templates` rows in production generalizing real sending means any of them would start actually emailing for the first time. This is an operational step, not code, so it isn't a task here, but don't skip it at rollout.
 
-**Scope note**: the `AdminNotificationTemplateController`/DTO layer (`CreateNotificationTemplateRequest`, etc.) needed no changes beyond Task 2's validation fix — the existing create/update/list/delete endpoints already pass a single `channel` through per request, which is exactly what creating a second (event_type, channel) row requires; no new "multi-row" endpoint shape was needed.
+**Scope note**: the `AdminNotificationTemplateController`/DTO layer (`CreateNotificationTemplateRequest`, etc.) needed no changes beyond Task 2's validation fix the existing create/update/list/delete endpoints already pass a single `channel` through per request, which is exactly what creating a second (event_type, channel) row requires; no new "multi-row" endpoint shape was needed.

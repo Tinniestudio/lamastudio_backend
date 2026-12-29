@@ -13,10 +13,13 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 
 /**
- * Nightly: rolls content_analytics_daily up into content_analytics_weekly for the
- * ISO week (Monday-Sunday) containing "today" in UTC (Batch 16 #6). Re-running for
- * the same week is idempotent — it recomputes the week's totals from the daily
- * rows each night, so the still-in-progress current week stays up to date without
+ * Nightly: rolls content_analytics_daily up into content_analytics_weekly for
+ * the
+ * ISO week (Monday-Sunday) containing "today" in UTC (Batch 16 #6). Re-running
+ * for
+ * the same week is idempotent it recomputes the week's totals from the daily
+ * rows each night, so the still-in-progress current week stays up to date
+ * without
  * double counting.
  */
 @Slf4j

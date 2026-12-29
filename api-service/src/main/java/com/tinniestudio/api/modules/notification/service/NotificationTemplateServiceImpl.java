@@ -31,12 +31,18 @@ public class NotificationTemplateServiceImpl implements NotificationTemplateServ
         t.setBodyTemplate(req.getBodyTemplate());
         t.setChannel(req.getChannel());
         try {
-            // saveAndFlush, not save: see ContentService.create for why plain save() doesn't
-            // reliably surface the V61 (event_type, channel) constraint violation inside this
-            // try/catch — a UUID-generated id defers the INSERT to commit time otherwise. Closes
-            // the TOCTOU between the existsByEventTypeAndChannel check above and this write.
-            // 400, not 409: deliberately matches the synchronous existsByEventTypeAndChannel
-            // check above, not ContentService/SeasonService's 409 convention for the same race —
+            // saveAndFlush, not save: see ContentService.create for why plain save()
+            // doesn't
+            // reliably surface the V61 (event_type, channel) constraint violation inside
+            // this
+            // try/catch a UUID-generated id defers the INSERT to commit time otherwise.
+            // Closes
+            // the TOCTOU between the existsByEventTypeAndChannel check above and this
+            // write.
+            // 400, not 409: deliberately matches the synchronous
+            // existsByEventTypeAndChannel
+            // check above, not ContentService/SeasonService's 409 convention for the same
+            // race
             // this module's pre-existing duplicate-template check already used 400.
             return NotificationTemplateResponse.from(templateRepo.saveAndFlush(t));
         } catch (DataIntegrityViolationException e) {
@@ -54,13 +60,17 @@ public class NotificationTemplateServiceImpl implements NotificationTemplateServ
     @Transactional
     public NotificationTemplateResponse update(UUID id, UpdateNotificationTemplateRequest req) {
         NotificationTemplate t = templateRepo.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Notification template not found: " + id));
-        if (req.getTitleTemplate() != null) t.setTitleTemplate(req.getTitleTemplate());
-        if (req.getBodyTemplate() != null) t.setBodyTemplate(req.getBodyTemplate());
+                .orElseThrow(() -> new ResourceNotFoundException("Notification template not found: " + id));
+        if (req.getTitleTemplate() != null)
+            t.setTitleTemplate(req.getTitleTemplate());
+        if (req.getBodyTemplate() != null)
+            t.setBodyTemplate(req.getBodyTemplate());
         if (req.getChannel() != null) {
-            // Since V61, (event_type, channel) is the unique pair — changing channel on an
-            // existing template can now collide with another active row the same way create()
-            // can, which couldn't happen before V61 (uniqueness was on event_type alone, and
+            // Since V61, (event_type, channel) is the unique pair changing channel on an
+            // existing template can now collide with another active row the same way
+            // create()
+            // can, which couldn't happen before V61 (uniqueness was on event_type alone,
+            // and
             // update() never changes eventType).
             if (!req.getChannel().equals(t.getChannel())
                     && templateRepo.existsByEventTypeAndChannel(t.getEventType(), req.getChannel())) {
@@ -68,7 +78,8 @@ public class NotificationTemplateServiceImpl implements NotificationTemplateServ
             }
             t.setChannel(req.getChannel());
         }
-        if (req.getIsActive() != null) t.setIsActive(req.getIsActive());
+        if (req.getIsActive() != null)
+            t.setIsActive(req.getIsActive());
         try {
             // saveAndFlush, not save: same TOCTOU reasoning as create() above.
             return NotificationTemplateResponse.from(templateRepo.saveAndFlush(t));
@@ -78,7 +89,7 @@ public class NotificationTemplateServiceImpl implements NotificationTemplateServ
     }
 
     private String duplicateMessage(com.tinniestudio.api.shared.entity.DomainEnums.NotificationEventType eventType,
-                                     com.tinniestudio.api.shared.entity.DomainEnums.NotificationChannel channel) {
+            com.tinniestudio.api.shared.entity.DomainEnums.NotificationChannel channel) {
         return "Template for event type " + eventType + " on channel " + channel + " already exists";
     }
 

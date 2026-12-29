@@ -78,7 +78,7 @@ class EmailServiceTest {
         assertThat(req.to()).isEqualTo("support-ops@tinniestudio.com");
         assertThat(req.subject()).contains("TKT-ABC123");
         // The apostrophe is HTML-escaped (&#39;) since subject is interpolated via
-        // HtmlUtils.htmlEscape —
+        // HtmlUtils.htmlEscape
         // see the dedicated injection test below for why.
         assertThat(req.html()).contains("Can&#39;t play episode 3");
         assertThat(req.html()).contains("jane@example.com");

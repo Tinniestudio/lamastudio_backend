@@ -63,7 +63,7 @@ public class TicketServiceImpl implements TicketService {
         message.setAttachmentUrl(attachmentUrl);
         messageRepository.save(message);
 
-        // Best-effort — a mail-provider failure must never block ticket submission.
+        // Best-effort a mail-provider failure must never block ticket submission.
         try {
             emailService.sendNewTicketAlert(ticket.getTicketNumber(), ticket.getSubject(), user.getEmail());
         } catch (Exception ex) {

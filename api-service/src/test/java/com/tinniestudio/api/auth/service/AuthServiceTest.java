@@ -398,7 +398,7 @@ class AuthServiceTest {
 
                 when(jwtTokenProvider.validateDeviceLimitResolutionToken("resolution-token")).thenReturn(true);
                 when(jwtTokenProvider.parseDeviceLimitResolutionToken("resolution-token")).thenReturn(claims);
-                // staleSessionId is NOT in the active list — e.g. already revoked, or never
+                // staleSessionId is NOT in the active list e.g. already revoked, or never
                 // existed.
                 when(sessionService.getActiveSessions(userId)).thenReturn(java.util.List.of());
 

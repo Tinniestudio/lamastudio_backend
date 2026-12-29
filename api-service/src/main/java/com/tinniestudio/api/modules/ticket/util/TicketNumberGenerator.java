@@ -7,10 +7,14 @@ import org.springframework.stereotype.Component;
 import java.security.SecureRandom;
 
 /**
- * Generates a short, human-friendly ticket reference (e.g. "TKT-7F3K9Q") shown to the user as
- * their confirmation number. Cosmetic only — never used for internal lookups, which always go
- * through the ticket's real UUID id. The alphabet deliberately excludes 0/O/1/I to avoid
- * ambiguity when a user reads the code aloud over the phone or re-types it from an email.
+ * Generates a short, human-friendly ticket reference (e.g. "TKT-7F3K9Q") shown
+ * to the user as
+ * their confirmation number. Cosmetic only never used for internal lookups,
+ * which always go
+ * through the ticket's real UUID id. The alphabet deliberately excludes 0/O/1/I
+ * to avoid
+ * ambiguity when a user reads the code aloud over the phone or re-types it from
+ * an email.
  */
 @Component
 @RequiredArgsConstructor

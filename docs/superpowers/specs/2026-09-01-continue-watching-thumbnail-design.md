@@ -1,4 +1,4 @@
-# Continue Watching Thumbnail Enrichment — Design
+# Continue Watching Thumbnail Enrichment Design
 
 **Date:** 2026-09-01
 **Status:** Approved, ready for planning
@@ -10,7 +10,7 @@
 
 Surfaced while brainstorming client-web's My List & History spec:
 `PlaybackServiceImpl.getContinueWatching()` hardcodes `thumbnailUrl: null`
-for every item, with the comment "enriched in Batch 12" — that enrichment
+for every item, with the comment "enriched in Batch 12" that enrichment
 was never done. Every Continue Watching card (on Home and on the My List
 page) needs a thumbnail image to render meaningfully; without this, the
 client would have to fall back to a placeholder for every single item.
@@ -18,7 +18,7 @@ client would have to fall back to a placeholder for every single item.
 ## Goal
 
 Populate `ContinueWatchingItem.thumbnailUrl` from data already loaded in the
-same method — this is not a new query, just using a field that's already
+same method this is not a new query, just using a field that's already
 being fetched and discarded.
 
 ## Design
@@ -41,6 +41,6 @@ exists on `ContinueWatchingItem`, just always `null` today).
 
 ## Non-goals
 
-- No fallback chain (e.g. episode → season → content poster) — if an
+- No fallback chain (e.g. episode → season → content poster) if an
   episode has no thumbnail of its own, the client shows its placeholder,
   same as it already does for a missing `thumbnailUrl` anywhere else.

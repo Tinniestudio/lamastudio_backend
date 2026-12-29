@@ -26,23 +26,27 @@ public interface UploadSessionRepository extends JpaRepository<UploadSession, UU
     Page<UploadSession> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 
     /**
-     * The resume-check query: does this user already have a non-expired, still-PENDING upload
-     * for this exact (targetEntityType, targetEntityId, uploadType)? Most recent first — if
-     * somehow more than one exists (shouldn't normally happen), the caller only wants the latest.
+     * The resume-check query: does this user already have a non-expired,
+     * still-PENDING upload
+     * for this exact (targetEntityType, targetEntityId, uploadType)? Most recent
+     * first if
+     * somehow more than one exists (shouldn't normally happen), the caller only
+     * wants the latest.
      */
     @Query("SELECT s FROM UploadSession s WHERE s.userId = :userId AND s.targetEntityType = :targetEntityType " +
-           "AND s.targetEntityId = :targetEntityId AND s.uploadType = :uploadType " +
-           "AND s.uploadStatus = com.tinniestudio.api.shared.entity.DomainEnums.UploadStatus.PENDING " +
-           "AND s.expiresAt > :now ORDER BY s.createdAt DESC")
+            "AND s.targetEntityId = :targetEntityId AND s.uploadType = :uploadType " +
+            "AND s.uploadStatus = com.tinniestudio.api.shared.entity.DomainEnums.UploadStatus.PENDING " +
+            "AND s.expiresAt > :now ORDER BY s.createdAt DESC")
     List<UploadSession> findActiveSessions(
-        @Param("userId") UUID userId,
-        @Param("targetEntityType") TargetEntityType targetEntityType,
-        @Param("targetEntityId") UUID targetEntityId,
-        @Param("uploadType") UploadType uploadType,
-        @Param("now") Instant now);
+            @Param("userId") UUID userId,
+            @Param("targetEntityType") TargetEntityType targetEntityType,
+            @Param("targetEntityId") UUID targetEntityId,
+            @Param("uploadType") UploadType uploadType,
+            @Param("now") Instant now);
 
     /**
-     * Delete upload sessions that have passed their expiry time and were never completed.
+     * Delete upload sessions that have passed their expiry time and were never
+     * completed.
      * Only the DB row is removed; the corresponding storage object is NOT deleted.
      */
     @Transactional

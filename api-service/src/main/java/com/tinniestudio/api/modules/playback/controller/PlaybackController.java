@@ -48,19 +48,19 @@ public class PlaybackController {
         return ResponseEntity.ok(manifest);
     }
 
-    @Operation(summary = "Get HLS manifest for a content item's trailer — public, no auth or subscription required")
+    @Operation(summary = "Get HLS manifest for a content item's trailer  public, no auth or subscription required")
     @GetMapping("/manifest/content/{contentId}/trailer")
     public ResponseEntity<PlaybackManifestResponse> getTrailerManifest(@PathVariable UUID contentId) {
         return ResponseEntity.ok(playbackService.getTrailerManifest(contentId));
     }
 
-    @Operation(summary = "Get HLS manifest for a season's trailer — public, no auth or subscription required")
+    @Operation(summary = "Get HLS manifest for a season's trailer  public, no auth or subscription required")
     @GetMapping("/manifest/season/{seasonId}/trailer")
     public ResponseEntity<PlaybackManifestResponse> getSeasonTrailerManifest(@PathVariable UUID seasonId) {
         return ResponseEntity.ok(playbackService.getSeasonTrailerManifest(seasonId));
     }
 
-    @Operation(summary = "Get HLS manifest for an episode's trailer — public, no auth or subscription required")
+    @Operation(summary = "Get HLS manifest for an episode's trailer  public, no auth or subscription required")
     @GetMapping("/manifest/episode/{episodeId}/trailer")
     public ResponseEntity<PlaybackManifestResponse> getEpisodeTrailerManifest(@PathVariable UUID episodeId) {
         return ResponseEntity.ok(playbackService.getEpisodeTrailerManifest(episodeId));
@@ -106,8 +106,8 @@ public class PlaybackController {
 
     private String cookieAttributes() {
         StringBuilder sb = new StringBuilder("; Path=/; Max-Age=")
-            .append(cloudFrontSigningService.cookieMaxAgeSeconds())
-            .append("; Secure; HttpOnly; SameSite=Lax");
+                .append(cloudFrontSigningService.cookieMaxAgeSeconds())
+                .append("; Secure; HttpOnly; SameSite=Lax");
         String domain = cloudFrontSigningService.cookieDomain();
         if (domain != null && !domain.isBlank()) {
             sb.append("; Domain=").append(domain);

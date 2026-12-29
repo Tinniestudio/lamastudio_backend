@@ -60,10 +60,13 @@ public class JwtTokenProvider extends AbstractJwtTokenProvider {
             return false;
         }
         try {
-            // A real access token never carries a "purpose" claim — only single-purpose tokens
-            // like the device-limit resolution token do. Without this check, a resolution token
+            // A real access token never carries a "purpose" claim only single-purpose
+            // tokens
+            // like the device-limit resolution token do. Without this check, a resolution
+            // token
             // (signed with this same key) would pass as a fully valid access token and
-            // authenticate the bearer with no session-revocation check at all, since it also
+            // authenticate the bearer with no session-revocation check at all, since it
+            // also
             // carries no session id for JwtAuthenticationFilter to validate against.
             return parseAccessToken(token).get(CLAIM_PURPOSE) == null;
         } catch (Exception ex) {
@@ -98,10 +101,14 @@ public class JwtTokenProvider extends AbstractJwtTokenProvider {
     }
 
     // ── Device Limit Resolution Token ────────────────────────────────────────
-    // Single-use, 5-minute-lived token handed to the client in a 409 DEVICE_LIMIT_REACHED
-    // response. Signed with the access-token key (no new secret needed) but carries a "purpose"
-    // claim so it can never be mistaken for — or substituted with — a real access token: an
-    // attacker who captured one couldn't use it to authenticate, only to complete the one
+    // Single-use, 5-minute-lived token handed to the client in a 409
+    // DEVICE_LIMIT_REACHED
+    // response. Signed with the access-token key (no new secret needed) but carries
+    // a "purpose"
+    // claim so it can never be mistaken for or substituted with a real access
+    // token: an
+    // attacker who captured one couldn't use it to authenticate, only to complete
+    // the one
     // specific "pick a device to sign out" action it was issued for.
 
     public String generateDeviceLimitResolutionToken(UUID userId) {

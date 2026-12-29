@@ -55,9 +55,12 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public ReviewResponse create(UUID userId, UUID contentId, CreateReviewRequest request) {
-        // content_reviews.content_id has a FK to contents(id) — reviewing a content id that
-        // doesn't exist previously fell straight through to the FK violation at flush time,
-        // which the catch-all handler turns into a raw 500. Check existence up front for a
+        // content_reviews.content_id has a FK to contents(id) reviewing a content id
+        // that
+        // doesn't exist previously fell straight through to the FK violation at flush
+        // time,
+        // which the catch-all handler turns into a raw 500. Check existence up front
+        // for a
         // proper 404 instead.
         if (!contentRepo.existsById(contentId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId);
@@ -75,10 +78,14 @@ public class ReviewServiceImpl implements ReviewService {
         review.setStatus(ReviewStatus.APPROVED);
 
         try {
-            // saveAndFlush: the proactive existsByUserIdAndContentId check above is racy under
-            // concurrent requests — the DB-level uq_review_user_content constraint is the real
-            // guard. Plain save() defers the INSERT to commit time (UUID-generated id), so a
-            // violation would escape this try/catch as a raw 500 instead of the intended 409.
+            // saveAndFlush: the proactive existsByUserIdAndContentId check above is racy
+            // under
+            // concurrent requests the DB-level uq_review_user_content constraint is the
+            // real
+            // guard. Plain save() defers the INSERT to commit time (UUID-generated id), so
+            // a
+            // violation would escape this try/catch as a raw 500 instead of the intended
+            // 409.
             return ReviewResponse.from(reviewRepo.saveAndFlush(review));
         } catch (DataIntegrityViolationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,

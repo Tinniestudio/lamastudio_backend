@@ -19,16 +19,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Regression test: a new "public" endpoint can be coded with no @AuthenticationPrincipal
- * requirement and still 401 in the real app if SecurityConfig.PUBLIC_ENDPOINTS doesn't list it
- * (the filter chain's trailing .anyRequest().authenticated() catches it first). WebMvcTest-based
- * controller tests use addFilters=false and can't catch this — only a real filter chain can.
+ * Regression test: a new "public" endpoint can be coded with
+ * no @AuthenticationPrincipal
+ * requirement and still 401 in the real app if SecurityConfig.PUBLIC_ENDPOINTS
+ * doesn't list it
+ * (the filter chain's trailing .anyRequest().authenticated() catches it first).
+ * WebMvcTest-based
+ * controller tests use addFilters=false and can't catch this only a real filter
+ * chain can.
  *
- * This test exercises the FULL anonymous-apply flow end to end, so it depends on BOTH the
- * auth-gate change (this task) AND the service-layer change that lets apply() actually handle
- * a null principal by creating an account (the next task in this plan) — it is expected to
- * still fail with 401 (not the 500 this whole feature guards against, but also not yet the
- * 201 it ultimately proves) until that second change lands. Don't expect this test to go green
+ * This test exercises the FULL anonymous-apply flow end to end, so it depends
+ * on BOTH the
+ * auth-gate change (this task) AND the service-layer change that lets apply()
+ * actually handle
+ * a null principal by creating an account (the next task in this plan) it is
+ * expected to
+ * still fail with 401 (not the 500 this whole feature guards against, but also
+ * not yet the
+ * 201 it ultimately proves) until that second change lands. Don't expect this
+ * test to go green
  * from this commit's changes alone.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -53,18 +62,19 @@ class PartnerApplicationAuthIntegrationTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private MockMvc mockMvc;
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void noCookie_applicationEndpointIsReachable_notUnauthorized() throws Exception {
         String body = """
-            {"companyName":"Acme Corp","email":"anon-apply-test@example.com",
-             "password":"Str0ng!Pass","firstName":"Anon","lastName":"Applicant"}
-            """;
+                {"companyName":"Acme Corp","email":"anon-apply-test@example.com",
+                 "password":"Str0ng!Pass","firstName":"Anon","lastName":"Applicant"}
+                """;
 
         mockMvc.perform(post("/api/v1/partners/applications").contextPath("/api/v1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
                 .andExpect(status().isCreated());
     }
 }

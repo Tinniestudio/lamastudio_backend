@@ -73,7 +73,7 @@ public class PartnerController {
         return ResponseEntity.ok(partnerService.updateProfile(userId, req));
     }
 
-    // Logo upload: no dedicated multipart endpoint — use the standard
+    // Logo upload: no dedicated multipart endpoint use the standard
     // presigned-upload flow
     // (POST /uploads/sessions with uploadType=PARTNER_LOGO, then .../complete),
     // then PATCH
@@ -97,7 +97,7 @@ public class PartnerController {
         return ResponseEntity.ok(partnerService.getUploads(userId, pageable));
     }
 
-    @Operation(summary = "List own content — filter by status, search by title, sort via ?sort=field,dir")
+    @Operation(summary = "List own content  filter by status, search by title, sort via ?sort=field,dir")
     @GetMapping("/contents")
     public ResponseEntity<Page<PartnerContentResponse>> getContents(
             @AuthenticationPrincipal UserDetails principal,

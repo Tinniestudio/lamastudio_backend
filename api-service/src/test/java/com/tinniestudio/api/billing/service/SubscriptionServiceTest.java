@@ -36,16 +36,25 @@ import static org.mockito.Mockito.*;
 @DisplayName("SubscriptionService")
 class SubscriptionServiceTest {
 
-    @Mock private SubscriptionPlanRepository planRepository;
-    @Mock private UserSubscriptionRepository subscriptionRepository;
-    @Mock private PaymentRepository paymentRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private com.tinniestudio.api.modules.user.repository.UserProfileRepository userProfileRepository;
-    @Mock private CouponService couponService;
-    @Mock private StripeService stripeService;
-    @Mock private com.tinniestudio.api.shared.config.AppProperties appProperties;
+    @Mock
+    private SubscriptionPlanRepository planRepository;
+    @Mock
+    private UserSubscriptionRepository subscriptionRepository;
+    @Mock
+    private PaymentRepository paymentRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private com.tinniestudio.api.modules.user.repository.UserProfileRepository userProfileRepository;
+    @Mock
+    private CouponService couponService;
+    @Mock
+    private StripeService stripeService;
+    @Mock
+    private com.tinniestudio.api.shared.config.AppProperties appProperties;
 
-    @InjectMocks private SubscriptionServiceImpl service;
+    @InjectMocks
+    private SubscriptionServiceImpl service;
 
     private UUID userId;
     private SubscriptionPlan silverPlan;
@@ -72,7 +81,7 @@ class SubscriptionServiceTest {
         @DisplayName("returns only SILVER and GOLD, excludes FREE")
         void returnsOnlySilverAndGold() {
             when(planRepository.findByNameInAndIsActiveTrue(anyList()))
-                .thenReturn(List.of(silverPlan));
+                    .thenReturn(List.of(silverPlan));
 
             List<PlanResponse> plans = service.listPlans();
 
@@ -91,9 +100,9 @@ class SubscriptionServiceTest {
             when(planRepository.findById(silverPlan.getId())).thenReturn(Optional.of(silverPlan));
 
             CouponValidationResult result = CouponValidationResult.builder()
-                .valid(true).couponId(UUID.randomUUID())
-                .discountType(DiscountType.PERCENTAGE).discountValue(new BigDecimal("20"))
-                .build();
+                    .valid(true).couponId(UUID.randomUUID())
+                    .discountType(DiscountType.PERCENTAGE).discountValue(new BigDecimal("20"))
+                    .build();
             when(couponService.validateCoupon("SAVE20", userId)).thenReturn(result);
 
             CouponValidationResponse response = service.validateCoupon("SAVE20", userId, silverPlan.getId());
@@ -107,11 +116,11 @@ class SubscriptionServiceTest {
         void expiredCoupon_throws() {
             when(planRepository.findById(silverPlan.getId())).thenReturn(Optional.of(silverPlan));
             when(couponService.validateCoupon("EXPIRED", userId)).thenReturn(
-                CouponValidationResult.builder().valid(false).reason("expired").build());
+                    CouponValidationResult.builder().valid(false).reason("expired").build());
 
             assertThatThrownBy(() -> service.validateCoupon("EXPIRED", userId, silverPlan.getId()))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("expired");
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("expired");
         }
 
         @Test
@@ -119,10 +128,10 @@ class SubscriptionServiceTest {
         void alreadyUsedCoupon_throws() {
             when(planRepository.findById(silverPlan.getId())).thenReturn(Optional.of(silverPlan));
             when(couponService.validateCoupon("USED", userId)).thenReturn(
-                CouponValidationResult.builder().valid(false).reason("already_used").build());
+                    CouponValidationResult.builder().valid(false).reason("already_used").build());
 
             assertThatThrownBy(() -> service.validateCoupon("USED", userId, silverPlan.getId()))
-                .isInstanceOf(BadRequestException.class);
+                    .isInstanceOf(BadRequestException.class);
         }
 
         @Test
@@ -130,10 +139,10 @@ class SubscriptionServiceTest {
         void limitReachedCoupon_throws() {
             when(planRepository.findById(silverPlan.getId())).thenReturn(Optional.of(silverPlan));
             when(couponService.validateCoupon("MAXED", userId)).thenReturn(
-                CouponValidationResult.builder().valid(false).reason("limit_reached").build());
+                    CouponValidationResult.builder().valid(false).reason("limit_reached").build());
 
             assertThatThrownBy(() -> service.validateCoupon("MAXED", userId, silverPlan.getId()))
-                .isInstanceOf(BadRequestException.class);
+                    .isInstanceOf(BadRequestException.class);
         }
 
         @Test
@@ -141,10 +150,10 @@ class SubscriptionServiceTest {
         void notFoundCoupon_throws() {
             when(planRepository.findById(silverPlan.getId())).thenReturn(Optional.of(silverPlan));
             when(couponService.validateCoupon("GHOST", userId)).thenReturn(
-                CouponValidationResult.builder().valid(false).reason("not_found").build());
+                    CouponValidationResult.builder().valid(false).reason("not_found").build());
 
             assertThatThrownBy(() -> service.validateCoupon("GHOST", userId, silverPlan.getId()))
-                .isInstanceOf(BadRequestException.class);
+                    .isInstanceOf(BadRequestException.class);
         }
     }
 
@@ -163,11 +172,11 @@ class SubscriptionServiceTest {
 
             when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.empty());
             when(stripeService.retrieveSetupIntent("seti_123")).thenReturn(
-                new StripeService.VerifySetupIntentResult("seti_123", "cus_123", "pm_123", true));
+                    new StripeService.VerifySetupIntentResult("seti_123", "cus_123", "pm_123", true));
             when(stripeService.resolveCustomerOwnerUserId("cus_123")).thenReturn(Optional.of(userId.toString()));
             when(planRepository.findById(planId)).thenReturn(Optional.of(silverPlan));
             when(subscriptionRepository.save(any(UserSubscription.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+                    .thenAnswer(inv -> inv.getArgument(0));
 
             service.confirmPaymentSetup(userId, request);
 
@@ -190,12 +199,12 @@ class SubscriptionServiceTest {
             request.setSetupIntentId("seti_123");
 
             when(stripeService.retrieveSetupIntent("seti_123")).thenReturn(
-                new StripeService.VerifySetupIntentResult("seti_123", "cus_someone_else", "pm_123", true));
+                    new StripeService.VerifySetupIntentResult("seti_123", "cus_someone_else", "pm_123", true));
             when(stripeService.resolveCustomerOwnerUserId("cus_someone_else"))
-                .thenReturn(Optional.of(UUID.randomUUID().toString()));
+                    .thenReturn(Optional.of(UUID.randomUUID().toString()));
 
             assertThatThrownBy(() -> service.confirmPaymentSetup(userId, request))
-                .isInstanceOf(BadRequestException.class);
+                    .isInstanceOf(BadRequestException.class);
 
             verify(subscriptionRepository, never()).save(any());
         }
@@ -207,11 +216,11 @@ class SubscriptionServiceTest {
             request.setSetupIntentId("seti_123");
 
             when(stripeService.retrieveSetupIntent("seti_123")).thenReturn(
-                new StripeService.VerifySetupIntentResult("seti_123", "cus_no_metadata", "pm_123", true));
+                    new StripeService.VerifySetupIntentResult("seti_123", "cus_no_metadata", "pm_123", true));
             when(stripeService.resolveCustomerOwnerUserId("cus_no_metadata")).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.confirmPaymentSetup(userId, request))
-                .isInstanceOf(BadRequestException.class);
+                    .isInstanceOf(BadRequestException.class);
 
             verify(subscriptionRepository, never()).save(any());
         }
@@ -231,13 +240,13 @@ class SubscriptionServiceTest {
 
             when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.empty());
             when(stripeService.retrieveSetupIntent("seti_123")).thenReturn(
-                new StripeService.VerifySetupIntentResult("seti_123", "cus_123", "pm_123", true));
+                    new StripeService.VerifySetupIntentResult("seti_123", "cus_123", "pm_123", true));
             when(stripeService.resolveCustomerOwnerUserId("cus_123")).thenReturn(Optional.of(userId.toString()));
             when(planRepository.findById(freePlan.getId())).thenReturn(Optional.of(freePlan));
 
             assertThatThrownBy(() -> service.confirmPaymentSetup(userId, request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("not available for purchase");
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("not available for purchase");
 
             verify(subscriptionRepository, never()).save(any());
         }
@@ -259,14 +268,15 @@ class SubscriptionServiceTest {
             request.setSetupIntentId("seti_123");
 
             when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(stripeService.retrieveSetupIntent("seti_123")).thenReturn(
-                new StripeService.VerifySetupIntentResult("seti_123", "cus_mine", "pm_new", true));
+                    new StripeService.VerifySetupIntentResult("seti_123", "cus_mine", "pm_new", true));
             when(stripeService.resolveCustomerOwnerUserId("cus_mine")).thenReturn(Optional.of(userId.toString()));
             when(subscriptionRepository.findByIdForUpdate(sub.getId())).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(any(), any(), anyLong(), any(), any()))
-                .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
-            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
+                    .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription())
+                    .thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             service.confirmPaymentSetup(userId, request);
 
@@ -294,12 +304,12 @@ class SubscriptionServiceTest {
             freePlan.setName("FREE");
 
             when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(planRepository.findById(freePlan.getId())).thenReturn(Optional.of(freePlan));
 
             assertThatThrownBy(() -> service.switchPlan(userId, freePlan.getId()))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("not available for purchase");
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("not available for purchase");
 
             verify(subscriptionRepository, never()).save(any());
         }
@@ -325,8 +335,9 @@ class SubscriptionServiceTest {
             when(subscriptionRepository.findByStripeCustomerId("cus_123")).thenReturn(Optional.of(sub));
             when(subscriptionRepository.findByIdForUpdate(sub.getId())).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(any(), any(), anyLong(), any(), any()))
-                .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
-            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
+                    .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription())
+                    .thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             service.completeSetupFromWebhook("cus_123", "pm_new");
 
@@ -391,7 +402,7 @@ class SubscriptionServiceTest {
             profile.setCardSetupRequired(false);
 
             when(subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
             when(paymentRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
 
@@ -422,7 +433,7 @@ class SubscriptionServiceTest {
             profile.setCardSetupRequired(true);
 
             when(subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
             when(paymentRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
 
@@ -449,7 +460,7 @@ class SubscriptionServiceTest {
             profile.setCardSetupRequired(false);
 
             when(subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
             when(paymentRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
 
@@ -477,7 +488,7 @@ class SubscriptionServiceTest {
             profile.setCardSetupRequired(true);
 
             when(subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
             when(paymentRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
 
@@ -504,7 +515,7 @@ class SubscriptionServiceTest {
             profile.setCardSetupRequired(true);
 
             when(subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
             when(paymentRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
 
@@ -530,7 +541,7 @@ class SubscriptionServiceTest {
             profile.setPaymentSetup(true);
 
             when(subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
             when(paymentRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
 
@@ -554,7 +565,7 @@ class SubscriptionServiceTest {
             sub.setAutoRenew(true);
 
             when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
 
             service.disableCard(userId);
 
@@ -575,14 +586,14 @@ class SubscriptionServiceTest {
             sub.setEndDate(Instant.now().plusSeconds(86_400));
 
             when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
 
             service.disableCard(userId);
 
             UserProfile profile = new UserProfile();
             profile.setPaymentSetup(false);
             when(subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
             when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
             when(paymentRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
 
@@ -607,11 +618,11 @@ class SubscriptionServiceTest {
             sub.setStripePaymentMethodId(null);
 
             when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId))
-                .thenReturn(Optional.of(sub));
+                    .thenReturn(Optional.of(sub));
 
             assertThatThrownBy(() -> service.enableCard(userId))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("No card on file");
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("No card on file");
 
             verify(subscriptionRepository, never()).save(any());
             verify(userProfileRepository, never()).save(any());
@@ -641,8 +652,9 @@ class SubscriptionServiceTest {
 
             when(subscriptionRepository.findByIdForUpdate(subscriptionId)).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(eq("cus_123"), eq("pm_123"), eq(999L), eq("CAD"), any()))
-                .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
-            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
+                    .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription())
+                    .thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             service.processRenewal(subscriptionId);
 
@@ -665,27 +677,31 @@ class SubscriptionServiceTest {
             sub.setAutoRenew(true);
             sub.setStripeCustomerId("cus_123");
             sub.setStripePaymentMethodId("pm_123");
-            // Subscription lapsed over three weeks ago (e.g. card declined, or the user simply
+            // Subscription lapsed over three weeks ago (e.g. card declined, or the user
+            // simply
             // stopped paying) and is only being recharged/retried now.
             Instant staleNextRenewalAt = Instant.now().minus(22, ChronoUnit.DAYS);
             sub.setNextRenewalAt(staleNextRenewalAt);
 
             when(subscriptionRepository.findByIdForUpdate(subscriptionId)).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(eq("cus_123"), eq("pm_123"), eq(999L), eq("CAD"), any()))
-                .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
-            when(appProperties.getSubscription()).thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
+                    .thenReturn(new StripeService.ChargeResult("pi_123", true, null));
+            when(appProperties.getSubscription())
+                    .thenReturn(new com.tinniestudio.api.shared.config.AppProperties.Subscription());
 
             Instant before = Instant.now();
             service.processRenewal(subscriptionId);
             Instant after = Instant.now();
 
-            // The new period must be ~30 days from the actual recharge time (now), not 30 days from
-            // the stale scheduled date — anchoring to the stale date would land the new
+            // The new period must be ~30 days from the actual recharge time (now), not 30
+            // days from
+            // the stale scheduled date anchoring to the stale date would land the new
             // nextRenewalAt/endDate only ~8 days out instead of a full 30.
             Instant buggyAnchorResult = staleNextRenewalAt.plus(30, ChronoUnit.DAYS);
             assertThat(Math.abs(java.time.Duration.between(sub.getNextRenewalAt(), buggyAnchorResult).toSeconds()))
-                .isGreaterThan(60);
-            assertThat(sub.getNextRenewalAt()).isBetween(before.plus(30, ChronoUnit.DAYS), after.plus(30, ChronoUnit.DAYS));
+                    .isGreaterThan(60);
+            assertThat(sub.getNextRenewalAt()).isBetween(before.plus(30, ChronoUnit.DAYS),
+                    after.plus(30, ChronoUnit.DAYS));
             assertThat(sub.getEndDate()).isBetween(before.plus(30, ChronoUnit.DAYS), after.plus(30, ChronoUnit.DAYS));
             assertThat(sub.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
         }
@@ -707,7 +723,7 @@ class SubscriptionServiceTest {
 
             when(subscriptionRepository.findByIdForUpdate(subscriptionId)).thenReturn(Optional.of(sub));
             when(stripeService.chargeOffSession(any(), any(), anyLong(), any(), any()))
-                .thenReturn(new StripeService.ChargeResult(null, false, "Your card was declined."));
+                    .thenReturn(new StripeService.ChargeResult(null, false, "Your card was declined."));
 
             service.processRenewal(subscriptionId);
 
@@ -741,7 +757,8 @@ class SubscriptionServiceTest {
             sub.setAutoRenew(true);
             sub.setStripeCustomerId("cus_123");
             sub.setStripePaymentMethodId("pm_123");
-            // A concurrent call already succeeded and pushed this into the future before this call
+            // A concurrent call already succeeded and pushed this into the future before
+            // this call
             // acquired the lock.
             sub.setNextRenewalAt(Instant.now().plusSeconds(3600));
 

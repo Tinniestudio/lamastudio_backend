@@ -19,17 +19,25 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regression test for the coupon redemption lost-update race: CouponServiceImpl.redeemCoupon
- * used to read uses_count, check it against max_uses in Java, then save — allowing two
- * concurrent redemptions to both pass the check before either commit, over-redeeming a
+ * Regression test for the coupon redemption lost-update race:
+ * CouponServiceImpl.redeemCoupon
+ * used to read uses_count, check it against max_uses in Java, then save
+ * allowing two
+ * concurrent redemptions to both pass the check before either commit,
+ * over-redeeming a
  * coupon capped at N uses.
  *
  * The fix replaces that read-then-write with a single atomic conditional UPDATE
- * (CouponRepository.incrementUsesCountIfUnderLimit). This test hits a real Postgres instance
- * (not H2/mocks) and proves the SQL-level guard itself is correct: once uses_count reaches
- * max_uses, the conditional UPDATE affects zero rows and uses_count never exceeds the cap,
- * no matter how many times it's called. Atomicity of a single UPDATE statement is what
- * eliminates the race — this doesn't need literal concurrent threads to prove the guard works.
+ * (CouponRepository.incrementUsesCountIfUnderLimit). This test hits a real
+ * Postgres instance
+ * (not H2/mocks) and proves the SQL-level guard itself is correct: once
+ * uses_count reaches
+ * max_uses, the conditional UPDATE affects zero rows and uses_count never
+ * exceeds the cap,
+ * no matter how many times it's called. Atomicity of a single UPDATE statement
+ * is what
+ * eliminates the race this doesn't need literal concurrent threads to prove the
+ * guard works.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -78,7 +86,8 @@ class CouponRepositoryTest {
 
         assertThat(firstResult).isEqualTo(1);
         assertThat(secondResult).isEqualTo(1);
-        // Third call must be rejected at the SQL level: 0 rows affected, no lost update.
+        // Third call must be rejected at the SQL level: 0 rows affected, no lost
+        // update.
         assertThat(thirdResult).isEqualTo(0);
 
         Coupon reloaded = couponRepository.findById(coupon.getId()).orElseThrow();

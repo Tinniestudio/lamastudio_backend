@@ -1,4 +1,4 @@
-# TinnieStudio Auth Architecture Refactor — Design Spec
+# TinnieStudio Auth Architecture Refactor Design Spec
 
 **Date:** 2026-05-29
 **Status:** Approved
@@ -9,12 +9,14 @@
 ## 1. Context & Current State
 
 ### Technology Stack
+
 - **Framework:** Spring Boot 3.x (Java)
 - **Database:** PostgreSQL with Flyway migrations
 - **Cache:** Redis (Lettuce, connection pool)
 - **Auth:** JWT (HTTP-only cookies) + OAuth2 (Google)
 
 ### What Already Exists
+
 - Stateless JWT auth with HTTP-only cookies
 - OAuth2 (Google) with account linking to LOCAL users
 - User roles via JPA join table (`user_roles`)
@@ -24,11 +26,12 @@
 - `SubscriptionPlan` and `UserSubscription` entities (scaffolded, not integrated)
 
 ### Critical Gaps Being Addressed
-- No separate Admin entity — admin is just a role on the User table
-- No session or device tracking — fully stateless, no revocation
+
+- No separate Admin entity admin is just a role on the User table
+- No session or device tracking fully stateless, no revocation
 - No refresh token revocation capability
 - No subscription-aware auth (plans exist but unused)
-- No enriched `/auth/me` — only returns basic identity
+- No enriched `/auth/me` only returns basic identity
 - No device limit enforcement
 - No coupon system
 
@@ -36,14 +39,14 @@
 
 ## 2. Key Decisions
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Admin isolation | Separate `modules/auth/admin/` module | Security boundary requirement; compromising user auth must not expose admin |
-| Session enforcement | Revoke oldest session when device limit exceeded | Better UX than deny; user not blocked on new device |
-| Session storage | Hybrid (DB primary + Redis cache) | Consistency + availability; Redis for fast revocation check, DB for audit/persistence |
-| Super admin bootstrap | Environment bootstrap token | One-time, clean, no migration coupling |
-| `/auth/me` aggregation | Projection aggregator service | Clean domain boundaries; each service owns its data slice |
-| Free tier content limit | Lifetime limit, admin-configurable | Simple to reason about; admin can disable free tier by setting limit to 0 |
+| Decision                | Choice                                           | Rationale                                                                             |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Admin isolation         | Separate `modules/auth/admin/` module            | Security boundary requirement; compromising user auth must not expose admin           |
+| Session enforcement     | Revoke oldest session when device limit exceeded | Better UX than deny; user not blocked on new device                                   |
+| Session storage         | Hybrid (DB primary + Redis cache)                | Consistency + availability; Redis for fast revocation check, DB for audit/persistence |
+| Super admin bootstrap   | Environment bootstrap token                      | One-time, clean, no migration coupling                                                |
+| `/auth/me` aggregation  | Projection aggregator service                    | Clean domain boundaries; each service owns its data slice                             |
+| Free tier content limit | Lifetime limit, admin-configurable               | Simple to reason about; admin can disable free tier by setting limit to 0             |
 
 ---
 
@@ -53,15 +56,15 @@
 modules/auth/
   user/
     controller/
-      AuthController.java          # @RequestMapping("/auth") — all user endpoints
+      AuthController.java          # @RequestMapping("/auth")  all user endpoints
     service/
       AuthService.java             # login, register, refresh, logout
       OAuth2Service.java           # Google OAuth (existing, unchanged)
-      SessionService.java          # NEW — device tracking, limit enforcement
-      AuthProfileService.java      # NEW — /auth/me aggregation
+      SessionService.java          # NEW  device tracking, limit enforcement
+      AuthProfileService.java      # NEW  /auth/me aggregation
     dto/
-      AuthProfileResponse.java     # NEW — enriched /auth/me response
-      SessionDto.java              # NEW — device info
+      AuthProfileResponse.java     # NEW  enriched /auth/me response
+      SessionDto.java              # NEW  device info
       RegisterRequest.java         # existing
       LoginRequest.java            # existing
       AuthResponse.java            # existing
@@ -73,10 +76,10 @@ modules/auth/
 
   admin/
     controller/
-      AdminAuthController.java     # NEW — @RequestMapping("/auth/admin")
+      AdminAuthController.java     # NEW  @RequestMapping("/auth/admin")
     service/
-      AdminAuthService.java        # NEW — admin login, refresh, logout, register
-      AdminBootstrapService.java   # NEW — super admin creation via env token
+      AdminAuthService.java        # NEW  admin login, refresh, logout, register
+      AdminBootstrapService.java   # NEW  super admin creation via env token
     dto/
       AdminLoginRequest.java
       AdminRegisterRequest.java
@@ -87,33 +90,33 @@ modules/auth/
 
 ## 4. REST Endpoints
 
-### User Auth (all existing paths preserved — no frontend breakage)
+### User Auth (all existing paths preserved no frontend breakage)
 
-| Method | Path | Auth | Notes |
-|--------|------|------|-------|
-| POST | `/auth/register` | Public | Unchanged |
-| POST | `/auth/login` | Public | Unchanged + creates UserSession |
-| POST | `/auth/refresh` | Public | Now validates against UserSession |
-| POST | `/auth/logout` | Required | Now revokes UserSession |
-| GET  | `/auth/me` | Required | **Enhanced response** (additive, non-breaking) |
-| GET  | `/auth/verify-email` | Public | Unchanged |
-| POST | `/auth/resend-verification-email` | Public | Unchanged |
-| POST | `/auth/forgot-password` | Public | Unchanged |
-| PATCH | `/auth/reset-password` | Public | Unchanged |
-| GET  | `/auth/oauth2/authorize/google` | Public | Unchanged |
+| Method | Path                              | Auth     | Notes                                          |
+| ------ | --------------------------------- | -------- | ---------------------------------------------- |
+| POST   | `/auth/register`                  | Public   | Unchanged                                      |
+| POST   | `/auth/login`                     | Public   | Unchanged + creates UserSession                |
+| POST   | `/auth/refresh`                   | Public   | Now validates against UserSession              |
+| POST   | `/auth/logout`                    | Required | Now revokes UserSession                        |
+| GET    | `/auth/me`                        | Required | **Enhanced response** (additive, non-breaking) |
+| GET    | `/auth/verify-email`              | Public   | Unchanged                                      |
+| POST   | `/auth/resend-verification-email` | Public   | Unchanged                                      |
+| POST   | `/auth/forgot-password`           | Public   | Unchanged                                      |
+| PATCH  | `/auth/reset-password`            | Public   | Unchanged                                      |
+| GET    | `/auth/oauth2/authorize/google`   | Public   | Unchanged                                      |
 
 ### Admin Auth (all new)
 
-| Method | Path | Auth | Notes |
-|--------|------|------|-------|
-| POST | `/auth/admin/bootstrap` | Public | One-time, env-gated |
-| POST | `/auth/admin/login` | Public | Rate-limited |
-| POST | `/auth/admin/logout` | Admin JWT | Revokes admin session |
-| POST | `/auth/admin/refresh` | Public | Validates against AdminSession |
-| GET  | `/auth/admin/me` | Admin JWT | Admin profile |
-| POST | `/auth/admin/register` | SUPER_ADMIN | Create sub-admin |
-| POST | `/auth/admin/forgot-password` | Public | 1 req/60 min/IP |
-| PATCH | `/auth/admin/reset-password` | Public | 15 min token, invalidate on failure |
+| Method | Path                          | Auth        | Notes                               |
+| ------ | ----------------------------- | ----------- | ----------------------------------- |
+| POST   | `/auth/admin/bootstrap`       | Public      | One-time, env-gated                 |
+| POST   | `/auth/admin/login`           | Public      | Rate-limited                        |
+| POST   | `/auth/admin/logout`          | Admin JWT   | Revokes admin session               |
+| POST   | `/auth/admin/refresh`         | Public      | Validates against AdminSession      |
+| GET    | `/auth/admin/me`              | Admin JWT   | Admin profile                       |
+| POST   | `/auth/admin/register`        | SUPER_ADMIN | Create sub-admin                    |
+| POST   | `/auth/admin/forgot-password` | Public      | 1 req/60 min/IP                     |
+| PATCH  | `/auth/admin/reset-password`  | Public      | 15 min token, invalidate on failure |
 
 ---
 
@@ -209,24 +212,27 @@ CREATE TABLE coupon_redemptions (
 
 ### 5.5 Changes to Existing Entities
 
-**`User` entity** — no structural changes. `Set<Role>` via `user_roles` join table unchanged.
+**`User` entity** no structural changes. `Set<Role>` via `user_roles` join table unchanged.
 
-**`RoleName` enum** — trim to user-only values:
+**`RoleName` enum** trim to user-only values:
+
 ```java
 public enum RoleName {
     ROLE_USER,
     ROLE_PARTNER
-    // ROLE_ADMIN and ROLE_SUPER_ADMIN removed — moved to AdminRoleName
+    // ROLE_ADMIN and ROLE_SUPER_ADMIN removed  moved to AdminRoleName
 }
 ```
 
-**`SubscriptionPlan`** — add `contentLimit` field:
+**`SubscriptionPlan`** add `contentLimit` field:
+
 ```sql
 ALTER TABLE subscription_plans ADD COLUMN content_limit INT;
 -- FREE tier: 2 (admin-editable), paid tiers: null (unlimited)
 ```
 
-**`UserSubscription`** — add `contentWatchesUsed` field:
+**`UserSubscription`** add `contentWatchesUsed` field:
+
 ```sql
 ALTER TABLE user_subscriptions ADD COLUMN content_watches_used INT NOT NULL DEFAULT 0;
 ```
@@ -236,29 +242,34 @@ ALTER TABLE user_subscriptions ADD COLUMN content_watches_used INT NOT NULL DEFA
 ## 6. RBAC
 
 ### User Roles
+
 ```java
 public enum RoleName { ROLE_USER, ROLE_PARTNER }
 ```
+
 Stored via JPA `@ManyToMany` → `user_roles` join table. Multiple roles supported per user.
 
 ### Admin Roles
+
 ```java
 public enum AdminRoleName { SUPER_ADMIN, MODERATOR }
 ```
+
 Stored via `@ElementCollection` on `Admin` entity → `admin_roles` table.
 
 ### JWT Separation
 
-| Token type | `aud` claim | Secret env var | Cookie names |
-|---|---|---|---|
-| User access token | `user` | `JWT_USER_SECRET` | `access_token` |
-| User refresh token | `user` | `JWT_USER_SECRET` | `refresh_token` |
-| Admin access token | `admin` | `JWT_ADMIN_SECRET` | `admin_access_token` |
-| Admin refresh token | `admin` | `JWT_ADMIN_SECRET` | `admin_refresh_token` |
+| Token type          | `aud` claim | Secret env var     | Cookie names          |
+| ------------------- | ----------- | ------------------ | --------------------- |
+| User access token   | `user`      | `JWT_USER_SECRET`  | `access_token`        |
+| User refresh token  | `user`      | `JWT_USER_SECRET`  | `refresh_token`       |
+| Admin access token  | `admin`     | `JWT_ADMIN_SECRET` | `admin_access_token`  |
+| Admin refresh token | `admin`     | `JWT_ADMIN_SECRET` | `admin_refresh_token` |
 
 `JwtAuthenticationFilter` routes to user or admin principal validation based on request path prefix (`/auth/admin/**` → admin validation) and `aud` claim. A user token can never grant access to admin endpoints.
 
 ### Authorization Rules
+
 ```java
 // Admin endpoints
 @PreAuthorize("hasRole('SUPER_ADMIN')")              // bootstrap, register
@@ -275,6 +286,7 @@ if (adminRepository.existsByRolesContaining(SUPER_ADMIN)) {
 ## 7. Super Admin Bootstrap
 
 **Flow:**
+
 1. Set `ADMIN_BOOTSTRAP_TOKEN=<secure-random>` in environment before first deploy
 2. `POST /auth/admin/bootstrap` with `{ "bootstrapToken": "...", "email": "...", "password": "..." }`
 3. `AdminBootstrapService` checks:
@@ -290,6 +302,7 @@ Bootstrap token must be a cryptographically random value (minimum 32 chars). Aft
 ## 8. Session & Device Orchestration
 
 ### On Login
+
 ```
 1. Load UserSubscription → get plan.maxDevices (default: 1 for FREE)
 2. Count active (non-revoked) sessions for user in DB
@@ -304,6 +317,7 @@ Bootstrap token must be a cryptographically random value (minimum 32 chars). Aft
 ```
 
 ### On Refresh
+
 ```
 1. Extract sessionId from refresh token claims
 2. Redis lookup: session:{userId}:{sessionId} → miss = 401
@@ -312,9 +326,10 @@ Bootstrap token must be a cryptographically random value (minimum 32 chars). Aft
 5. Rotate refresh token: new hash, update DB + reset Redis TTL
 ```
 
-Note: Access token validation is **stateless** — `JwtAuthenticationFilter` checks signature + expiry only. No DB/Redis lookup on every request.
+Note: Access token validation is **stateless** `JwtAuthenticationFilter` checks signature + expiry only. No DB/Redis lookup on every request.
 
 ### On Logout
+
 ```
 1. Revoke UserSession in DB (revoked=true)
 2. Delete Redis key
@@ -323,24 +338,28 @@ Note: Access token validation is **stateless** — `JwtAuthenticationFilter` che
 
 ### Plan Device Limits
 
-| Plan | maxDevices |
-|------|-----------|
-| FREE | 1 |
-| SILVER | 1 |
-| GOLD | 3 |
+| Plan           | maxDevices            |
+| -------------- | --------------------- |
+| FREE           | 1                     |
+| SILVER         | 1                     |
+| GOLD           | 3                     |
 | Admin override | per-user configurable |
 
 ### Device Fingerprint
-SHA-256 hash of `User-Agent + IP`, stored as hex. **Used for display only** (`deviceName` in `/auth/me` sessions list — e.g. "Chrome on macOS"). Never used for security decisions — a new or changed fingerprint never blocks a login or refresh.
+
+SHA-256 hash of `User-Agent + IP`, stored as hex. **Used for display only** (`deviceName` in `/auth/me` sessions list e.g. "Chrome on macOS"). Never used for security decisions a new or changed fingerprint never blocks a login or refresh.
 
 ### Admin Force-Logout
+
 ```java
 sessionService.revokeAllUserSessions(userId, adminId)    // global logout
 sessionService.revokeSession(userId, sessionId, adminId) // single device
 ```
+
 Access tokens already issued remain valid up to 15 min (accepted tradeoff).
 
 ### Redis Key Design
+
 ```
 session:{userId}:{sessionId}          → user sessions (TTL = 7 days)
 admin:session:{adminId}:{sessionId}   → admin sessions (TTL = 7 days)
@@ -351,20 +370,20 @@ content_quota:{userId}                → watch count cache (no TTL)
 
 ## 9. Refresh Token Governance
 
-**Token rotation on every refresh** — old refresh token is invalidated when new one is issued. Replay of a rotated token triggers immediate session revocation (stolen token detection via hash mismatch).
+**Token rotation on every refresh** old refresh token is invalidated when new one is issued. Replay of a rotated token triggers immediate session revocation (stolen token detection via hash mismatch).
 
-**Admin password reset — stricter rules vs user:**
+**Admin password reset stricter rules vs user:**
 
-| Rule | User | Admin |
-|------|------|-------|
-| Token expiry | 1 hour | 15 minutes |
-| Rate limit | 3 req / 30 min / IP | 1 req / 60 min / IP |
-| Failed attempt | token stays valid | token invalidated if token is valid but request fails (e.g. weak password) — invalid/malformed tokens return 400 without wiping valid token |
-| On success | session cleared | all active admin sessions revoked |
-| Audit log | no | yes |
-| Super admin notified | no | yes — email alert on any reset request |
+| Rule                 | User                | Admin                                                                                                                                     |
+| -------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Token expiry         | 1 hour              | 15 minutes                                                                                                                                |
+| Rate limit           | 3 req / 30 min / IP | 1 req / 60 min / IP                                                                                                                       |
+| Failed attempt       | token stays valid   | token invalidated if token is valid but request fails (e.g. weak password) invalid/malformed tokens return 400 without wiping valid token |
+| On success           | session cleared     | all active admin sessions revoked                                                                                                         |
+| Audit log            | no                  | yes                                                                                                                                       |
+| Super admin notified | no                  | yes email alert on any reset request                                                                                                      |
 
-**Admin session policy** — single active session per admin. New login revokes previous admin session automatically.
+**Admin session policy** single active session per admin. New login revokes previous admin session automatically.
 
 ---
 
@@ -374,12 +393,13 @@ content_quota:{userId}                → watch count cache (no TTL)
 - **Counter:** `UserSubscription.contentWatchesUsed` (DB) + `content_quota:{userId}` (Redis, fast path)
 - **Trigger:** Incremented immediately on stream request (not on completion)
 - **Gate:** `CapabilityService.canWatch(userId)` called by content/streaming service before granting stream
-- **Configurable:** `SubscriptionPlan.contentLimit` — admin-editable via admin dashboard
+- **Configurable:** `SubscriptionPlan.contentLimit` admin-editable via admin dashboard
 - **Env fallback:** `FREE_TIER_CONTENT_LIMIT` env var as default if plan value not set
-- **When limit hit:** `403` with `reason: "upgrade_required"` — frontend prompts upgrade
+- **When limit hit:** `403` with `reason: "upgrade_required"` frontend prompts upgrade
 - **Admin can set to 0** to effectively disable free tier content access
 
 Auto-assignment on registration:
+
 ```
 User created → create UserSubscription(plan=FREE, status=ACTIVE, contentWatchesUsed=0, no endDate)
 ```
@@ -389,6 +409,7 @@ User created → create UserSubscription(plan=FREE, status=ACTIVE, contentWatche
 ## 11. `/auth/me` Projection Aggregator
 
 `AuthProfileService` composes from three domain services:
+
 ```java
 AuthProfileResponse getProfile(UUID userId) {
     User user                  = userService.getById(userId);
@@ -398,7 +419,8 @@ AuthProfileResponse getProfile(UUID userId) {
 }
 ```
 
-**Response shape (additive — existing fields preserved):**
+**Response shape (additive existing fields preserved):**
+
 ```json
 {
   "userId": "...",
@@ -437,7 +459,8 @@ AuthProfileResponse getProfile(UUID userId) {
 
 `current: true` flags the session matching the current request's session ID.
 
-Controller updated to use `@AuthenticationPrincipal` — no inline JWT parsing:
+Controller updated to use `@AuthenticationPrincipal` no inline JWT parsing:
+
 ```java
 @GetMapping("/me")
 public ResponseEntity<AuthProfileResponse> me(@AuthenticationPrincipal UserDetails userDetails) {
@@ -451,12 +474,14 @@ public ResponseEntity<AuthProfileResponse> me(@AuthenticationPrincipal UserDetai
 ## 12. Coupon System
 
 ### Validation Rules
+
 1. Coupon `is_active = true`
 2. Current time within `valid_from` → `valid_until` window
 3. `uses_count < max_uses` (or `max_uses` is null)
 4. No existing `coupon_redemptions` record for this user + coupon
 
 ### Application Flow (at checkout/upgrade)
+
 ```
 1. User submits code at plan selection
 2. Validate against all 4 rules above
@@ -466,8 +491,9 @@ public ResponseEntity<AuthProfileResponse> me(@AuthenticationPrincipal UserDetai
 ```
 
 ### Admin Controls
+
 - Create, deactivate, and view redemption stats for coupons via admin dashboard
-- Coupons created by admin — `created_by_admin_id` tracked for audit
+- Coupons created by admin `created_by_admin_id` tracked for audit
 
 ---
 

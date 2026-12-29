@@ -22,7 +22,7 @@ services:
       DB_PORT: 5432
       DB_NAME: tinniestudio_db
       DB_USER: postgres
-      # DB_PASSWORD, RABBITMQ_USER, RABBITMQ_PASSWORD are intentionally NOT set here —
+      # DB_PASSWORD, RABBITMQ_USER, RABBITMQ_PASSWORD are intentionally NOT set here 
       # `environment:` takes precedence over `env_file: .env` for the same key, so
       # hardcoding credentials here would silently override any rotation done via .env.
       # They come from .env via env_file below.
@@ -32,10 +32,10 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       # MinIO: uses canotices_minio (0.0.0.0:9000 on host). STORAGE_ENDPOINT is what THIS
-      # container uses to reach MinIO — host.docker.internal, since "localhost" from inside a
+      # container uses to reach MinIO  host.docker.internal, since "localhost" from inside a
       # container means the container itself. STORAGE_PUBLIC_ENDPOINT (left unset here, so it
       # falls through to .env / the http://localhost:9000 default) is what gets baked into
-      # presigned/uploaded URLs handed back to callers outside Docker (browsers) — it must stay
+      # presigned/uploaded URLs handed back to callers outside Docker (browsers)  it must stay
       # host-reachable, NOT host.docker.internal, or every returned upload/download URL is
       # unreachable from the client that's supposed to use it.
       STORAGE_ENDPOINT: http://host.docker.internal:9000
@@ -66,7 +66,7 @@ services:
       DB_PORT: 5432
       DB_NAME: tinniestudio_db
       DB_USER: postgres
-      # DB_PASSWORD, RABBITMQ_USER, RABBITMQ_PASSWORD come from .env via env_file below —
+      # DB_PASSWORD, RABBITMQ_USER, RABBITMQ_PASSWORD come from .env via env_file below 
       # not hardcoded here, since `environment:` would otherwise silently override .env.
       # RabbitMQ: internal Docker service
       RABBITMQ_HOST: rabbitmq
@@ -79,7 +79,7 @@ services:
     networks:
       - tinniestudio-network
 
-  # Redis runs in Docker — system redis is loopback-only and unreachable from bridge networks.
+  # Redis runs in Docker  system redis is loopback-only and unreachable from bridge networks.
   # No host port binding avoids conflict with system redis on 127.0.0.1:6379.
   redis:
     image: redis:7-alpine
@@ -109,7 +109,7 @@ services:
     restart: no
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      # See observability/secrets/README.md — must match PROMETHEUS_SCRAPE_PASSWORD in .env.
+      # See observability/secrets/README.md  must match PROMETHEUS_SCRAPE_PASSWORD in .env.
       - ./observability/secrets/prometheus_scrape_password:/run/secrets/prometheus_scrape_password:ro
     ports:
       - "127.0.0.1:9090:9090"

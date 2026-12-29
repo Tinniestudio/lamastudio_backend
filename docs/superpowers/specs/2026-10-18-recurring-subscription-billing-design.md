@@ -1,4 +1,4 @@
-# Recurring Subscription Billing — Design
+# Recurring Subscription Billing Design
 
 ## Goals
 
@@ -31,7 +31,7 @@ Two Stripe integration approaches were considered:
 - **Stripe Subscriptions (native):** Stripe tracks trial/renewal dates and fires
   lifecycle webhooks, but its default failed-payment retry/dunning behavior is
   configured at the Stripe account level (Dashboard), not cleanly overridable per
-  subscription via API — in tension with the "immediate restriction, no retries"
+  subscription via API in tension with the "immediate restriction, no retries"
   requirement.
 - **SetupIntent + custom scheduled job (chosen):** Stripe is used only for PCI-safe
   card tokenization (`SetupIntent` → saved `PaymentMethod` on a Stripe `Customer`).
@@ -43,23 +43,25 @@ Two Stripe integration approaches were considered:
 ## Data model
 
 **`UserProfile`** gains:
-- `paymentSetup: boolean` — the access gate. `false` for new users until they complete
+
+- `paymentSetup: boolean` the access gate. `false` for new users until they complete
   card setup; also what "disable card" flips to `false`.
 
 **`UserSubscription`** (already has `status`, `startDate`, `endDate`, `autoRenew`,
 `cancelledAt`) gains:
-- `stripeCustomerId: String` — created once, reused across trial/renewals/card changes.
-- `stripePaymentMethodId: String` — the single saved card; replaced wholesale on
+
+- `stripeCustomerId: String` created once, reused across trial/renewals/card changes.
+- `stripePaymentMethodId: String` the single saved card; replaced wholesale on
   "add new card."
-- `trialEndsAt: Instant` — set at signup (`now + 30 days`); cleared after the first
+- `trialEndsAt: Instant` set at signup (`now + 30 days`); cleared after the first
   successful charge.
-- `nextRenewalAt: Instant` — date the next charge is due. Initialized to
+- `nextRenewalAt: Instant` date the next charge is due. Initialized to
   `trialEndsAt`, then pushed forward 30 days on each successful charge.
-- `pendingPlanId: Long` (nullable) — if the user switches plans mid-cycle, the new
+- `pendingPlanId: Long` (nullable) if the user switches plans mid-cycle, the new
   plan id waits here and swaps into the active plan at the next renewal.
 - `status` gains a `PAST_DUE` value, set when a renewal charge fails.
 
-No new `Payment` table changes — each renewal charge produces a `Payment` row the
+No new `Payment` table changes each renewal charge produces a `Payment` row the
 same way one-time checkout does today (type `RENEWAL`), just triggered by the job
 instead of user-initiated checkout.
 
@@ -71,11 +73,12 @@ client gate. They submit a card via Stripe Elements; the client confirms a
 The backend verifies the SetupIntent server-side (never trusts client-reported state),
 creates/reuses the Stripe `Customer`, stores `stripePaymentMethodId`, sets
 `paymentSetup=true`, `trialEndsAt = now + 30d`, `nextRenewalAt = trialEndsAt`. No
-charge yet — full access starts immediately (trial).
+charge yet full access starts immediately (trial).
 
 **Renewal job** (daily cron): selects subscriptions where `autoRenew=true` and
 `nextRenewalAt <= now`. For each, under a row lock (to avoid racing a concurrent
 disable):
+
 1. If `pendingPlanId` is set, swap it into the active plan now (apply-at-renewal,
    no proration).
 2. Fire an off-session `PaymentIntent` against `stripePaymentMethodId` for the active
@@ -83,7 +86,7 @@ disable):
    job rerun never double-charges.
 3. **Success:** write a `Payment` row (type `RENEWAL`), advance `endDate`/
    `nextRenewalAt` by 30 days, clear `trialEndsAt`.
-4. **Failure** (declined, or `requires_action` — treated as failure since the user
+4. **Failure** (declined, or `requires_action` treated as failure since the user
    isn't present off-session to complete 3DS): `status` flips to `PAST_DUE`, blocking
    access immediately. No retries by the job itself.
 
@@ -106,15 +109,15 @@ new `SetupIntent` and retries with the new card. Either path, on success, clears
 
 New additions to `SubscriptionController`:
 
-| Endpoint | Purpose |
-|---|---|
-| `POST /subscription/payment-setup/intent` | Creates/reuses the Stripe `Customer`, returns a `SetupIntent` client secret. Used for initial signup **and** "add a new card" during retry. |
+| Endpoint                                   | Purpose                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /subscription/payment-setup/intent`  | Creates/reuses the Stripe `Customer`, returns a `SetupIntent` client secret. Used for initial signup **and** "add a new card" during retry.                                                                                                                                                                                              |
 | `POST /subscription/payment-setup/confirm` | Body: `setupIntentId`. Verifies with Stripe, saves `stripePaymentMethodId`. First-ever setup: starts the trial. Retry-with-new-card: immediately attempts the off-session charge and clears `PAST_DUE` on success. Verifies the SetupIntent's Customer matches the authenticated user's `stripeCustomerId` (prevents cross-user replay). |
-| `POST /subscription/card/disable` | `paymentSetup=false`, `autoRenew=false`. |
-| `POST /subscription/card/enable` | Free toggle if `endDate` hasn't passed; otherwise behaves like a retry. |
-| `POST /subscription/payment/retry` | Retries the off-session charge against the existing saved card. |
-| `PATCH /subscription/plan` | Sets `pendingPlanId`, applied at next renewal. |
-| `GET /subscription/status` | Returns `{ paymentSetup, hasAccess, blockReason, trialEndsAt, endDate, nextRenewalAt, pendingPlanId }` — computed server-side, the single source of truth for client gating. `blockReason` is one of `NEEDS_SETUP`, `PAST_DUE`, `EXPIRED`, or `null`. |
+| `POST /subscription/card/disable`          | `paymentSetup=false`, `autoRenew=false`.                                                                                                                                                                                                                                                                                                 |
+| `POST /subscription/card/enable`           | Free toggle if `endDate` hasn't passed; otherwise behaves like a retry.                                                                                                                                                                                                                                                                  |
+| `POST /subscription/payment/retry`         | Retries the off-session charge against the existing saved card.                                                                                                                                                                                                                                                                          |
+| `PATCH /subscription/plan`                 | Sets `pendingPlanId`, applied at next renewal.                                                                                                                                                                                                                                                                                           |
+| `GET /subscription/status`                 | Returns `{ paymentSetup, hasAccess, blockReason, trialEndsAt, endDate, nextRenewalAt, pendingPlanId }` computed server-side, the single source of truth for client gating. `blockReason` is one of `NEEDS_SETUP`, `PAST_DUE`, `EXPIRED`, or `null`.                                                                                      |
 
 `hasAccess`/`blockReason` are derived on every call, not read directly off the stored
 `status` enum (a disabled-but-not-yet-expired subscription still has `status=ACTIVE`
@@ -134,12 +137,12 @@ disconnects after completing a 3DS challenge but before calling
 **`AuthGuard.tsx` extension:** after the existing `isAuthenticated`/`roles` check
 passes, it calls a new `useSubscriptionStatus` hook hitting `GET /subscription/status`.
 When `hasAccess` is false, it redirects to one new route (e.g. `/account/billing-gate`)
-— a single screen component whose copy and CTAs branch on `blockReason`:
+a single screen component whose copy and CTAs branch on `blockReason`:
 
-- `NEEDS_SETUP` — brand-new user, never completed card setup.
-- `PAST_DUE` — a renewal charge failed. **This directly replaces the "stuck on movie
+- `NEEDS_SETUP` brand-new user, never completed card setup.
+- `PAST_DUE` a renewal charge failed. **This directly replaces the "stuck on movie
   loading screen" bug** with a clear retry screen.
-- `EXPIRED` — card was disabled and the paid-through period has elapsed.
+- `EXPIRED` card was disabled and the paid-through period has elapsed.
 
 For `NEEDS_SETUP` and "add a new card" under `PAST_DUE`, the screen embeds Stripe's
 `PaymentElement` directly in our own UI (not a hosted Checkout redirect, since the
@@ -171,6 +174,6 @@ following the mocking pattern used in the existing payment-session-expiry tests.
 Manual verification against Stripe test-mode cards (standard decline codes, 3DS-required
 test cards) for the full signup → trial → renewal → disable → retry sequence.
 
-**Client:** no test framework exists in `tinniestudio-client-web` — verification is
+**Client:** no test framework exists in `tinniestudio-client-web` verification is
 type-check + lint + manual walkthrough of the billing-gate screen for each
 `blockReason` state in a browser, using Stripe test cards.

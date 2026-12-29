@@ -6,13 +6,17 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Hourly watch-duration rollup for a piece of content. Maps to content_analytics_hourly
- * (V63 migration). Watch duration only — see ContentAnalyticsDaily/Weekly for views/completions.
+ * Hourly watch-duration rollup for a piece of content. Maps to
+ * content_analytics_hourly
+ * (V63 migration). Watch duration only see ContentAnalyticsDaily/Weekly for
+ * views/completions.
  */
 @Entity
 @Table(name = "content_analytics_hourly")
 @IdClass(ContentAnalyticsHourlyId.class)
-@Getter @Setter @NoArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
 public class ContentAnalyticsHourly {
 
     @Id

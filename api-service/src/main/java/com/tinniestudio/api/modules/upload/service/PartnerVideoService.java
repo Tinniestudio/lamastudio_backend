@@ -41,24 +41,27 @@ public class PartnerVideoService {
         List<VideoAsset> assets = switch (targetEntityType) {
             case CONTENT -> {
                 Content content = contentRepository.findById(targetEntityId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + targetEntityId));
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                "Content not found: " + targetEntityId));
                 assertOwnsContent(userId, content);
                 yield videoAssetRepository.findByContent_IdAndAssetTypeOrderByCreatedAtDesc(targetEntityId, assetType);
             }
             case SEASON -> {
                 Season season = seasonRepository.findById(targetEntityId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + targetEntityId));
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                "Season not found: " + targetEntityId));
                 assertOwnsContent(userId, season.getContent());
                 yield videoAssetRepository.findBySeason_IdAndAssetTypeOrderByCreatedAtDesc(targetEntityId, assetType);
             }
             case EPISODE -> {
                 Episode episode = episodeRepository.findById(targetEntityId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Episode not found: " + targetEntityId));
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                "Episode not found: " + targetEntityId));
                 assertOwnsContent(userId, episode.getSeason().getContent());
                 yield videoAssetRepository.findByEpisode_IdAndAssetTypeOrderByCreatedAtDesc(targetEntityId, assetType);
             }
             case VIDEO_ASSET -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "targetEntityType must be CONTENT, SEASON, or EPISODE");
+                    "targetEntityType must be CONTENT, SEASON, or EPISODE");
         };
         return assets.stream().map(PartnerVideoAssetResponse::from).toList();
     }
@@ -66,10 +69,13 @@ public class PartnerVideoService {
     @Transactional
     public void activate(UUID userId, UUID videoAssetId) {
         VideoAsset asset = videoAssetRepository.findById(videoAssetId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
-        // Ownership by uploader, not by re-resolving content.getCreatedBy() — matches the
-        // existing IDOR-guard precedent in UploadService.attachSubtitle(), avoids a null check
-        // for the content-link case (checked separately, with its own clearer error, below).
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
+        // Ownership by uploader, not by re-resolving content.getCreatedBy() matches the
+        // existing IDOR-guard precedent in UploadService.attachSubtitle(), avoids a
+        // null check
+        // for the content-link case (checked separately, with its own clearer error,
+        // below).
         if (!userId.equals(asset.getUploadedBy())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId);
         }
@@ -78,61 +84,72 @@ public class PartnerVideoService {
         }
         if (asset.getContent() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "This video has no linked content and cannot be activated");
+                    "This video has no linked content and cannot be activated");
         }
         videoActivationService.activateAndRetireSiblings(asset);
     }
 
     /**
-     * Sets processingStatus=CANCELLED immediately, regardless of what stage media-worker is
-     * currently in — the worker discovers this asynchronously via its own best-effort
-     * stage-boundary checks (VideoProcessingService.isCancelled) and never overwrites this value
-     * once set. Only PENDING/PROCESSING assets can be cancelled; anything already terminal
+     * Sets processingStatus=CANCELLED immediately, regardless of what stage
+     * media-worker is
+     * currently in the worker discovers this asynchronously via its own best-effort
+     * stage-boundary checks (VideoProcessingService.isCancelled) and never
+     * overwrites this value
+     * once set. Only PENDING/PROCESSING assets can be cancelled; anything already
+     * terminal
      * (READY/FAILED/CANCELLED) must go through delete() instead.
      */
     @Transactional
     public void cancel(UUID userId, UUID videoAssetId) {
         VideoAsset asset = videoAssetRepository.findById(videoAssetId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
         if (!userId.equals(asset.getUploadedBy())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId);
         }
         if (asset.getProcessingStatus() != ProcessingStatus.PENDING
                 && asset.getProcessingStatus() != ProcessingStatus.PROCESSING) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Only a PENDING or PROCESSING video can be cancelled");
+                    "Only a PENDING or PROCESSING video can be cancelled");
         }
         asset.setProcessingStatus(ProcessingStatus.CANCELLED);
         videoAssetRepository.save(asset);
     }
 
     /**
-     * Permanently removes the VideoAsset row (cascading to its VideoVariant/Subtitle children via
-     * the entity's existing CascadeType.ALL) and its raw storage object. Only reachable from a
-     * terminal status — PENDING/PROCESSING must be cancel()'d first. Mirrors the exact deletion
-     * pattern FailedVideoAssetCleanupJob already uses for FAILED assets: storage deletion is
-     * best-effort (a storage-layer failure must not block the DB row from being removed, since an
-     * orphaned object with no DB row is a much smaller problem than a stuck row the partner can
+     * Permanently removes the VideoAsset row (cascading to its
+     * VideoVariant/Subtitle children via
+     * the entity's existing CascadeType.ALL) and its raw storage object. Only
+     * reachable from a
+     * terminal status PENDING/PROCESSING must be cancel()'d first. Mirrors the
+     * exact deletion
+     * pattern FailedVideoAssetCleanupJob already uses for FAILED assets: storage
+     * deletion is
+     * best-effort (a storage-layer failure must not block the DB row from being
+     * removed, since an
+     * orphaned object with no DB row is a much smaller problem than a stuck row the
+     * partner can
      * never clear from their history).
      */
     @Transactional
     public void delete(UUID userId, UUID videoAssetId) {
         VideoAsset asset = videoAssetRepository.findById(videoAssetId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId));
         if (!userId.equals(asset.getUploadedBy())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Video not found: " + videoAssetId);
         }
         if (asset.getProcessingStatus() == ProcessingStatus.PENDING
                 || asset.getProcessingStatus() == ProcessingStatus.PROCESSING) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Cancel the video before deleting it, or wait for it to reach a final status");
+                    "Cancel the video before deleting it, or wait for it to reach a final status");
         }
         if (asset.getStorageKey() != null) {
             try {
                 storageService.deleteObject(asset.getStorageKey());
             } catch (Exception e) {
                 log.warn("Failed to delete storage object {} for asset {}: {}",
-                    asset.getStorageKey(), asset.getId(), e.getMessage());
+                        asset.getStorageKey(), asset.getId(), e.getMessage());
             }
         }
         videoAssetRepository.delete(asset);

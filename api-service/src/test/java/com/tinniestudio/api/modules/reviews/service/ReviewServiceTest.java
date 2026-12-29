@@ -56,9 +56,9 @@ class ReviewServiceTest {
 
     @BeforeEach
     void setUp() {
-        userId    = UUID.randomUUID();
+        userId = UUID.randomUUID();
         contentId = UUID.randomUUID();
-        reviewId  = UUID.randomUUID();
+        reviewId = UUID.randomUUID();
     }
 
     // ─── list() ──────────────────────────────────────────────────────────────
@@ -147,7 +147,7 @@ class ReviewServiceTest {
     }
 
     @Test
-    @DisplayName("create: leaves author null — mutation responses are always about the caller's own review")
+    @DisplayName("create: leaves author null  mutation responses are always about the caller's own review")
     void create_leavesAuthorNull() {
         CreateReviewRequest request = new CreateReviewRequest();
         request.setRating((short) 5);
@@ -282,7 +282,7 @@ class ReviewServiceTest {
 
         UpdateReviewRequest request = new UpdateReviewRequest();
         request.setRating((short) 5);
-        // body is null — should not overwrite
+        // body is null should not overwrite
 
         when(reviewRepo.findByIdAndUserId(reviewId, userId)).thenReturn(Optional.of(existing));
         when(reviewRepo.save(any(ContentReview.class))).thenReturn(existing);

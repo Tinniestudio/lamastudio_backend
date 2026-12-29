@@ -26,7 +26,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Real-DB regression test for the trg_episode_slug Postgres trigger (V58) — same rationale as
+ * Real-DB regression test for the trg_episode_slug Postgres trigger (V58) same
+ * rationale as
  * SeasonSlugTriggerTest: a pure Mockito unit test can't exercise a DB trigger.
  */
 @DataJpaTest
@@ -51,14 +52,18 @@ class EpisodeSlugTriggerTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private EpisodeRepository episodeRepository;
-    @Autowired private SeasonRepository seasonRepository;
-    @Autowired private ContentRepository contentRepository;
-    @Autowired private ContentTypeRepository contentTypeRepository;
+    @Autowired
+    private EpisodeRepository episodeRepository;
+    @Autowired
+    private SeasonRepository seasonRepository;
+    @Autowired
+    private ContentRepository contentRepository;
+    @Autowired
+    private ContentTypeRepository contentTypeRepository;
 
     private Season newSeason(int seasonNumber) {
         ContentType movieType = contentTypeRepository.findBySlug("movie")
-            .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
+                .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
         Content content = new Content();
         content.setTitle("Episode Slug Test Show " + System.nanoTime());
         content.setContentType(movieType);
@@ -109,7 +114,7 @@ class EpisodeSlugTriggerTest {
     @Test
     void differentSeasonsCanReuseTheSameEpisodeTitleWithoutCollision() {
         Season seasonA = newSeason(1);
-        Season seasonB = newSeason(1); // different content, same season number — independent scope
+        Season seasonB = newSeason(1); // different content, same season number independent scope
 
         Episode episodeA = new Episode();
         episodeA.setSeason(seasonA);

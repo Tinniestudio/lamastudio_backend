@@ -35,16 +35,20 @@ import java.util.List;
 public class MinioStorageService implements StorageService {
 
     private final S3Client s3Client;
-    // Injected already configured against the PUBLIC endpoint (see StorageServiceConfig) — AWS
-    // SigV4 signs the Host header into a presigned URL, so it must be built against the host the
-    // eventual caller will actually use, not rewritten afterward (rewriting the host post-sign
-    // invalidates the signature). presigned.url() below is therefore already the correct,
+    // Injected already configured against the PUBLIC endpoint (see
+    // StorageServiceConfig) AWS
+    // SigV4 signs the Host header into a presigned URL, so it must be built against
+    // the host the
+    // eventual caller will actually use, not rewritten afterward (rewriting the
+    // host post-sign
+    // invalidates the signature). presigned.url() below is therefore already the
+    // correct,
     // externally-usable URL as-is.
     private final S3Presigner presigner;
     private final StorageProperties props;
 
     // maxBytes is declared on the StorageService interface for caller validation.
-    // Presigned PUT URLs cannot enforce a server-side content-length-range — that
+    // Presigned PUT URLs cannot enforce a server-side content-length-range that
     // requires presigned POST (PostObjectRequest). Callers must validate file size
     // before issuing the presigned URL.
     @Override
@@ -65,10 +69,9 @@ public class MinioStorageService implements StorageService {
             log.debug("Generated presigned PUT URL for key={} ttl={}", key, ttl);
 
             return new PresignedUploadResult(
-                presigned.url().toString(),
-                key,
-                presigned.expiration()
-            );
+                    presigned.url().toString(),
+                    key,
+                    presigned.expiration());
         } catch (SdkException e) {
             throw new StorageException("Failed to generate upload URL for key=" + key, e);
         }
@@ -109,7 +112,9 @@ public class MinioStorageService implements StorageService {
             // MinIO can return 403 for missing objects depending on bucket ACL config.
             // Treat 403 as not-found; all other S3Exception codes are storage failures.
             if (e.statusCode() == 403) {
-                log.warn("objectExists: 403 on key={} (possible permission or missing-object on MinIO) — treating as not found", key);
+                log.warn(
+                        "objectExists: 403 on key={} (possible permission or missing-object on MinIO)  treating as not found",
+                        key);
                 return false;
             }
             throw new StorageException("Failed to check object existence for key=" + key, e);
@@ -148,17 +153,16 @@ public class MinioStorageService implements StorageService {
     public String uploadFile(String key, byte[] content, String contentType) {
         try {
             s3Client.putObject(
-                PutObjectRequest.builder()
-                    .bucket(props.getBucket())
-                    .key(key)
-                    .contentType(contentType)
-                    .contentLength((long) content.length)
-                    .build(),
-                RequestBody.fromBytes(content)
-            );
+                    PutObjectRequest.builder()
+                            .bucket(props.getBucket())
+                            .key(key)
+                            .contentType(contentType)
+                            .contentLength((long) content.length)
+                            .build(),
+                    RequestBody.fromBytes(content));
             String endpoint = props.getEffectivePublicEndpoint().endsWith("/")
-                ? props.getEffectivePublicEndpoint().substring(0, props.getEffectivePublicEndpoint().length() - 1)
-                : props.getEffectivePublicEndpoint();
+                    ? props.getEffectivePublicEndpoint().substring(0, props.getEffectivePublicEndpoint().length() - 1)
+                    : props.getEffectivePublicEndpoint();
             return endpoint + "/" + props.getBucket() + "/" + key;
         } catch (SdkException e) {
             throw new StorageException("Failed to upload file for key=" + key, e);
@@ -199,10 +203,14 @@ public class MinioStorageService implements StorageService {
         }
     }
 
-    // Real S3 caps a single ListParts response at 1000 parts (isTruncated/nextPartNumberMarker
-    // for more) — not handled here, since it's currently unreachable: the largest upload type
-    // (RAW_VIDEO, 10GB max per UploadConfig) at this class's 25MB part size tops out around 410
-    // parts. Revisit with real pagination if either the max file size or part size ever changes
+    // Real S3 caps a single ListParts response at 1000 parts
+    // (isTruncated/nextPartNumberMarker
+    // for more) not handled here, since it's currently unreachable: the largest
+    // upload type
+    // (RAW_VIDEO, 10GB max per UploadConfig) at this class's 25MB part size tops
+    // out around 410
+    // parts. Revisit with real pagination if either the max file size or part size
+    // ever changes
     // enough to cross that ~1000-part threshold.
     @Override
     public List<UploadedPart> listUploadedParts(String key, String uploadId) {
@@ -224,7 +232,7 @@ public class MinioStorageService implements StorageService {
     public void completeMultipartUpload(String key, String uploadId, List<CompletedPartInfo> parts) {
         try {
             // S3's CompleteMultipartUpload requires parts in strictly ascending partNumber
-            // order and returns InvalidPartOrder otherwise — sort defensively rather than
+            // order and returns InvalidPartOrder otherwise sort defensively rather than
             // trusting caller order.
             List<CompletedPart> completedParts = parts.stream()
                     .sorted(Comparator.comparingInt(CompletedPartInfo::partNumber))

@@ -12,17 +12,27 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import java.util.List;
 
 /**
- * Authenticates the Prometheus scraper hitting /actuator/prometheus via HTTP Basic, against a
- * single static credential pair from AppProperties (env-configured, not the Admin/User JWT
- * system — a scraper is a long-lived service identity, not a human session with a 15-minute
- * token). If either configured credential is blank, authentication always fails closed rather
+ * Authenticates the Prometheus scraper hitting /actuator/prometheus via HTTP
+ * Basic, against a
+ * single static credential pair from AppProperties (env-configured, not the
+ * Admin/User JWT
+ * system a scraper is a long-lived service identity, not a human session with a
+ * 15-minute
+ * token). If either configured credential is blank, authentication always fails
+ * closed rather
  * than silently matching an empty value.
  *
- * <p>Deliberately NOT a Spring-managed bean (no {@code @Component}): registering a second
- * {@code AuthenticationProvider} bean in the context — even one only wired into one chain's own
- * ProviderManager — breaks SecurityConfig's global {@code authenticationManager()} @Bean
- * (backed by {@code AuthenticationConfiguration.getAuthenticationManager()}), causing a circular
- * lookup that surfaces as a StackOverflowError on the real user login endpoint. Constructed
+ * <p>
+ * Deliberately NOT a Spring-managed bean (no {@code @Component}): registering a
+ * second
+ * {@code AuthenticationProvider} bean in the context even one only wired into
+ * one chain's own
+ * ProviderManager breaks SecurityConfig's global
+ * {@code authenticationManager()} @Bean
+ * (backed by {@code AuthenticationConfiguration.getAuthenticationManager()}),
+ * causing a circular
+ * lookup that surfaces as a StackOverflowError on the real user login endpoint.
+ * Constructed
  * directly by SecurityConfig instead, which already has AppProperties injected.
  */
 @RequiredArgsConstructor

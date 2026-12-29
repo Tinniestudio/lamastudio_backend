@@ -69,15 +69,19 @@ class CloudFrontSigningServiceTest {
         String policyCookie = service.signVideoAccess().orElseThrow().policyHeaderValue();
         String decodedPolicy = decodeCloudFrontBase64(policyCookie.substring("CloudFront-Policy=".length()));
 
-        // Trailers live under processed/trailers/* (VideoProcessingService) and must stay
-        // reachable with no cookie at all — the signed policy must never cover that path, or
-        // CloudFront's viewer restriction would also lock out anonymous trailer playback.
+        // Trailers live under processed/trailers/* (VideoProcessingService) and must
+        // stay
+        // reachable with no cookie at all the signed policy must never cover that path,
+        // or
+        // CloudFront's viewer restriction would also lock out anonymous trailer
+        // playback.
         assertThat(decodedPolicy).contains("https://cdn.tinniestudio.com/processed/main/*");
         assertThat(decodedPolicy).doesNotContain("processed/trailers");
     }
 
-    // CloudFront's custom-policy cookie uses a URL-safe Base64 variant (+/= swapped for -/_/~)
-    // rather than standard Base64 — this mirrors how a browser/CDN would decode it.
+    // CloudFront's custom-policy cookie uses a URL-safe Base64 variant (+/= swapped
+    // for -/_/~)
+    // rather than standard Base64 this mirrors how a browser/CDN would decode it.
     private String decodeCloudFrontBase64(String value) {
         String standardBase64 = value.replace('-', '+').replace('_', '=').replace('~', '/');
         return new String(Base64.getDecoder().decode(standardBase64));

@@ -5,7 +5,7 @@
 -- incremented-on-write pattern.
 ALTER TABLE contents ADD COLUMN IF NOT EXISTS watch_time_seconds BIGINT NOT NULL DEFAULT 0;
 
--- Hourly rollup. Watch-duration only (no views/completions/unique_viewers) — nothing in scope
+-- Hourly rollup. Watch-duration only (no views/completions/unique_viewers)  nothing in scope
 -- needs hour-level resolution for those, and content_analytics_daily already covers them.
 CREATE TABLE IF NOT EXISTS content_analytics_hourly (
     content_id          UUID        NOT NULL REFERENCES contents(id) ON DELETE CASCADE,

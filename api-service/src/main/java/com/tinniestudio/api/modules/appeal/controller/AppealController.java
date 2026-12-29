@@ -21,10 +21,14 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * A SUSPENDED account's JWT does not authenticate against any endpoint EXCEPT this one — see
- * JwtAuthenticationFilter, which special-cases exactly this path so a suspended user can still
- * reach it despite UserDetailsServiceImpl normally rejecting inactive accounts outright. BAN and
- * DELETED accounts remain fully blocked, matching Batch 14 #2 ("BAN, block user from total access").
+ * A SUSPENDED account's JWT does not authenticate against any endpoint EXCEPT
+ * this one see
+ * JwtAuthenticationFilter, which special-cases exactly this path so a suspended
+ * user can still
+ * reach it despite UserDetailsServiceImpl normally rejecting inactive accounts
+ * outright. BAN and
+ * DELETED accounts remain fully blocked, matching Batch 14 #2 ("BAN, block user
+ * from total access").
  */
 @Tag(name = "Appeals", description = "Suspended-account appeal submission")
 @RestController

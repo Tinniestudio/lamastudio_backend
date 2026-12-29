@@ -44,8 +44,8 @@ public class AdminContentController {
             @RequestParam(required = false) ContentStatus status,
             @PageableDefault(size = 20) Pageable pageable) {
         Page<Content> page = (status != null)
-            ? contentRepository.findByStatusOrderByCreatedAtDesc(status, pageable)
-            : contentRepository.findAllByOrderByCreatedAtDesc(pageable);
+                ? contentRepository.findByStatusOrderByCreatedAtDesc(status, pageable)
+                : contentRepository.findAllByOrderByCreatedAtDesc(pageable);
         return ResponseEntity.ok(page.map(ContentResponse::from));
     }
 
@@ -55,7 +55,7 @@ public class AdminContentController {
             @Valid @RequestBody CreateContentRequest req,
             @AuthenticationPrincipal UserDetails principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(contentService.create(req, CurrentUser.id(principal)));
+                .body(contentService.create(req, CurrentUser.id(principal)));
     }
 
     @Operation(summary = "Update content metadata")
@@ -76,7 +76,7 @@ public class AdminContentController {
         return ResponseEntity.ok(Map.of("message", "Content deleted successfully"));
     }
 
-    @Operation(summary = "Submit for review — DRAFT or REJECTED to REVIEW (resubmit clears any prior rejectionReason)")
+    @Operation(summary = "Submit for review  DRAFT or REJECTED to REVIEW (resubmit clears any prior rejectionReason)")
     @PostMapping("/{id}/submit")
     public ResponseEntity<ContentResponse> submit(
             @PathVariable UUID id,
@@ -123,8 +123,10 @@ public class AdminContentController {
     }
 
     /**
-     * update()/submit() are open to both ADMIN and PARTNER at the class level, but a partner
-     * must only be able to touch their own content — otherwise any partner can edit or resubmit
+     * update()/submit() are open to both ADMIN and PARTNER at the class level, but
+     * a partner
+     * must only be able to touch their own content otherwise any partner can edit
+     * or resubmit
      * any other partner's content by id. Admins bypass this check entirely.
      */
     private void assertOwnedByCallerOrAdmin(UUID contentId, UserDetails principal) {
@@ -132,7 +134,8 @@ public class AdminContentController {
             return;
         }
         Content content = contentRepository.findById(contentId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
         UUID callerId = CurrentUser.id(principal);
         if (!callerId.equals(content.getCreatedBy())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId);

@@ -24,10 +24,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Real-DB regression test for the trg_season_slug Postgres trigger (V57) — a pure Mockito unit
- * test can't verify DB-trigger behavior since mocking SeasonRepository.save() never executes real
- * SQL. Uses @DataJpaTest (JPA slice only) rather than @SpringBootTest so this doesn't depend on
- * beans unrelated to persistence (e.g. StorageService) being wired — same rationale as
+ * Real-DB regression test for the trg_season_slug Postgres trigger (V57) a pure
+ * Mockito unit
+ * test can't verify DB-trigger behavior since mocking SeasonRepository.save()
+ * never executes real
+ * SQL. Uses @DataJpaTest (JPA slice only) rather than @SpringBootTest so this
+ * doesn't depend on
+ * beans unrelated to persistence (e.g. StorageService) being wired same
+ * rationale as
  * ContentSpecificationsTest.
  */
 @DataJpaTest
@@ -52,13 +56,16 @@ class SeasonSlugTriggerTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private SeasonRepository seasonRepository;
-    @Autowired private ContentRepository contentRepository;
-    @Autowired private ContentTypeRepository contentTypeRepository;
+    @Autowired
+    private SeasonRepository seasonRepository;
+    @Autowired
+    private ContentRepository contentRepository;
+    @Autowired
+    private ContentTypeRepository contentTypeRepository;
 
     private Content newContent(String title) {
         ContentType movieType = contentTypeRepository.findBySlug("movie")
-            .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
+                .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
         Content content = new Content();
         content.setTitle(title);
         content.setContentType(movieType);

@@ -45,19 +45,31 @@ import static org.mockito.Mockito.*;
 @DisplayName("UploadService")
 class UploadServiceTest {
 
-    @Mock UploadSessionRepository uploadSessionRepository;
-    @Mock MediaFileRepository mediaFileRepository;
-    @Mock VideoAssetRepository videoAssetRepository;
-    @Mock SubtitleRepository subtitleRepository;
-    @Mock StorageService storageService;
-    @Mock QueuePublisher queuePublisher;
-    @Mock UploadConfig uploadConfig;
-    @Mock AppProperties appProperties;
-    @Mock ContentRepository contentRepository;
-    @Mock SeasonRepository seasonRepository;
-    @Mock EpisodeRepository episodeRepository;
+    @Mock
+    UploadSessionRepository uploadSessionRepository;
+    @Mock
+    MediaFileRepository mediaFileRepository;
+    @Mock
+    VideoAssetRepository videoAssetRepository;
+    @Mock
+    SubtitleRepository subtitleRepository;
+    @Mock
+    StorageService storageService;
+    @Mock
+    QueuePublisher queuePublisher;
+    @Mock
+    UploadConfig uploadConfig;
+    @Mock
+    AppProperties appProperties;
+    @Mock
+    ContentRepository contentRepository;
+    @Mock
+    SeasonRepository seasonRepository;
+    @Mock
+    EpisodeRepository episodeRepository;
 
-    @InjectMocks UploadService uploadService;
+    @InjectMocks
+    UploadService uploadService;
 
     private final UUID userId = UUID.randomUUID();
     private final UUID targetId = UUID.randomUUID();
@@ -84,26 +96,34 @@ class UploadServiceTest {
 
     // ── createSession ────────────────────────────────────────────────────────
 
-    @Nested @DisplayName("createSession()")
+    @Nested
+    @DisplayName("createSession()")
     class CreateSessionTests {
 
-        // NOTE: this test originally used RAW_VIDEO here, exercising the single-PUT flow. Task 8
-        // (the RAW_VIDEO/TRAILER multipart branch below) made that premise impossible — RAW_VIDEO
-        // now always goes through createMultipartSession(), never generateUploadUrl(). Switched to
-        // PARTNER_LOGO so this test keeps covering the single-PUT response shape (sessionId,
-        // storageKey, expiresAt) that the newer, narrower thumbnailStaysSinglePut() test doesn't
+        // NOTE: this test originally used RAW_VIDEO here, exercising the single-PUT
+        // flow. Task 8
+        // (the RAW_VIDEO/TRAILER multipart branch below) made that premise impossible
+        // RAW_VIDEO
+        // now always goes through createMultipartSession(), never generateUploadUrl().
+        // Switched to
+        // PARTNER_LOGO so this test keeps covering the single-PUT response shape
+        // (sessionId,
+        // storageKey, expiresAt) that the newer, narrower thumbnailStaysSinglePut()
+        // test doesn't
         // assert on. RAW_VIDEO's own (multipart) coverage now lives in
         // createsMultipartSessionForRawVideo() below.
-        @Test @DisplayName("returns presigned URL response for valid PARTNER_LOGO request")
+        @Test
+        @DisplayName("returns presigned URL response for valid PARTNER_LOGO request")
         void createsSessionForPartnerLogo() {
             var req = new CreateUploadSessionRequest(
-                UploadType.PARTNER_LOGO, TargetEntityType.CONTENT, targetId,
-                "logo.jpg", "image/jpeg", 1_000_000L);
+                    UploadType.PARTNER_LOGO, TargetEntityType.CONTENT, targetId,
+                    "logo.jpg", "image/jpeg", 1_000_000L);
             when(uploadConfig.isMimeTypeAllowed(UploadType.PARTNER_LOGO, "image/jpeg")).thenReturn(true);
             when(uploadConfig.getMaxBytes(UploadType.PARTNER_LOGO)).thenReturn(5_242_880L);
             Instant expiry = Instant.now().plusSeconds(1800);
             when(storageService.generateUploadUrl(any(), eq("image/jpeg"), anyLong(), any()))
-                .thenReturn(new PresignedUploadResult("https://minio/upload", "partner-logos/uuid/logo.jpg", expiry));
+                    .thenReturn(
+                            new PresignedUploadResult("https://minio/upload", "partner-logos/uuid/logo.jpg", expiry));
             when(uploadSessionRepository.save(any())).thenAnswer(inv -> {
                 UploadSession s = inv.getArgument(0);
                 s.setId(UUID.randomUUID());
@@ -118,39 +138,43 @@ class UploadServiceTest {
             assertThat(result.sessionId()).isNotNull();
         }
 
-        @Test @DisplayName("throws 400 when MIME type not allowed")
+        @Test
+        @DisplayName("throws 400 when MIME type not allowed")
         void throws400OnDisallowedMimeType() {
             var req = new CreateUploadSessionRequest(
-                UploadType.THUMBNAIL, null, null, "video.mp4", "video/mp4", 1_000_000L);
+                    UploadType.THUMBNAIL, null, null, "video.mp4", "video/mp4", 1_000_000L);
             when(uploadConfig.isMimeTypeAllowed(UploadType.THUMBNAIL, "video/mp4")).thenReturn(false);
 
             assertThatThrownBy(() -> uploadService.createSession(userId, req))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
         }
 
-        @Test @DisplayName("throws 400 when file size exceeds maximum")
+        @Test
+        @DisplayName("throws 400 when file size exceeds maximum")
         void throws400OnFileSizeExceeded() {
             var req = new CreateUploadSessionRequest(
-                UploadType.THUMBNAIL, null, null, "large.jpg", "image/jpeg", 100_000_000L);
+                    UploadType.THUMBNAIL, null, null, "large.jpg", "image/jpeg", 100_000_000L);
             when(uploadConfig.isMimeTypeAllowed(UploadType.THUMBNAIL, "image/jpeg")).thenReturn(true);
             when(uploadConfig.getMaxBytes(UploadType.THUMBNAIL)).thenReturn(10_485_760L);
 
             assertThatThrownBy(() -> uploadService.createSession(userId, req))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
         }
 
-        @Test @DisplayName("sanitizes a path-traversal extension instead of injecting it into the storage key")
+        @Test
+        @DisplayName("sanitizes a path-traversal extension instead of injecting it into the storage key")
         void sanitizesMaliciousExtension() {
             var req = new CreateUploadSessionRequest(
-                UploadType.THUMBNAIL, TargetEntityType.CONTENT, targetId,
-                "a.png/../../../evil-prefix/x", "image/png", 1_000L);
+                    UploadType.THUMBNAIL, TargetEntityType.CONTENT, targetId,
+                    "a.png/../../../evil-prefix/x", "image/png", 1_000L);
             when(uploadConfig.isMimeTypeAllowed(UploadType.THUMBNAIL, "image/png")).thenReturn(true);
             when(uploadConfig.getMaxBytes(UploadType.THUMBNAIL)).thenReturn(10_485_760L);
             ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
             when(storageService.generateUploadUrl(keyCaptor.capture(), eq("image/png"), anyLong(), any()))
-                .thenReturn(new PresignedUploadResult("https://minio/upload", "thumbnails/uuid/uuid.bin", Instant.now().plusSeconds(1800)));
+                    .thenReturn(new PresignedUploadResult("https://minio/upload", "thumbnails/uuid/uuid.bin",
+                            Instant.now().plusSeconds(1800)));
             when(uploadSessionRepository.save(any())).thenAnswer(inv -> {
                 UploadSession s = inv.getArgument(0);
                 s.setId(UUID.randomUUID());
@@ -165,16 +189,18 @@ class UploadServiceTest {
             assertThat(generatedKey.chars().filter(c -> c == '/').count()).isEqualTo(2);
         }
 
-        @Test @DisplayName("falls back to 'bin' extension when the filename has no valid extension")
+        @Test
+        @DisplayName("falls back to 'bin' extension when the filename has no valid extension")
         void fallsBackToBinExtension() {
             var req = new CreateUploadSessionRequest(
-                UploadType.THUMBNAIL, TargetEntityType.CONTENT, targetId,
-                "no-extension-at-all", "image/png", 1_000L);
+                    UploadType.THUMBNAIL, TargetEntityType.CONTENT, targetId,
+                    "no-extension-at-all", "image/png", 1_000L);
             when(uploadConfig.isMimeTypeAllowed(UploadType.THUMBNAIL, "image/png")).thenReturn(true);
             when(uploadConfig.getMaxBytes(UploadType.THUMBNAIL)).thenReturn(10_485_760L);
             ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
             when(storageService.generateUploadUrl(keyCaptor.capture(), eq("image/png"), anyLong(), any()))
-                .thenReturn(new PresignedUploadResult("https://minio/upload", "thumbnails/uuid/uuid.bin", Instant.now().plusSeconds(1800)));
+                    .thenReturn(new PresignedUploadResult("https://minio/upload", "thumbnails/uuid/uuid.bin",
+                            Instant.now().plusSeconds(1800)));
             when(uploadSessionRepository.save(any())).thenAnswer(inv -> {
                 UploadSession s = inv.getArgument(0);
                 s.setId(UUID.randomUUID());
@@ -186,15 +212,16 @@ class UploadServiceTest {
             assertThat(keyCaptor.getValue()).endsWith(".bin");
         }
 
-        @Test @DisplayName("RAW_VIDEO initiates a multipart upload instead of a single presigned PUT")
+        @Test
+        @DisplayName("RAW_VIDEO initiates a multipart upload instead of a single presigned PUT")
         void createsMultipartSessionForRawVideo() {
             var req = new CreateUploadSessionRequest(
-                UploadType.RAW_VIDEO, TargetEntityType.CONTENT, targetId,
-                "movie.mp4", "video/mp4", 100_000_000L); // ~100MB -> 4 parts at 25MB
+                    UploadType.RAW_VIDEO, TargetEntityType.CONTENT, targetId,
+                    "movie.mp4", "video/mp4", 100_000_000L); // ~100MB -> 4 parts at 25MB
             when(uploadConfig.isMimeTypeAllowed(UploadType.RAW_VIDEO, "video/mp4")).thenReturn(true);
             when(uploadConfig.getMaxBytes(UploadType.RAW_VIDEO)).thenReturn(10_737_418_240L);
             when(storageService.initiateMultipartUpload(any(), eq("video/mp4")))
-                .thenReturn(new MultipartUploadHandle("s3-upload-id"));
+                    .thenReturn(new MultipartUploadHandle("s3-upload-id"));
             when(uploadSessionRepository.save(any())).thenAnswer(inv -> {
                 UploadSession s = inv.getArgument(0);
                 s.setId(UUID.randomUUID());
@@ -212,15 +239,17 @@ class UploadServiceTest {
             verify(storageService, never()).generateUploadUrl(any(), any(), anyLong(), any());
         }
 
-        @Test @DisplayName("THUMBNAIL still uses the single-PUT flow, unaffected by the RAW_VIDEO/TRAILER multipart branch")
+        @Test
+        @DisplayName("THUMBNAIL still uses the single-PUT flow, unaffected by the RAW_VIDEO/TRAILER multipart branch")
         void thumbnailStaysSinglePut() {
             var req = new CreateUploadSessionRequest(
-                UploadType.THUMBNAIL, TargetEntityType.CONTENT, targetId,
-                "poster.jpg", "image/jpeg", 500_000L);
+                    UploadType.THUMBNAIL, TargetEntityType.CONTENT, targetId,
+                    "poster.jpg", "image/jpeg", 500_000L);
             when(uploadConfig.isMimeTypeAllowed(UploadType.THUMBNAIL, "image/jpeg")).thenReturn(true);
             when(uploadConfig.getMaxBytes(UploadType.THUMBNAIL)).thenReturn(10_485_760L);
             when(storageService.generateUploadUrl(any(), eq("image/jpeg"), anyLong(), any()))
-                .thenReturn(new PresignedUploadResult("https://minio/upload", "thumbnails/uuid/uuid.jpg", Instant.now().plusSeconds(1800)));
+                    .thenReturn(new PresignedUploadResult("https://minio/upload", "thumbnails/uuid/uuid.jpg",
+                            Instant.now().plusSeconds(1800)));
             when(uploadSessionRepository.save(any())).thenAnswer(inv -> {
                 UploadSession s = inv.getArgument(0);
                 s.setId(UUID.randomUUID());
@@ -239,10 +268,12 @@ class UploadServiceTest {
 
     // ── completeSession ──────────────────────────────────────────────────────
 
-    @Nested @DisplayName("completeSession()")
+    @Nested
+    @DisplayName("completeSession()")
     class CompleteSessionTests {
 
-        @Test @DisplayName("completes THUMBNAIL session without creating VideoAsset or publishing")
+        @Test
+        @DisplayName("completes THUMBNAIL session without creating VideoAsset or publishing")
         void completesThumbnailSession() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "thumbnails/uuid/thumb.jpg");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
@@ -261,7 +292,8 @@ class UploadServiceTest {
             verify(queuePublisher, never()).publish(any(), any(), any());
         }
 
-        @Test @DisplayName("returns a non-null cdnUrl for THUMBNAIL completion")
+        @Test
+        @DisplayName("returns a non-null cdnUrl for THUMBNAIL completion")
         void completesThumbnailSession_returnsCdnUrl() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "thumbnails/uuid/thumb.jpg");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
@@ -278,7 +310,8 @@ class UploadServiceTest {
             assertThat(result.cdnUrl()).isEqualTo("https://cdn.test/thumbnails/uuid/thumb.jpg");
         }
 
-        @Test @DisplayName("persists the storage-measured size, not the client-declared expectedMaxSizeBytes")
+        @Test
+        @DisplayName("persists the storage-measured size, not the client-declared expectedMaxSizeBytes")
         void persistsStorageMeasuredSizeNotClientDeclaredSize() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "thumbnails/uuid/thumb.jpg");
             session.setExpectedMaxSizeBytes(999_999_999L); // client lied about the size up front
@@ -298,7 +331,8 @@ class UploadServiceTest {
             assertThat(captor.getValue().getFileSizeBytes()).isEqualTo(4_096L);
         }
 
-        @Test @DisplayName("completes RAW_VIDEO session, creates VideoAsset, publishes to queue")
+        @Test
+        @DisplayName("completes RAW_VIDEO session, creates VideoAsset, publishes to queue")
         void completesRawVideoAndPublishesToQueue() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
@@ -321,7 +355,8 @@ class UploadServiceTest {
             verify(queuePublisher).publish(eq("media.video.process"), eq("VIDEO_PROCESSING_JOB"), any());
         }
 
-        @Test @DisplayName("completes TRAILER session, sets VideoAssetType.TRAILER, publishes to queue")
+        @Test
+        @DisplayName("completes TRAILER session, sets VideoAssetType.TRAILER, publishes to queue")
         void completesTrailerAndPublishesToQueue() {
             UploadSession session = pendingSession(UploadType.TRAILER, "raw/trailers/uuid/original.mp4");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
@@ -347,61 +382,67 @@ class UploadServiceTest {
             verify(queuePublisher).publish(eq("media.video.process"), eq("VIDEO_PROCESSING_JOB"), any());
         }
 
-        @Test @DisplayName("throws 404 when session not found")
+        @Test
+        @DisplayName("throws 404 when session not found")
         void throws404WhenSessionNotFound() {
             UUID id = UUID.randomUUID();
             when(uploadSessionRepository.findById(id)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, id, null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
         }
 
-        @Test @DisplayName("throws 403 when session belongs to different user")
+        @Test
+        @DisplayName("throws 403 when session belongs to different user")
         void throws403WhenWrongUser() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "key");
             session.setUserId(UUID.randomUUID()); // different user
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
         }
 
-        @Test @DisplayName("throws 422 when session already completed")
+        @Test
+        @DisplayName("throws 422 when session already completed")
         void throws422WhenAlreadyCompleted() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "key");
             session.setUploadStatus(UploadStatus.COMPLETED);
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        @Test @DisplayName("throws 422 when session is expired")
+        @Test
+        @DisplayName("throws 422 when session is expired")
         void throws422WhenExpired() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "key");
             session.setExpiresAt(Instant.now().minusSeconds(60));
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        @Test @DisplayName("throws 422 when object not found in storage")
+        @Test
+        @DisplayName("throws 422 when object not found in storage")
         void throws422WhenObjectMissingFromStorage() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "thumbnails/uuid/thumb.jpg");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
             when(storageService.objectExists("thumbnails/uuid/thumb.jpg")).thenReturn(false);
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        @Test @DisplayName("completes a multipart RAW_VIDEO session via storageService.completeMultipartUpload, not objectExists/getObjectSize")
+        @Test
+        @DisplayName("completes a multipart RAW_VIDEO session via storageService.completeMultipartUpload, not objectExists/getObjectSize")
         void completesMultipartSession() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
@@ -430,7 +471,8 @@ class UploadServiceTest {
             verify(queuePublisher).publish(eq("media.video.process"), eq("VIDEO_PROCESSING_JOB"), any());
         }
 
-        @Test @DisplayName("completes a multipart session even when getObjectSize fails after S3 assembly already succeeded")
+        @Test
+        @DisplayName("completes a multipart session even when getObjectSize fails after S3 assembly already succeeded")
         void completesMultipartSessionEvenWhenGetObjectSizeFailsAfterS3AssemblySucceeds() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
@@ -446,11 +488,14 @@ class UploadServiceTest {
                 return a;
             });
             when(uploadSessionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            // completeMultipartUpload succeeds (S3 has already assembled the object and invalidated
-            // the multipart uploadId at this point) but the subsequent getObjectSize call fails —
+            // completeMultipartUpload succeeds (S3 has already assembled the object and
+            // invalidated
+            // the multipart uploadId at this point) but the subsequent getObjectSize call
+            // fails
             // this must NOT surface as a "please retry" 503, since retrying would re-call
             // completeMultipartUpload() with a now-invalid uploadId and fail forever.
-            when(storageService.getObjectSize("raw/uuid/original.mp4")).thenThrow(new RuntimeException("transient S3 error"));
+            when(storageService.getObjectSize("raw/uuid/original.mp4"))
+                    .thenThrow(new RuntimeException("transient S3 error"));
 
             var parts = java.util.List.of(new CompletedPartInfo(1, "etag-1"), new CompletedPartInfo(2, "etag-2"));
             var body = new CompleteUploadRequest(null, null, null, parts);
@@ -461,20 +506,23 @@ class UploadServiceTest {
             assertThat(result.videoAssetId()).isNotNull();
         }
 
-        @Test @DisplayName("throws 400 when completing a multipart session without a parts list")
+        @Test
+        @DisplayName("throws 400 when completing a multipart session without a parts list")
         void throws400WhenMultipartCompleteMissingParts() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
         }
 
-        // ── SUBTITLE completion: persists a Subtitle row (Batch 15 gap — was previously dead) ──
+        // ── SUBTITLE completion: persists a Subtitle row (Batch 15 gap was previously
+        // dead) ──
 
-        @Test @DisplayName("completes SUBTITLE session by creating a Subtitle row attached to the target VideoAsset")
+        @Test
+        @DisplayName("completes SUBTITLE session by creating a Subtitle row attached to the target VideoAsset")
         void completesSubtitleSession_createsSubtitleRow() {
             UUID videoAssetId = UUID.randomUUID();
             UploadSession session = pendingSession(UploadType.SUBTITLE, "subtitles/" + videoAssetId + "/uuid.vtt");
@@ -514,7 +562,8 @@ class UploadServiceTest {
             assertThat(saved.getFileUrl()).isEqualTo("https://cdn.test/" + session.getStorageKey());
         }
 
-        @Test @DisplayName("throws 400 when completing a SUBTITLE session without languageCode")
+        @Test
+        @DisplayName("throws 400 when completing a SUBTITLE session without languageCode")
         void completesSubtitleSession_missingLanguageCode_throws400() {
             UUID videoAssetId = UUID.randomUUID();
             UploadSession session = pendingSession(UploadType.SUBTITLE, "subtitles/" + videoAssetId + "/uuid.vtt");
@@ -529,12 +578,13 @@ class UploadServiceTest {
             when(uploadSessionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.BAD_REQUEST);
             verify(subtitleRepository, never()).save(any());
         }
 
-        @Test @DisplayName("throws 404 when completing a SUBTITLE session whose target VideoAsset doesn't exist")
+        @Test
+        @DisplayName("throws 404 when completing a SUBTITLE session whose target VideoAsset doesn't exist")
         void completesSubtitleSession_missingVideoAsset_throws404() {
             UUID videoAssetId = UUID.randomUUID();
             UploadSession session = pendingSession(UploadType.SUBTITLE, "subtitles/" + videoAssetId + "/uuid.vtt");
@@ -551,14 +601,17 @@ class UploadServiceTest {
 
             assertThatThrownBy(() -> uploadService.completeSession(
                     userId, session.getId(), new CompleteUploadRequest("en", null, null, null)))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
         }
 
-        @Test @DisplayName("throws 404 (IDOR guard) when the caller doesn't own the target VideoAsset")
+        @Test
+        @DisplayName("throws 404 (IDOR guard) when the caller doesn't own the target VideoAsset")
         void completesSubtitleSession_targetAssetOwnedByAnotherUser_throws404() {
-            // UploadController has no PARTNER-role restriction — any authenticated user can call
-            // it — so without this check any user could attach a subtitle to a video asset they
+            // UploadController has no PARTNER-role restriction any authenticated user can
+            // call
+            // it so without this check any user could attach a subtitle to a video asset
+            // they
             // don't own just by supplying its UUID as targetEntityId.
             UUID videoAssetId = UUID.randomUUID();
             UploadSession session = pendingSession(UploadType.SUBTITLE, "subtitles/" + videoAssetId + "/uuid.vtt");
@@ -579,15 +632,16 @@ class UploadServiceTest {
 
             assertThatThrownBy(() -> uploadService.completeSession(
                     userId, session.getId(), new CompleteUploadRequest("en", null, null, null)))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
             verify(subtitleRepository, never()).save(any());
         }
     }
 
     // ── video-to-content/season/episode linking (completeSession) ─────────────
 
-    @Nested @DisplayName("completeSession() — video linking")
+    @Nested
+    @DisplayName("completeSession()  video linking")
     class VideoLinkingTests {
 
         private Content contentOwnedByCaller() {
@@ -597,7 +651,8 @@ class UploadServiceTest {
             return c;
         }
 
-        @Test @DisplayName("links VideoAsset.content when targetEntityType is CONTENT and caller owns it")
+        @Test
+        @DisplayName("links VideoAsset.content when targetEntityType is CONTENT and caller owns it")
         void linksContentWhenOwned() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setTargetEntityType(TargetEntityType.CONTENT);
@@ -626,7 +681,8 @@ class UploadServiceTest {
             assertThat(captor.getValue().getEpisode()).isNull();
         }
 
-        @Test @DisplayName("throws 404 when targetEntityType is CONTENT but caller doesn't own it")
+        @Test
+        @DisplayName("throws 404 when targetEntityType is CONTENT but caller doesn't own it")
         void throws404WhenContentNotOwned() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setTargetEntityType(TargetEntityType.CONTENT);
@@ -639,12 +695,13 @@ class UploadServiceTest {
             when(contentRepository.findById(targetId)).thenReturn(Optional.of(content));
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
             verify(videoAssetRepository, never()).save(any());
         }
 
-        @Test @DisplayName("throws 404 when targetEntityType is CONTENT but the content doesn't exist")
+        @Test
+        @DisplayName("throws 404 when targetEntityType is CONTENT but the content doesn't exist")
         void throws404WhenContentMissing() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setTargetEntityType(TargetEntityType.CONTENT);
@@ -654,11 +711,12 @@ class UploadServiceTest {
             when(contentRepository.findById(targetId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
         }
 
-        @Test @DisplayName("links VideoAsset.season AND .content (denormalized) when targetEntityType is SEASON and caller owns the parent content")
+        @Test
+        @DisplayName("links VideoAsset.season AND .content (denormalized) when targetEntityType is SEASON and caller owns the parent content")
         void linksSeasonAndDenormalizedContentWhenOwned() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             UUID seasonId = UUID.randomUUID();
@@ -690,7 +748,8 @@ class UploadServiceTest {
             assertThat(captor.getValue().getContent()).isSameAs(content);
         }
 
-        @Test @DisplayName("links VideoAsset.episode AND .content (denormalized, via episode->season->content) when targetEntityType is EPISODE and caller owns the parent content")
+        @Test
+        @DisplayName("links VideoAsset.episode AND .content (denormalized, via episode->season->content) when targetEntityType is EPISODE and caller owns the parent content")
         void linksEpisodeAndDenormalizedContentWhenOwned() {
             UploadSession session = pendingSession(UploadType.TRAILER, "raw/trailers/uuid/original.mp4");
             UUID episodeId = UUID.randomUUID();
@@ -724,7 +783,8 @@ class UploadServiceTest {
             assertThat(captor.getValue().getContent()).isSameAs(content);
         }
 
-        @Test @DisplayName("throws 404 when targetEntityType is EPISODE but caller doesn't own the parent content")
+        @Test
+        @DisplayName("throws 404 when targetEntityType is EPISODE but caller doesn't own the parent content")
         void throws404WhenEpisodeParentNotOwned() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             UUID episodeId = UUID.randomUUID();
@@ -742,15 +802,17 @@ class UploadServiceTest {
             when(episodeRepository.findById(episodeId)).thenReturn(Optional.of(episode));
 
             assertThatThrownBy(() -> uploadService.completeSession(userId, session.getId(), null))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
             verify(videoAssetRepository, never()).save(any());
         }
 
-        @Test @DisplayName("does not attempt any link when targetEntityType is null (existing untargeted-upload behavior preserved)")
+        @Test
+        @DisplayName("does not attempt any link when targetEntityType is null (existing untargeted-upload behavior preserved)")
         void noLinkWhenTargetEntityTypeNull() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
-            // targetEntityType left null, matching the two pre-existing tests in CompleteSessionTests
+            // targetEntityType left null, matching the two pre-existing tests in
+            // CompleteSessionTests
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
             when(storageService.objectExists("raw/uuid/original.mp4")).thenReturn(true);
             when(mediaFileRepository.save(any())).thenAnswer(inv -> {
@@ -775,10 +837,12 @@ class UploadServiceTest {
 
     // ── getStatus ────────────────────────────────────────────────────────────
 
-    @Nested @DisplayName("getStatus()")
+    @Nested
+    @DisplayName("getStatus()")
     class GetStatusTests {
 
-        @Test @DisplayName("returns session and null processingStatus for THUMBNAIL")
+        @Test
+        @DisplayName("returns session and null processingStatus for THUMBNAIL")
         void returnsStatusForThumbnailSession() {
             UploadSession session = new UploadSession();
             session.setId(UUID.randomUUID());
@@ -794,7 +858,8 @@ class UploadServiceTest {
             assertThat(result.processingStatus()).isNull();
         }
 
-        @Test @DisplayName("throws 403 when session belongs to different user")
+        @Test
+        @DisplayName("throws 403 when session belongs to different user")
         void throws403WhenWrongUser() {
             UploadSession session = new UploadSession();
             session.setId(UUID.randomUUID());
@@ -802,30 +867,34 @@ class UploadServiceTest {
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.getStatus(userId, session.getId()))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
         }
     }
 
     // ── multipart part-URL / list-parts / active-session lookup ───────────────
 
-    @Nested @DisplayName("multipart helpers")
+    @Nested
+    @DisplayName("multipart helpers")
     class MultipartHelperTests {
 
-        @Test @DisplayName("getPartUploadUrl returns a freshly-signed URL for a PENDING multipart session owned by the caller")
+        @Test
+        @DisplayName("getPartUploadUrl returns a freshly-signed URL for a PENDING multipart session owned by the caller")
         void returnsPartUploadUrl() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
-            when(storageService.generatePartUploadUrl("raw/uuid/original.mp4", "s3-upload-id", 2, UploadConfig.PRESIGNED_URL_TTL))
-                .thenReturn("https://minio/part-2");
+            when(storageService.generatePartUploadUrl("raw/uuid/original.mp4", "s3-upload-id", 2,
+                    UploadConfig.PRESIGNED_URL_TTL))
+                    .thenReturn("https://minio/part-2");
 
             PartUploadUrlResponse result = uploadService.getPartUploadUrl(userId, session.getId(), 2);
 
             assertThat(result.url()).isEqualTo("https://minio/part-2");
         }
 
-        @Test @DisplayName("getPartUploadUrl throws 403 when the session belongs to a different user")
+        @Test
+        @DisplayName("getPartUploadUrl throws 403 when the session belongs to a different user")
         void getPartUploadUrlThrows403WhenWrongUser() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
@@ -833,21 +902,23 @@ class UploadServiceTest {
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.getPartUploadUrl(userId, session.getId(), 1))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
         }
 
-        @Test @DisplayName("getPartUploadUrl throws 422 when the session isn't multipart")
+        @Test
+        @DisplayName("getPartUploadUrl throws 422 when the session isn't multipart")
         void getPartUploadUrlThrows422WhenNotMultipart() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "thumbnails/uuid/thumb.jpg");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.getPartUploadUrl(userId, session.getId(), 1))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        @Test @DisplayName("getPartUploadUrl throws 422 when the session is already COMPLETED")
+        @Test
+        @DisplayName("getPartUploadUrl throws 422 when the session is already COMPLETED")
         void getPartUploadUrlThrows422WhenAlreadyCompleted() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
@@ -855,17 +926,19 @@ class UploadServiceTest {
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.getPartUploadUrl(userId, session.getId(), 1))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        @Test @DisplayName("listUploadedParts maps storage's part list to UploadedPartResponse for the owning caller")
+        @Test
+        @DisplayName("listUploadedParts maps storage's part list to UploadedPartResponse for the owning caller")
         void listsUploadedParts() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
             when(storageService.listUploadedParts("raw/uuid/original.mp4", "s3-upload-id"))
-                .thenReturn(java.util.List.of(new com.tinniestudio.api.shared.storage.UploadedPart(1, "etag-1", 1000L)));
+                    .thenReturn(java.util.List
+                            .of(new com.tinniestudio.api.shared.storage.UploadedPart(1, "etag-1", 1000L)));
 
             var result = uploadService.listUploadedParts(userId, session.getId());
 
@@ -874,7 +947,8 @@ class UploadServiceTest {
             assertThat(result.get(0).eTag()).isEqualTo("etag-1");
         }
 
-        @Test @DisplayName("listUploadedParts throws 403 when the session belongs to a different user")
+        @Test
+        @DisplayName("listUploadedParts throws 403 when the session belongs to a different user")
         void listUploadedPartsThrows403WhenWrongUser() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
@@ -882,21 +956,23 @@ class UploadServiceTest {
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.listUploadedParts(userId, session.getId()))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.FORBIDDEN);
         }
 
-        @Test @DisplayName("listUploadedParts throws 422 when the session isn't multipart")
+        @Test
+        @DisplayName("listUploadedParts throws 422 when the session isn't multipart")
         void listUploadedPartsThrows422WhenNotMultipart() {
             UploadSession session = pendingSession(UploadType.THUMBNAIL, "thumbnails/uuid/thumb.jpg");
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.listUploadedParts(userId, session.getId()))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        @Test @DisplayName("listUploadedParts throws 422 when the session is already COMPLETED")
+        @Test
+        @DisplayName("listUploadedParts throws 422 when the session is already COMPLETED")
         void listUploadedPartsThrows422WhenAlreadyCompleted() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setMultipartUploadId("s3-upload-id");
@@ -904,11 +980,12 @@ class UploadServiceTest {
             when(uploadSessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
 
             assertThatThrownBy(() -> uploadService.listUploadedParts(userId, session.getId()))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isInstanceOf(ResponseStatusException.class)
+                    .extracting("status").isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        @Test @DisplayName("findActiveSession returns the most recent matching PENDING session, mapped to UploadSessionResponse")
+        @Test
+        @DisplayName("findActiveSession returns the most recent matching PENDING session, mapped to UploadSessionResponse")
         void findsActiveSession() {
             UploadSession session = pendingSession(UploadType.RAW_VIDEO, "raw/uuid/original.mp4");
             session.setTargetEntityType(TargetEntityType.CONTENT);
@@ -919,9 +996,10 @@ class UploadServiceTest {
             session.setOriginalFilename("movie.mp4");
             when(uploadSessionRepository.findActiveSessions(
                     eq(userId), eq(TargetEntityType.CONTENT), eq(targetId), eq(UploadType.RAW_VIDEO), any()))
-                .thenReturn(java.util.List.of(session));
+                    .thenReturn(java.util.List.of(session));
 
-            var result = uploadService.findActiveSession(userId, TargetEntityType.CONTENT, targetId, UploadType.RAW_VIDEO);
+            var result = uploadService.findActiveSession(userId, TargetEntityType.CONTENT, targetId,
+                    UploadType.RAW_VIDEO);
 
             assertThat(result).isPresent();
             assertThat(result.get().sessionId()).isEqualTo(session.getId());
@@ -930,12 +1008,14 @@ class UploadServiceTest {
             assertThat(result.get().expectedMaxSizeBytes()).isEqualTo(100_000_000L);
         }
 
-        @Test @DisplayName("findActiveSession returns empty when none exists")
+        @Test
+        @DisplayName("findActiveSession returns empty when none exists")
         void findsNoActiveSession() {
             when(uploadSessionRepository.findActiveSessions(any(), any(), any(), any(), any()))
-                .thenReturn(java.util.List.of());
+                    .thenReturn(java.util.List.of());
 
-            var result = uploadService.findActiveSession(userId, TargetEntityType.CONTENT, targetId, UploadType.RAW_VIDEO);
+            var result = uploadService.findActiveSession(userId, TargetEntityType.CONTENT, targetId,
+                    UploadType.RAW_VIDEO);
 
             assertThat(result).isEmpty();
         }

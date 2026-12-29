@@ -36,7 +36,8 @@ public class SeasonService {
     @Transactional(readOnly = true)
     public List<SeasonResponse> listByContent(UUID contentId) {
         Content content = contentRepository.findById(contentId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
         if (content.getStatus() != ContentStatus.PUBLISHED) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId);
         }
@@ -47,7 +48,7 @@ public class SeasonService {
     @Transactional(readOnly = true)
     public SeasonResponse getById(UUID contentId, UUID id) {
         Season season = seasonRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
         if (!season.getContent().getId().equals(contentId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id);
         }
@@ -60,7 +61,8 @@ public class SeasonService {
     @Transactional(readOnly = true)
     public List<SeasonResponse> listByContentForOwnerOrAdmin(UUID contentId, UserDetails principal) {
         Content content = contentRepository.findById(contentId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
         assertOwnedByCallerOrAdmin(content, principal);
         return seasonRepository.findByContentIdOrderBySeasonNumberAsc(contentId)
                 .stream().map(SeasonResponse::from).toList();
@@ -69,7 +71,7 @@ public class SeasonService {
     @Transactional(readOnly = true)
     public SeasonResponse getByIdForOwnerOrAdmin(UUID contentId, UUID id, UserDetails principal) {
         Season season = seasonRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
         if (!season.getContent().getId().equals(contentId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id);
         }
@@ -80,18 +82,20 @@ public class SeasonService {
     @Transactional
     public SeasonResponse create(UUID contentId, CreateSeasonRequest req, UserDetails principal) {
         Content content = contentRepository.findById(contentId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Content not found: " + contentId));
         assertOwnedByCallerOrAdmin(content, principal);
         if (content.getContentType().getStructuralKind() != StructuralKind.MULTI_EPISODE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Cannot add seasons to content whose type is not multi-episode: " + content.getContentType().getName());
+                    "Cannot add seasons to content whose type is not multi-episode: "
+                            + content.getContentType().getName());
         }
 
         int seasonNumber;
         if (req.seasonNumber() != null) {
             if (seasonRepository.existsByContentIdAndSeasonNumber(contentId, req.seasonNumber())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Season number " + req.seasonNumber() + " already exists for this content");
+                        "Season number " + req.seasonNumber() + " already exists for this content");
             }
             seasonNumber = req.seasonNumber();
         } else {
@@ -116,31 +120,38 @@ public class SeasonService {
             return SeasonResponse.from(saved);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Season number " + seasonNumber + " already exists for this content");
+                    "Season number " + seasonNumber + " already exists for this content");
         }
     }
 
     /**
-     * Best-effort: a queue publish failure must never fail the admin's create action itself.
-     * Fires only when the parent is already PUBLISHED — a season/episode added to a title that
-     * isn't published yet is covered by the whole-title CONTENT_PUBLISHED broadcast once that
+     * Best-effort: a queue publish failure must never fail the admin's create
+     * action itself.
+     * Fires only when the parent is already PUBLISHED a season/episode added to a
+     * title that
+     * isn't published yet is covered by the whole-title CONTENT_PUBLISHED broadcast
+     * once that
      * title itself publishes, not here.
      *
-     * {@code dedupId} is the newly created season's own id, not the parent content's — the
-     * consumer's idempotency lock is keyed on this, not on {@code referenceId} (which stays the
-     * content id, for the notification's deep-link target). Using the content id for both would
-     * collapse multiple seasons/episodes added to the same already-live show within the lock's
-     * TTL into a single delivered notification, silently dropping the rest as "duplicates."
+     * {@code dedupId} is the newly created season's own id, not the parent
+     * content's the
+     * consumer's idempotency lock is keyed on this, not on {@code referenceId}
+     * (which stays the
+     * content id, for the notification's deep-link target). Using the content id
+     * for both would
+     * collapse multiple seasons/episodes added to the same already-live show within
+     * the lock's
+     * TTL into a single delivered notification, silently dropping the rest as
+     * "duplicates."
      */
     private void publishEpisodePublishedBroadcast(Content content, Season season) {
         try {
             rabbitTemplate.convertAndSend(RabbitConfig.QUEUE_NOTIFICATIONS, Map.of(
-                "type", "EPISODE_PUBLISHED",
-                "contentTitle", content.getTitle(),
-                "referenceType", "CONTENT",
-                "referenceId", content.getId().toString(),
-                "dedupId", season.getId().toString()
-            ));
+                    "type", "EPISODE_PUBLISHED",
+                    "contentTitle", content.getTitle(),
+                    "referenceType", "CONTENT",
+                    "referenceId", content.getId().toString(),
+                    "dedupId", season.getId().toString()));
         } catch (Exception e) {
             log.warn("EPISODE_PUBLISHED broadcast publish failed (non-critical): {}", e.getMessage());
         }
@@ -149,25 +160,32 @@ public class SeasonService {
     @Transactional
     public SeasonResponse update(UUID contentId, UUID id, UpdateSeasonRequest req, UserDetails principal) {
         Season season = seasonRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
         if (!season.getContent().getId().equals(contentId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id);
         }
         assertOwnedByCallerOrAdmin(season.getContent(), principal);
-        if (req.title() != null)        season.setTitle(req.title());
-        if (req.description() != null)  season.setDescription(req.description());
-        if (req.releaseDate() != null)  season.setReleaseDate(req.releaseDate());
-        if (req.posterUrl() != null)    season.setPosterUrl(req.posterUrl());
-        if (req.thumbnailUrl() != null) season.setThumbnailUrl(req.thumbnailUrl());
+        if (req.title() != null)
+            season.setTitle(req.title());
+        if (req.description() != null)
+            season.setDescription(req.description());
+        if (req.releaseDate() != null)
+            season.setReleaseDate(req.releaseDate());
+        if (req.posterUrl() != null)
+            season.setPosterUrl(req.posterUrl());
+        if (req.thumbnailUrl() != null)
+            season.setThumbnailUrl(req.thumbnailUrl());
         return SeasonResponse.from(seasonRepository.save(season));
     }
 
     @Transactional
     public void delete(UUID contentId, UUID id) {
-        // Delete stays ADMIN-only at the controller (@PreAuthorize("hasRole('ADMIN')")), so no
-        // ownership check needed here — every caller who reaches this is already an admin.
+        // Delete stays ADMIN-only at the controller
+        // (@PreAuthorize("hasRole('ADMIN')")), so no
+        // ownership check needed here every caller who reaches this is already an
+        // admin.
         Season season = seasonRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id));
         if (!season.getContent().getId().equals(contentId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Season not found: " + id);
         }
@@ -175,7 +193,8 @@ public class SeasonService {
     }
 
     /**
-     * 404 (not 403) on a content the caller doesn't own — same enumeration-safe pattern as
+     * 404 (not 403) on a content the caller doesn't own same enumeration-safe
+     * pattern as
      * {@code AdminContentController.assertOwnedByCallerOrAdmin} and
      * {@code PartnerServiceImpl.assertOwnedByPartner}. Admins bypass entirely.
      */

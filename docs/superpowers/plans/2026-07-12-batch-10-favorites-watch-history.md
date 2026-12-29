@@ -1,4 +1,4 @@
-# Batch 10 — Favorites + Watch History Implementation Plan
+# Batch 10 Favorites + Watch History Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12,27 +12,27 @@
 
 ## File Map
 
-| Action | Path | Responsibility |
-|--------|------|----------------|
-| Create | `db/migration/V31__add_favorites.sql` | favorites table + unique constraint |
-| Create | `db/migration/V32__add_watch_history.sql` | watch_history table |
-| Create | `shared/entity/Favorite.java` | Favorite JPA entity |
-| Create | `shared/entity/WatchHistory.java` | WatchHistory JPA entity |
-| Create | `modules/library/repository/FavoriteRepository.java` | Spring Data repo for favorites |
-| Create | `modules/library/repository/WatchHistoryRepository.java` | Spring Data repo for watch history |
-| Create | `modules/library/dto/FavoriteResponse.java` | Favorite + embedded content summary |
-| Create | `modules/library/dto/WatchHistoryResponse.java` | Watch history entry + embedded content summary |
-| Create | `modules/library/service/FavoriteService.java` | Interface |
-| Create | `modules/library/service/FavoriteServiceImpl.java` | add, remove, list, 409/404/400 guards |
-| Create | `modules/library/service/WatchHistoryService.java` | Interface |
-| Create | `modules/library/service/WatchHistoryServiceImpl.java` | list, delete-by-id, delete-all |
-| Create | `modules/library/controller/FavoriteController.java` | 3 endpoints |
-| Create | `modules/library/controller/HistoryController.java` | 3 endpoints |
-| Create | `modules/library/service/FavoriteServiceTest.java` | Unit tests |
-| Create | `modules/library/service/WatchHistoryServiceTest.java` | Unit tests |
-| Create | `modules/library/controller/FavoriteControllerTest.java` | @WebMvcTest tests |
-| Create | `modules/library/controller/HistoryControllerTest.java` | @WebMvcTest tests |
-| Modify | `modules/playback/service/PlaybackServiceImpl.java` | inject WatchHistoryRepository, write history in recordProgress |
+| Action | Path                                                     | Responsibility                                                 |
+| ------ | -------------------------------------------------------- | -------------------------------------------------------------- |
+| Create | `db/migration/V31__add_favorites.sql`                    | favorites table + unique constraint                            |
+| Create | `db/migration/V32__add_watch_history.sql`                | watch_history table                                            |
+| Create | `shared/entity/Favorite.java`                            | Favorite JPA entity                                            |
+| Create | `shared/entity/WatchHistory.java`                        | WatchHistory JPA entity                                        |
+| Create | `modules/library/repository/FavoriteRepository.java`     | Spring Data repo for favorites                                 |
+| Create | `modules/library/repository/WatchHistoryRepository.java` | Spring Data repo for watch history                             |
+| Create | `modules/library/dto/FavoriteResponse.java`              | Favorite + embedded content summary                            |
+| Create | `modules/library/dto/WatchHistoryResponse.java`          | Watch history entry + embedded content summary                 |
+| Create | `modules/library/service/FavoriteService.java`           | Interface                                                      |
+| Create | `modules/library/service/FavoriteServiceImpl.java`       | add, remove, list, 409/404/400 guards                          |
+| Create | `modules/library/service/WatchHistoryService.java`       | Interface                                                      |
+| Create | `modules/library/service/WatchHistoryServiceImpl.java`   | list, delete-by-id, delete-all                                 |
+| Create | `modules/library/controller/FavoriteController.java`     | 3 endpoints                                                    |
+| Create | `modules/library/controller/HistoryController.java`      | 3 endpoints                                                    |
+| Create | `modules/library/service/FavoriteServiceTest.java`       | Unit tests                                                     |
+| Create | `modules/library/service/WatchHistoryServiceTest.java`   | Unit tests                                                     |
+| Create | `modules/library/controller/FavoriteControllerTest.java` | @WebMvcTest tests                                              |
+| Create | `modules/library/controller/HistoryControllerTest.java`  | @WebMvcTest tests                                              |
+| Modify | `modules/playback/service/PlaybackServiceImpl.java`      | inject WatchHistoryRepository, write history in recordProgress |
 
 All paths are relative to `api-service/src/main/java/com/tinniestudio/api/` (and `src/test/…` for test files).
 
@@ -41,10 +41,11 @@ All paths are relative to `api-service/src/main/java/com/tinniestudio/api/` (and
 ## Task 1: DB Migrations V31 + V32
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V31__add_favorites.sql`
 - Create: `api-service/src/main/resources/db/migration/V32__add_watch_history.sql`
 
-- [ ] **Step 1: Create V31__add_favorites.sql**
+- [ ] **Step 1: Create V31\_\_add_favorites.sql**
 
 ```sql
 CREATE TABLE IF NOT EXISTS favorites (
@@ -58,7 +59,7 @@ CREATE TABLE IF NOT EXISTS favorites (
 CREATE INDEX idx_favorites_user_id ON favorites(user_id);
 ```
 
-- [ ] **Step 2: Create V32__add_watch_history.sql**
+- [ ] **Step 2: Create V32\_\_add_watch_history.sql**
 
 ```sql
 CREATE TABLE IF NOT EXISTS watch_history (
@@ -82,6 +83,7 @@ CREATE INDEX idx_watch_history_user_watched ON watch_history(user_id, watched_at
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | grep -E "ERROR|error" | head -5
 ```
+
 Expected: no errors.
 
 - [ ] **Step 4: Commit**
@@ -97,6 +99,7 @@ git commit -m "feat(library): add favorites and watch_history DB migrations (V31
 ## Task 2: Entities + Repositories
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/Favorite.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/WatchHistory.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/repository/FavoriteRepository.java`
@@ -251,6 +254,7 @@ public interface WatchHistoryRepository extends JpaRepository<WatchHistory, UUID
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | grep -E "ERROR|error" | head -5
 ```
+
 Expected: no errors.
 
 - [ ] **Step 6: Commit**
@@ -267,6 +271,7 @@ git commit -m "feat(library): add Favorite and WatchHistory entities with reposi
 ## Task 3: DTOs + FavoriteService (TDD)
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/dto/FavoriteResponse.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/service/FavoriteService.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/service/FavoriteServiceImpl.java`
@@ -492,11 +497,12 @@ class FavoriteServiceTest {
 }
 ```
 
-- [ ] **Step 3: Run tests — verify they fail**
+- [ ] **Step 3: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.service.FavoriteServiceTest" 2>&1 | tail -5
 ```
+
 Expected: compilation failure.
 
 - [ ] **Step 4: Create FavoriteService interface**
@@ -596,11 +602,12 @@ public class FavoriteServiceImpl implements FavoriteService {
 }
 ```
 
-- [ ] **Step 6: Run tests — all must pass**
+- [ ] **Step 6: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.service.FavoriteServiceTest" 2>&1 | tail -10
 ```
+
 Expected: `BUILD SUCCESSFUL`, 6 tests pass.
 
 - [ ] **Step 7: Commit**
@@ -618,6 +625,7 @@ git commit -m "feat(library): implement FavoriteService with add/remove/list and
 ## Task 4: WatchHistoryService (TDD) + PlaybackServiceImpl integration
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/dto/WatchHistoryResponse.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/service/WatchHistoryService.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/service/WatchHistoryServiceImpl.java`
@@ -796,11 +804,12 @@ class WatchHistoryServiceTest {
 }
 ```
 
-- [ ] **Step 3: Run tests — verify they fail**
+- [ ] **Step 3: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.service.WatchHistoryServiceTest" 2>&1 | tail -5
 ```
+
 Expected: compilation failure.
 
 - [ ] **Step 4: Create WatchHistoryService interface**
@@ -893,12 +902,14 @@ public class WatchHistoryServiceImpl implements WatchHistoryService {
 Read `api-service/src/main/java/com/tinniestudio/api/modules/playback/service/PlaybackServiceImpl.java` first.
 
 Add `WatchHistoryRepository` import and field injection:
+
 ```java
 import com.tinniestudio.api.modules.library.repository.WatchHistoryRepository;
 import com.tinniestudio.api.shared.entity.WatchHistory;
 ```
 
 Add field (after existing fields):
+
 ```java
 private final WatchHistoryRepository watchHistoryRepo;
 ```
@@ -923,6 +934,7 @@ watchHistoryRepo.save(historyEntry);
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.service.WatchHistoryServiceTest" 2>&1 | tail -10
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.playback.service.PlaybackServiceTest" 2>&1 | tail -5
 ```
+
 Both must pass.
 
 - [ ] **Step 8: Commit**
@@ -940,6 +952,7 @@ git commit -m "feat(library): implement WatchHistoryService and integrate histor
 ## Task 5: FavoriteController (TDD)
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/controller/FavoriteController.java`
 - Create: `api-service/src/test/java/com/tinniestudio/api/modules/library/controller/FavoriteControllerTest.java`
 
@@ -1038,11 +1051,12 @@ class FavoriteControllerTest {
 
 Note: Read `PlaybackControllerTest.java` to confirm which `@MockBean` entries are required for `@WebMvcTest` in this project. Use the same ones.
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.controller.FavoriteControllerTest" 2>&1 | tail -5
 ```
+
 Expected: compilation failure.
 
 - [ ] **Step 3: Create FavoriteController**
@@ -1108,11 +1122,12 @@ public class FavoriteController {
 }
 ```
 
-- [ ] **Step 4: Run tests — all must pass**
+- [ ] **Step 4: Run tests all must pass**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.controller.FavoriteControllerTest" 2>&1 | tail -10
 ```
+
 Expected: `BUILD SUCCESSFUL`, 3 tests pass.
 
 - [ ] **Step 5: Commit**
@@ -1128,6 +1143,7 @@ git commit -m "feat(library): implement FavoriteController with GET/POST/DELETE 
 ## Task 6: HistoryController (TDD)
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/library/controller/HistoryController.java`
 - Create: `api-service/src/test/java/com/tinniestudio/api/modules/library/controller/HistoryControllerTest.java`
 
@@ -1224,11 +1240,12 @@ class HistoryControllerTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — verify they fail**
+- [ ] **Step 2: Run tests verify they fail**
 
 ```bash
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.controller.HistoryControllerTest" 2>&1 | tail -5
 ```
+
 Expected: compilation failure.
 
 - [ ] **Step 3: Create HistoryController**
@@ -1297,6 +1314,7 @@ public class HistoryController {
 ./gradlew :api-service:test --tests "com.tinniestudio.api.modules.library.controller.HistoryControllerTest" 2>&1 | tail -10
 ./gradlew :api-service:test 2>&1 | tail -5
 ```
+
 Both must pass.
 
 - [ ] **Step 5: Commit**
@@ -1312,12 +1330,13 @@ git commit -m "feat(library): implement HistoryController with GET/DELETE/DELETE
 ## Self-Review
 
 **Spec coverage:**
-- ✅ 10.1 `favorites` table — V31 migration with unique constraint + cascade delete
-- ✅ 10.1 `watch_history` table — V32 migration
+
+- ✅ 10.1 `favorites` table V31 migration with unique constraint + cascade delete
+- ✅ 10.1 `watch_history` table V32 migration
 - ✅ 10.2 Favorites toggle: `POST /favorites/{contentId}` creates if not exists, 409 if duplicate; `DELETE /favorites/{contentId}` removes; `GET /favorites` paginated list with content details
-- ✅ 10.2 Max 500 favorites per user — enforced in `FavoriteServiceImpl`
+- ✅ 10.2 Max 500 favorites per user enforced in `FavoriteServiceImpl`
 - ✅ 10.2 Watch history: `GET /history` ordered by `watched_at DESC`, paginated (default 50); `DELETE /history/{id}` checks ownership; `DELETE /history` clears all for user
-- ✅ "Watch history populated from playback progress" — `PlaybackServiceImpl.recordProgress()` writes a `WatchHistory` entry
+- ✅ "Watch history populated from playback progress" `PlaybackServiceImpl.recordProgress()` writes a `WatchHistory` entry
 - ✅ 10.3 All 6 endpoints covered
 - ✅ Batch 10 completion criteria: favorites add/remove/list, watch history from playback, clear all working
 
@@ -1331,8 +1350,8 @@ Plan saved to `docs/superpowers/plans/2026-07-12-batch-10-favorites-watch-histor
 
 **Two execution options:**
 
-**1. Subagent-Driven (recommended)** — fresh subagent per task, spec + quality review between tasks
+**1. Subagent-Driven (recommended)** fresh subagent per task, spec + quality review between tasks
 
-**2. Inline Execution** — execute tasks in this session using executing-plans
+**2. Inline Execution** execute tasks in this session using executing-plans
 
 Which approach?

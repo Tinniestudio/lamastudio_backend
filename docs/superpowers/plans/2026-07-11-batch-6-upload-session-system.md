@@ -1,4 +1,4 @@
-# Batch 6 — Upload Session System Implementation Plan
+# Batch 6 Upload Session System Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12,18 +12,19 @@
 
 ## Context
 
-**What already exists — do NOT rebuild:**
-- `StorageService` interface with `generateUploadUrl(key, mimeType, maxBytes, ttl)`, `objectExists(key)`, `deleteObject(key)`, `uploadFile(key, bytes, contentType)` — all fully implemented in `MinioStorageService`
+**What already exists do NOT rebuild:**
+
+- `StorageService` interface with `generateUploadUrl(key, mimeType, maxBytes, ttl)`, `objectExists(key)`, `deleteObject(key)`, `uploadFile(key, bytes, contentType)` all fully implemented in `MinioStorageService`
 - `PresignedUploadResult(uploadUrl, storageKey, expiresAt)` record
-- `UploadSession.java` entity (`upload_sessions` table — but NO migration yet, entity only)
-- `VideoAsset.java` entity (`video_assets` table — but NO migration yet)
+- `UploadSession.java` entity (`upload_sessions` table but NO migration yet, entity only)
+- `VideoAsset.java` entity (`video_assets` table but NO migration yet)
 - `VideoVariant.java`, `Subtitle.java` entities (no migrations yet)
 - All enums in `DomainEnums`: `UploadType` (RAW_VIDEO, TRAILER, THUMBNAIL, SUBTITLE, VIDEO), `TargetEntityType` (CONTENT, SEASON, EPISODE), `UploadStatus` (PENDING, UPLOADING, COMPLETED, EXPIRED, FAILED), `ProcessingStatus` (PENDING, PROCESSING, READY, FAILED), `VideoAssetType` (MAIN_VIDEO, TRAILER)
-- `QueuePublisher` interface with `publish(queue, type, payload)` — wire to `media.video.process`
-- `MediaFile.java` entity does NOT exist yet — must be created
+- `QueuePublisher` interface with `publish(queue, type, payload)` wire to `media.video.process`
+- `MediaFile.java` entity does NOT exist yet must be created
 - Next Flyway migration: **V25**
 
-**Upload type allowlists — indie/prosumer tier (strict MIME enforced at API layer):**
+**Upload type allowlists indie/prosumer tier (strict MIME enforced at API layer):**
 | UploadType | Allowed MIME types | Max bytes |
 |------------|-------------------|-----------|
 | RAW_VIDEO | video/mp4, video/quicktime, video/x-matroska, video/mp2t, video/x-m2ts, video/x-msvideo, video/avi | 10 GB |
@@ -42,21 +43,23 @@
 | `video/x-msvideo` | AVI | Legacy prosumer cameras, older Canon/Nikon DSLR |
 | `video/avi` | AVI | AVI MIME variant (some clients send this instead of x-msvideo) |
 
-**Not supported (requires pro tier):** ProRes (`.mov` mezzanine), MXF, DNxHD, ARRIRAW, REDCODE — these are broadcast/cinema formats deferred to a future pro plan.
+**Not supported (requires pro tier):** ProRes (`.mov` mezzanine), MXF, DNxHD, ARRIRAW, REDCODE these are broadcast/cinema formats deferred to a future pro plan.
 
 **Storage key patterns:**
+
 - RAW_VIDEO: `raw/{newUUID}/original.{ext}`
 - TRAILER: `raw/trailers/{newUUID}/original.{ext}`
 - THUMBNAIL: `thumbnails/{targetEntityId}/{newUUID}.{ext}`
 - SUBTITLE: `subtitles/{targetEntityId}/{newUUID}.{ext}`
 
-**Queue:** `media.video.process` — publish after RAW_VIDEO or TRAILER upload completes.
+**Queue:** `media.video.process` publish after RAW_VIDEO or TRAILER upload completes.
 
 ---
 
 ## File Map
 
 **Create:**
+
 - `api-service/src/main/resources/db/migration/V25__add_upload_sessions.sql`
 - `api-service/src/main/resources/db/migration/V26__add_media_files.sql`
 - `api-service/src/main/resources/db/migration/V27__add_video_assets.sql`
@@ -74,19 +77,21 @@
 - `api-service/src/test/java/com/tinniestudio/api/modules/upload/service/UploadServiceTest.java`
 
 **Modify:**
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/UploadSession.java` — add `presignedUrl` field + `uploadSessionId` missing field
-- `api-service/src/main/java/com/tinniestudio/api/shared/entity/VideoAsset.java` — add `uploadSessionId UUID` field
+
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/UploadSession.java` add `presignedUrl` field + `uploadSessionId` missing field
+- `api-service/src/main/java/com/tinniestudio/api/shared/entity/VideoAsset.java` add `uploadSessionId UUID` field
 
 ---
 
 ## Task 1: DB Migrations V25–V27
 
 **Files:**
+
 - Create: `api-service/src/main/resources/db/migration/V25__add_upload_sessions.sql`
 - Create: `api-service/src/main/resources/db/migration/V26__add_media_files.sql`
 - Create: `api-service/src/main/resources/db/migration/V27__add_video_assets.sql`
 
-- [ ] **Step 1: Create V25__add_upload_sessions.sql**
+- [ ] **Step 1: Create V25\_\_add_upload_sessions.sql**
 
 ```sql
 CREATE TABLE upload_sessions (
@@ -111,7 +116,7 @@ CREATE INDEX idx_upload_sessions_user_id ON upload_sessions(user_id);
 CREATE INDEX idx_upload_sessions_status  ON upload_sessions(upload_status);
 ```
 
-- [ ] **Step 2: Create V26__add_media_files.sql**
+- [ ] **Step 2: Create V26\_\_add_media_files.sql**
 
 ```sql
 CREATE TABLE media_files (
@@ -131,7 +136,7 @@ CREATE INDEX idx_media_files_upload_session_id ON media_files(upload_session_id)
 CREATE INDEX idx_media_files_user_id ON media_files(user_id);
 ```
 
-- [ ] **Step 3: Create V27__add_video_assets.sql**
+- [ ] **Step 3: Create V27\_\_add_video_assets.sql**
 
 ```sql
 CREATE TABLE video_assets (
@@ -177,7 +182,7 @@ CREATE INDEX idx_video_assets_status      ON video_assets(processing_status);
 CREATE INDEX idx_video_variants_asset_id  ON video_variants(video_asset_id);
 ```
 
-- [ ] **Step 4: Verify migrations compile with Flyway (no DB needed — check file syntax)**
+- [ ] **Step 4: Verify migrations compile with Flyway (no DB needed check file syntax)**
 
 Compile: `./gradlew :api-service:compileJava`
 Expected: `BUILD SUCCESSFUL`
@@ -194,6 +199,7 @@ git commit -m "feat(upload): add V25-V27 migrations for upload_sessions, media_f
 ## Task 2: Entity Updates + MediaFile Entity
 
 **Files:**
+
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/UploadSession.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/entity/VideoAsset.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/shared/entity/MediaFile.java`
@@ -201,19 +207,22 @@ git commit -m "feat(upload): add V25-V27 migrations for upload_sessions, media_f
 - [ ] **Step 1: Add `presignedUrl` field to UploadSession.java**
 
 Read the file first. Add this field (stored for debugging, not in response):
+
 ```java
 @Column(columnDefinition = "TEXT")
 private String presignedUrl;
 ```
 
-Also verify the `storageKey` column mapping — the DB column is `raw_storage_key` in video_assets but `storage_key` in upload_sessions. UploadSession already maps correctly to `storage_key`.
+Also verify the `storageKey` column mapping the DB column is `raw_storage_key` in video_assets but `storage_key` in upload_sessions. UploadSession already maps correctly to `storage_key`.
 
 - [ ] **Step 2: Add `uploadSessionId` to VideoAsset.java**
 
 Read VideoAsset.java. Add:
+
 ```java
 private UUID uploadSessionId;
 ```
+
 Also verify `storageKey` maps to `raw_storage_key` column (add `@Column(name = "raw_storage_key")` if not present).
 
 - [ ] **Step 3: Create MediaFile.java**
@@ -269,6 +278,7 @@ git commit -m "feat(upload): add MediaFile entity, add presignedUrl to UploadSes
 ## Task 3: UploadConfig + Repositories
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/config/UploadConfig.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/repository/UploadSessionRepository.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/repository/MediaFileRepository.java`
@@ -289,17 +299,17 @@ import java.util.Set;
 @Component
 public class UploadConfig {
 
-    // Indie/prosumer tier — strict MIME check at API layer.
+    // Indie/prosumer tier  strict MIME check at API layer.
     // RAW_VIDEO covers: MP4, MOV, MKV (universal), MPEG-TS/M2TS (AVCHD cameras), AVI (legacy).
     // Professional formats (ProRes, MXF, ARRIRAW) are deferred to a future pro tier.
     private static final Map<UploadType, Set<String>> ALLOWED_MIME_TYPES = Map.of(
         UploadType.RAW_VIDEO, Set.of(
-            "video/mp4",          // MP4 — GoPro, DJI, Sony XAVC-S, Canon, Panasonic, phones
-            "video/quicktime",    // MOV — Apple, Canon mirrorless, Sony
-            "video/x-matroska",   // MKV — Android, OBS, Panasonic
-            "video/mp2t",         // MPEG-TS (.mts) — AVCHD Sony/Panasonic/Canon camcorders
-            "video/x-m2ts",       // M2TS (.m2ts) — Sony XAVC AVCHD variant
-            "video/x-msvideo",    // AVI — legacy prosumer DSLR/camcorders
+            "video/mp4",          // MP4  GoPro, DJI, Sony XAVC-S, Canon, Panasonic, phones
+            "video/quicktime",    // MOV  Apple, Canon mirrorless, Sony
+            "video/x-matroska",   // MKV  Android, OBS, Panasonic
+            "video/mp2t",         // MPEG-TS (.mts)  AVCHD Sony/Panasonic/Canon camcorders
+            "video/x-m2ts",       // M2TS (.m2ts)  Sony XAVC AVCHD variant
+            "video/x-msvideo",    // AVI  legacy prosumer DSLR/camcorders
             "video/avi"           // AVI MIME variant
         ),
         UploadType.TRAILER,   Set.of("video/mp4", "video/quicktime"),
@@ -385,6 +395,7 @@ git commit -m "feat(upload): add UploadConfig, repositories (UploadSession, Medi
 ## Task 4: DTOs + UploadService
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/dto/CreateUploadSessionRequest.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/dto/UploadSessionResponse.java`
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/dto/UploadStatusResponse.java`
@@ -643,7 +654,7 @@ class UploadServiceTest {
 }
 ```
 
-- [ ] **Step 2: Run tests — expect FAIL (UploadService doesn't exist yet)**
+- [ ] **Step 2: Run tests expect FAIL (UploadService doesn't exist yet)**
 
 `./gradlew :api-service:test --tests "*.UploadServiceTest"` → FAIL is expected
 
@@ -873,10 +884,10 @@ public class UploadService {
 }
 ```
 
-- [ ] **Step 9: Run tests — all must pass**
+- [ ] **Step 9: Run tests all must pass**
 
 `./gradlew :api-service:test --tests "*.UploadServiceTest"`
-Expected: `BUILD SUCCESSFUL` — all tests green
+Expected: `BUILD SUCCESSFUL` all tests green
 
 - [ ] **Step 10: Commit**
 
@@ -892,6 +903,7 @@ git commit -m "feat(upload): add DTOs and UploadService with presigned URL, comp
 ## Task 5: UploadController + SecurityConfig
 
 **Files:**
+
 - Create: `api-service/src/main/java/com/tinniestudio/api/modules/upload/controller/UploadController.java`
 - Modify: `api-service/src/main/java/com/tinniestudio/api/shared/config/SecurityConfig.java`
 
@@ -935,7 +947,7 @@ public class UploadController {
         return ResponseEntity.status(HttpStatus.CREATED).body(uploadService.createSession(userId, req));
     }
 
-    @Operation(summary = "Complete an upload session — verifies object in storage")
+    @Operation(summary = "Complete an upload session  verifies object in storage")
     @PostMapping("/{sessionId}/complete")
     public ResponseEntity<CompleteUploadResponse> complete(
             @AuthenticationPrincipal UserDetails principal,
@@ -980,7 +992,7 @@ git commit -m "feat(upload): add UploadController with create, complete, and sta
 - [ ] **Step 1: Run all unit tests**
 
 `./gradlew :api-service:test`
-Expected: `BUILD SUCCESSFUL` — all existing tests green, no regressions
+Expected: `BUILD SUCCESSFUL` all existing tests green, no regressions
 
 - [ ] **Step 2: Compile check**
 
@@ -999,6 +1011,7 @@ git commit -m "fix(upload): address compile/test issues from full test run"
 ## Self-Review Checklist
 
 ### 1. Spec coverage:
+
 - [x] V25: upload_sessions migration
 - [x] V26: media_files migration
 - [x] V27: video_assets + video_variants migrations
@@ -1015,9 +1028,11 @@ git commit -m "fix(upload): address compile/test issues from full test run"
 - [x] Tests: valid creation, invalid MIME, size exceeded, 404, 403, 422 (completed), 422 (expired), 422 (missing object), RAW_VIDEO queue publish, THUMBNAIL no queue
 
 ### 2. Placeholder scan:
-- Task 5, Step 2 has a NOTE about `principal.getUsername()` pattern — this requires checking UserDetailsServiceImpl before finalizing the controller. This is an intentional investigation step, not a placeholder.
+
+- Task 5, Step 2 has a NOTE about `principal.getUsername()` pattern this requires checking UserDetailsServiceImpl before finalizing the controller. This is an intentional investigation step, not a placeholder.
 
 ### 3. Type consistency:
-- `CompleteUploadResponse(mediaFileId, videoAssetId)` — used in tests and service: ✅
-- `UploadSessionResponse(sessionId, uploadUrl, storageKey, expiresAt)` — consistent: ✅
-- `MediaProcessingJobPayload(jobId, videoAssetId, storageKey, uploadSessionId)` — used in service: ✅
+
+- `CompleteUploadResponse(mediaFileId, videoAssetId)` used in tests and service: ✅
+- `UploadSessionResponse(sessionId, uploadUrl, storageKey, expiresAt)` consistent: ✅
+- `MediaProcessingJobPayload(jobId, videoAssetId, storageKey, uploadSessionId)` used in service: ✅

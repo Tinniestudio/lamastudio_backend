@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 
 -- CREATE TABLE IF NOT EXISTS above is a no-op against a pre-existing categories
--- table (seen in production, whose table predates this column set) — these
+-- table (seen in production, whose table predates this column set)  these
 -- ADD COLUMN IF NOT EXISTS calls backfill anything that no-op left missing,
 -- so the migration converges on the same schema regardless of starting state.
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS description   TEXT;
@@ -22,7 +22,7 @@ ALTER TABLE categories ADD COLUMN IF NOT EXISTS created_at    TIMESTAMPTZ NOT NU
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS updated_at    TIMESTAMPTZ NOT NULL DEFAULT now();
 
 -- Production's pre-existing categories table had `id` as PRIMARY KEY but without
--- the gen_random_uuid() default attached — any INSERT that omits `id` (like the
+-- the gen_random_uuid() default attached  any INSERT that omits `id` (like the
 -- V23 seed) then violates the NOT NULL constraint. Force the default regardless
 -- of whether it was already set correctly or missing entirely.
 ALTER TABLE categories ALTER COLUMN id SET DEFAULT gen_random_uuid();

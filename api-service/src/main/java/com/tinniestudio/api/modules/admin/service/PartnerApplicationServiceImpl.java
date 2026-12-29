@@ -34,14 +34,19 @@ public class PartnerApplicationServiceImpl implements PartnerApplicationService 
     private final AuditLogService auditLogService;
     private final AuthService authService;
 
-    // NOTE: authService.register() (anonymous branch below) sends a verification email and
-    // writes auth cookies onto `response` — neither is transactional, so if anything after it
-    // in this same @Transactional method were to throw, the User/application rows would roll
-    // back but the email/cookies would already be out. Keep whatever runs after register()
+    // NOTE: authService.register() (anonymous branch below) sends a verification
+    // email and
+    // writes auth cookies onto `response` neither is transactional, so if anything
+    // after it
+    // in this same @Transactional method were to throw, the User/application rows
+    // would roll
+    // back but the email/cookies would already be out. Keep whatever runs after
+    // register()
     // minimal (today: a repo lookup + single save) so that window stays negligible.
     @Override
     @Transactional
-    public PartnerApplicationResponse apply(UserDetails principal, PartnerApplicationRequest req, HttpServletResponse response) {
+    public PartnerApplicationResponse apply(UserDetails principal, PartnerApplicationRequest req,
+            HttpServletResponse response) {
         UUID userId;
         if (principal != null && !StringUtils.hasText(req.getEmail())) {
             userId = CurrentUser.id(principal);
@@ -87,32 +92,35 @@ public class PartnerApplicationServiceImpl implements PartnerApplicationService 
     @Override
     @Transactional(readOnly = true)
     public PartnerApplicationResponse getByUserId(UUID userId) {
-        // Self-service: this DTO is otherwise only ever returned to admins (list/approve/
-        // reject), so reviewedBy (an admin's raw UUID) is nulled out here before handing it
-        // back to the applicant themselves — reviewedAt stays, since "when" is fine to show,
+        // Self-service: this DTO is otherwise only ever returned to admins
+        // (list/approve/
+        // reject), so reviewedBy (an admin's raw UUID) is nulled out here before
+        // handing it
+        // back to the applicant themselves reviewedAt stays, since "when" is fine to
+        // show,
         // "which admin" isn't.
         return applicationRepo.findByUserId(userId)
-            .map(PartnerApplicationResponse::from)
-            .map(r -> new PartnerApplicationResponse(
-                r.id(), r.userId(), r.companyName(), r.description(), r.websiteUrl(),
-                r.status(), r.rejectionReason(), null, r.reviewedAt(), r.createdAt()))
-            .orElseThrow(() -> new ResourceNotFoundException("No application found"));
+                .map(PartnerApplicationResponse::from)
+                .map(r -> new PartnerApplicationResponse(
+                        r.id(), r.userId(), r.companyName(), r.description(), r.websiteUrl(),
+                        r.status(), r.rejectionReason(), null, r.reviewedAt(), r.createdAt()))
+                .orElseThrow(() -> new ResourceNotFoundException("No application found"));
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<PartnerApplicationResponse> list(PartnerApplicationStatus status, Pageable pageable) {
         return (status != null
-            ? applicationRepo.findByStatusOrderByCreatedAtDesc(status, pageable)
-            : applicationRepo.findAllByOrderByCreatedAtDesc(pageable))
-            .map(PartnerApplicationResponse::from);
+                ? applicationRepo.findByStatusOrderByCreatedAtDesc(status, pageable)
+                : applicationRepo.findAllByOrderByCreatedAtDesc(pageable))
+                .map(PartnerApplicationResponse::from);
     }
 
     @Override
     @Transactional
     public PartnerApplicationResponse approve(UUID applicationId, UUID adminId) {
         PartnerApplication app = applicationRepo.findById(applicationId)
-            .orElseThrow(() -> new ResourceNotFoundException("Application not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Application not found"));
         if (app.getStatus() != PartnerApplicationStatus.PENDING) {
             throw new BadRequestException("Application has already been reviewed");
         }
@@ -132,9 +140,11 @@ public class PartnerApplicationServiceImpl implements PartnerApplicationService 
     @Transactional
     public PartnerApplicationResponse reject(UUID applicationId, RejectApplicationRequest req, UUID adminId) {
         PartnerApplication app = applicationRepo.findById(applicationId)
-            .orElseThrow(() -> new ResourceNotFoundException("Application not found"));
-        // Reject is allowed from PENDING (the normal review path) or APPROVED (revoking a
-        // previously-granted approval, e.g. a partner later found to violate regulation) — only
+                .orElseThrow(() -> new ResourceNotFoundException("Application not found"));
+        // Reject is allowed from PENDING (the normal review path) or APPROVED (revoking
+        // a
+        // previously-granted approval, e.g. a partner later found to violate
+        // regulation) only
         // an already-REJECTED application is a terminal state that blocks re-review.
         if (app.getStatus() == PartnerApplicationStatus.REJECTED) {
             throw new BadRequestException("Application has already been rejected");
@@ -151,7 +161,8 @@ public class PartnerApplicationServiceImpl implements PartnerApplicationService 
             partnerPromotionService.revokePartnerRole(app.getUserId());
         }
 
-        auditLogService.log("PARTNER_APPLICATION_REJECTED", adminId, "PARTNER_APPLICATION", applicationId, req.getReason(), null);
+        auditLogService.log("PARTNER_APPLICATION_REJECTED", adminId, "PARTNER_APPLICATION", applicationId,
+                req.getReason(), null);
         return PartnerApplicationResponse.from(app);
     }
 }

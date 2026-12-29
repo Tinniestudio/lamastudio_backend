@@ -58,7 +58,7 @@ public class AdminAuthService {
 
     @Transactional
     public AdminAuthResponse login(AdminLoginRequest request, HttpServletRequest httpRequest,
-                                   HttpServletResponse response) {
+            HttpServletResponse response) {
         String email = normalizeEmail(request.getEmail());
 
         Admin admin = adminRepository.findByEmail(email)
@@ -136,7 +136,7 @@ public class AdminAuthService {
             session.revoke();
             adminSessionRepository.save(session);
             cacheService.delete(sessionKey(adminId, sessionId));
-            throw new InvalidTokenException("Admin refresh token has been rotated — possible replay attack");
+            throw new InvalidTokenException("Admin refresh token has been rotated  possible replay attack");
         }
 
         // Rotate refresh token
@@ -304,7 +304,8 @@ public class AdminAuthService {
     }
 
     private String extractAdminRefreshToken(HttpServletRequest request) {
-        if (request.getCookies() == null) return null;
+        if (request.getCookies() == null)
+            return null;
         return Arrays.stream(request.getCookies())
                 .filter(c -> CookieFactory.ADMIN_REFRESH_TOKEN_COOKIE.equals(c.getName()))
                 .map(Cookie::getValue)
@@ -321,7 +322,8 @@ public class AdminAuthService {
                     .findFirst()
                     .orElse(null);
         }
-        if (token == null || !adminJwtTokenProvider.validateAccessToken(token)) return null;
+        if (token == null || !adminJwtTokenProvider.validateAccessToken(token))
+            return null;
         return adminJwtTokenProvider.parseAccessToken(token).getSubject();
     }
 
@@ -337,15 +339,18 @@ public class AdminAuthService {
     }
 
     private String normalizeEmail(String email) {
-        if (!StringUtils.hasText(email)) throw new BadRequestException("Email is required");
+        if (!StringUtils.hasText(email))
+            throw new BadRequestException("Email is required");
         return email.toLowerCase().strip();
     }
 
     private String resolveClientIp(HttpServletRequest request) {
         String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (StringUtils.hasText(xForwardedFor)) return xForwardedFor.split(",")[0].strip();
+        if (StringUtils.hasText(xForwardedFor))
+            return xForwardedFor.split(",")[0].strip();
         String xRealIp = request.getHeader("X-Real-IP");
-        if (StringUtils.hasText(xRealIp)) return xRealIp;
+        if (StringUtils.hasText(xRealIp))
+            return xRealIp;
         return request.getRemoteAddr();
     }
 }

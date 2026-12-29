@@ -1,4 +1,4 @@
-# Continue Watching Content Slug — Design
+# Continue Watching Content Slug Design
 
 **Date:** 2026-09-14
 **Status:** Approved, ready for planning
@@ -8,9 +8,9 @@
 
 ## Context
 
-Surfaced during client-web's My List & History integration: `ContinueWatchingItem` (`GET /playback/continue-watching`) has no way to build a working `/watch/{slug}` link. It carries `contentId` (a UUID) and `episodeId`, but the watch route needs the content's **slug**, not its id — confirmed as the same limitation already present on the already-merged Home page (`StartClient.tsx`), not something the My-List branch introduced. Every continue-watching card across the app is currently unable to deep-link correctly.
+Surfaced during client-web's My List & History integration: `ContinueWatchingItem` (`GET /playback/continue-watching`) has no way to build a working `/watch/{slug}` link. It carries `contentId` (a UUID) and `episodeId`, but the watch route needs the content's **slug**, not its id confirmed as the same limitation already present on the already-merged Home page (`StartClient.tsx`), not something the My-List branch introduced. Every continue-watching card across the app is currently unable to deep-link correctly.
 
-This is the same class of gap as the earlier Continue Watching thumbnail fix (`2026-09-01-continue-watching-thumbnail-design.md`) — `getContinueWatching()` already loads the `Content`/`Episode` entities needed to answer this, it just never carried the one additional field forward.
+This is the same class of gap as the earlier Continue Watching thumbnail fix (`2026-09-01-continue-watching-thumbnail-design.md`) `getContinueWatching()` already loads the `Content`/`Episode` entities needed to answer this, it just never carried the one additional field forward.
 
 ## Goal
 
@@ -51,9 +51,9 @@ if (p.getEpisodeId() != null) {
 }
 ```
 
-For an episode item, the slug comes from the episode's parent content (`episode.getSeason().getContent()`) — matching how the watch route already works (`/watch/{contentSlug}?episode={episodeId}`, not a per-episode slug, since episodes don't have their own slugs in this data model).
+For an episode item, the slug comes from the episode's parent content (`episode.getSeason().getContent()`) matching how the watch route already works (`/watch/{contentSlug}?episode={episodeId}`, not a per-episode slug, since episodes don't have their own slugs in this data model).
 
 ## Non-goals
 
-- No change to the response's existing fields or to `WatchProgress`/the underlying query — this is an additive field on an existing DTO.
-- No eager-fetch/join optimization for `episode.getSeason().getContent()` — this traverses two lazy associations inside the method's existing `@Transactional(readOnly = true)` boundary (safe, no `LazyInitializationException` risk), and the continue-watching list is capped at 20 items, so the worst case is a small, bounded number of extra queries, not a real scalability concern worth added complexity to avoid.
+- No change to the response's existing fields or to `WatchProgress`/the underlying query this is an additive field on an existing DTO.
+- No eager-fetch/join optimization for `episode.getSeason().getContent()` this traverses two lazy associations inside the method's existing `@Transactional(readOnly = true)` boundary (safe, no `LazyInitializationException` risk), and the continue-watching list is capped at 20 items, so the worst case is a small, bounded number of extra queries, not a real scalability concern worth added complexity to avoid.

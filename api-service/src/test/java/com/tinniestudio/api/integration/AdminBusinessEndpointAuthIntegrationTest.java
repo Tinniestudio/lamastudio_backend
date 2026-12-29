@@ -27,12 +27,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Regression test: a real admin login (via /auth/admin/login, which sets the admin_access_token
- * cookie) previously could not authenticate against ANY /admin/** business endpoint (partner
- * applications, users, audit log, content moderation, dashboard) — those all sit behind the
- * chain whose JwtAuthenticationFilter only recognized the user access_token cookie, signed with
- * a completely different secret. Every @WithMockUser-based controller test masked this because
- * it bypasses real JWT cookie resolution entirely. This test exercises the real login → cookie →
+ * Regression test: a real admin login (via /auth/admin/login, which sets the
+ * admin_access_token
+ * cookie) previously could not authenticate against ANY /admin/** business
+ * endpoint (partner
+ * applications, users, audit log, content moderation, dashboard) those all sit
+ * behind the
+ * chain whose JwtAuthenticationFilter only recognized the user access_token
+ * cookie, signed with
+ * a completely different secret. Every @WithMockUser-based controller test
+ * masked this because
+ * it bypasses real JWT cookie resolution entirely. This test exercises the real
+ * login → cookie →
  * business-endpoint path end to end.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -57,9 +63,12 @@ class AdminBusinessEndpointAuthIntegrationTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private MockMvc mockMvc;
-    @Autowired private AdminRepository adminRepository;
-    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private AdminRepository adminRepository;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private static final String EMAIL = "admin-auth-test@tinniestudio.com";
     private static final String PASSWORD = "AdminPass123!";
@@ -78,19 +87,20 @@ class AdminBusinessEndpointAuthIntegrationTest {
     @Test
     void adminLogin_thenCallsRealAdminBusinessEndpoint_succeeds() throws Exception {
         MvcResult loginResult = mockMvc.perform(
-                        post("/api/v1/auth/admin/login").contextPath("/api/v1")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}"))
+                post("/api/v1/auth/admin/login").contextPath("/api/v1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
 
         var adminAccessTokenCookie = loginResult.getResponse().getCookie("admin_access_token");
         assertThat(adminAccessTokenCookie).as("admin login must set admin_access_token cookie").isNotNull();
 
-        // Business endpoint, not the /auth/admin/** login/refresh surface — this is exactly the
+        // Business endpoint, not the /auth/admin/** login/refresh surface this is
+        // exactly the
         // path that was previously unreachable with a real admin cookie.
         mockMvc.perform(get("/api/v1/admin/partner-applications").contextPath("/api/v1")
-                        .cookie(adminAccessTokenCookie))
+                .cookie(adminAccessTokenCookie))
                 .andExpect(status().isOk());
     }
 

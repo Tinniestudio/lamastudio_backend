@@ -40,18 +40,22 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     private final Executor dashboardTaskExecutor;
 
     private static final List<String> MONITORED_QUEUES = List.of(
-        RabbitConfig.QUEUE_VIDEO_PROCESS,
-        RabbitConfig.QUEUE_VIDEO_FAILED,
-        RabbitConfig.QUEUE_NOTIFICATIONS,
-        RabbitConfig.QUEUE_ANALYTICS_INGEST
-    );
+            RabbitConfig.QUEUE_VIDEO_PROCESS,
+            RabbitConfig.QUEUE_VIDEO_FAILED,
+            RabbitConfig.QUEUE_NOTIFICATIONS,
+            RabbitConfig.QUEUE_ANALYTICS_INGEST);
 
     /**
-     * No outer @Transactional here on purpose: the ~11 lookups below are dispatched to separate
-     * threads via dashboardTaskExecutor so they run concurrently against separate pooled
-     * connections. A single JPA EntityManager/transaction is bound to one thread and isn't safe
-     * to share across threads, and these figures have no need for snapshot consistency with each
-     * other anyway (they're independent counts/sums assembled into one response) — each
+     * No outer @Transactional here on purpose: the ~11 lookups below are dispatched
+     * to separate
+     * threads via dashboardTaskExecutor so they run concurrently against separate
+     * pooled
+     * connections. A single JPA EntityManager/transaction is bound to one thread
+     * and isn't safe
+     * to share across threads, and these figures have no need for snapshot
+     * consistency with each
+     * other anyway (they're independent counts/sums assembled into one response)
+     * each
      * Spring Data repository call still runs in its own short transaction as usual.
      */
     @Override
@@ -60,53 +64,54 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         Instant now = Instant.now();
         int dayOfMonth = now.atZone(ZoneOffset.UTC).getDayOfMonth();
         Instant startOfMonth = now.truncatedTo(ChronoUnit.DAYS)
-            .minus((long) dayOfMonth - 1, ChronoUnit.DAYS);
+                .minus((long) dayOfMonth - 1, ChronoUnit.DAYS);
 
         Map<String, Integer> queueDepths = new ConcurrentHashMap<>();
         List<CompletableFuture<Void>> queueFutures = MONITORED_QUEUES.stream()
-            .map(queue -> CompletableFuture.runAsync(() -> queueDepths.put(queue, queueDepth(queue)), dashboardTaskExecutor))
-            .toList();
+                .map(queue -> CompletableFuture.runAsync(() -> queueDepths.put(queue, queueDepth(queue)),
+                        dashboardTaskExecutor))
+                .toList();
 
         CompletableFuture<Long> userCount = CompletableFuture.supplyAsync(userRepo::count, dashboardTaskExecutor);
         CompletableFuture<Long> newUsers = CompletableFuture.supplyAsync(
-            () -> userRepo.countByCreatedAtAfter(oneWeekAgo), dashboardTaskExecutor);
+                () -> userRepo.countByCreatedAtAfter(oneWeekAgo), dashboardTaskExecutor);
         CompletableFuture<Long> activeSubscriptions = CompletableFuture.supplyAsync(
-            () -> subscriptionRepo.countByStatus(SubscriptionStatus.ACTIVE), dashboardTaskExecutor);
+                () -> subscriptionRepo.countByStatus(SubscriptionStatus.ACTIVE), dashboardTaskExecutor);
         CompletableFuture<BigDecimal> revenue = CompletableFuture.supplyAsync(
-            () -> paymentRepo.sumAmountAfter(startOfMonth), dashboardTaskExecutor);
+                () -> paymentRepo.sumAmountAfter(startOfMonth), dashboardTaskExecutor);
         CompletableFuture<Long> contentInReview = CompletableFuture.supplyAsync(
-            () -> contentRepo.countByStatus(ContentStatus.REVIEW), dashboardTaskExecutor);
+                () -> contentRepo.countByStatus(ContentStatus.REVIEW), dashboardTaskExecutor);
         CompletableFuture<Long> failedAssets = CompletableFuture.supplyAsync(
-            () -> videoAssetRepo.countByProcessingStatus(ProcessingStatus.FAILED), dashboardTaskExecutor);
+                () -> videoAssetRepo.countByProcessingStatus(ProcessingStatus.FAILED), dashboardTaskExecutor);
         CompletableFuture<Long> storage = CompletableFuture.supplyAsync(
-            uploadSessionRepo::sumFileSizeBytes, dashboardTaskExecutor);
+                uploadSessionRepo::sumFileSizeBytes, dashboardTaskExecutor);
 
         CompletableFuture.allOf(
-            java.util.stream.Stream.concat(
-                queueFutures.stream(),
-                java.util.stream.Stream.of(userCount, newUsers, activeSubscriptions, revenue,
-                    contentInReview, failedAssets, storage)
-            ).toArray(CompletableFuture[]::new)
-        ).join();
+                java.util.stream.Stream.concat(
+                        queueFutures.stream(),
+                        java.util.stream.Stream.of(userCount, newUsers, activeSubscriptions, revenue,
+                                contentInReview, failedAssets, storage))
+                        .toArray(CompletableFuture[]::new))
+                .join();
 
         BigDecimal revenueValue = revenue.join();
         Long storageValue = storage.join();
 
         return new AdminDashboardResponse(
-            userCount.join(),
-            newUsers.join(),
-            activeSubscriptions.join(),
-            revenueValue != null ? revenueValue : BigDecimal.ZERO,
-            contentInReview.join(),
-            failedAssets.join(),
-            storageValue != null ? storageValue : 0L,
-            queueDepths
-        );
+                userCount.join(),
+                newUsers.join(),
+                activeSubscriptions.join(),
+                revenueValue != null ? revenueValue : BigDecimal.ZERO,
+                contentInReview.join(),
+                failedAssets.join(),
+                storageValue != null ? storageValue : 0L,
+                queueDepths);
     }
 
     private int queueDepth(String queue) {
         Properties props = rabbitAdmin.getQueueProperties(queue);
-        if (props == null) return 0;
+        if (props == null)
+            return 0;
         Object val = props.get(RabbitAdmin.QUEUE_MESSAGE_COUNT);
         return val instanceof Number n ? n.intValue() : 0;
     }

@@ -39,11 +39,16 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AdminTicketServiceImplTest {
 
-    @Mock private SupportTicketRepository ticketRepository;
-    @Mock private TicketMessageRepository messageRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private RabbitTemplate rabbitTemplate;
-    @Mock private TicketAttachmentResolver attachmentResolver;
+    @Mock
+    private SupportTicketRepository ticketRepository;
+    @Mock
+    private TicketMessageRepository messageRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private RabbitTemplate rabbitTemplate;
+    @Mock
+    private TicketAttachmentResolver attachmentResolver;
 
     private AdminTicketServiceImpl service;
 
@@ -152,8 +157,7 @@ class AdminTicketServiceImplTest {
                 "type", "TICKET_REPLIED",
                 "userId", userId.toString(),
                 "ticketId", ticket.getId().toString(),
-                "subject", "Can't play episode 3"
-        )));
+                "subject", "Can't play episode 3")));
     }
 
     @Test
@@ -174,9 +178,12 @@ class AdminTicketServiceImplTest {
 
         service.replyToTicket(adminId, ticket.getId(), request);
 
-        // The only call that matters here is with userId (the ticket owner) — asserting this
-        // directly is what would have caught the AdminTicketServiceImpl.java:90 call site being
-        // accidentally changed to pass adminId instead, which is the exact IDOR this attachment
+        // The only call that matters here is with userId (the ticket owner) asserting
+        // this
+        // directly is what would have caught the AdminTicketServiceImpl.java:90 call
+        // site being
+        // accidentally changed to pass adminId instead, which is the exact IDOR this
+        // attachment
         // resolver's ownerId parameter exists to prevent.
         verify(attachmentResolver).resolveAttachmentUrl(userId, "tickets/" + userId + "/receipt.png");
         verify(attachmentResolver, never()).resolveAttachmentUrl(eq(adminId), any());
@@ -250,7 +257,7 @@ class AdminTicketServiceImplTest {
     }
 
     @Test
-    @DisplayName("updateStatus rejects OPEN and IN_PROGRESS as manual targets — those are system-managed transitions")
+    @DisplayName("updateStatus rejects OPEN and IN_PROGRESS as manual targets  those are system-managed transitions")
     void updateStatus_openOrInProgress_rejected() {
         UUID userId = UUID.randomUUID();
         SupportTicket ticket = savedTicket(userId, TicketStatus.RESOLVED);

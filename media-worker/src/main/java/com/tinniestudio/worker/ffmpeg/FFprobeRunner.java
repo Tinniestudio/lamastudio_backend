@@ -18,8 +18,8 @@ public class FFprobeRunner {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public FFprobeRunner(ProcessRunner processRunner,
-                         @Value("${worker.ffmpeg.ffprobe-path:/usr/bin/ffprobe}") String ffprobePath,
-                         @Value("${worker.ffmpeg.timeout-seconds:1800}") long timeoutSeconds) {
+            @Value("${worker.ffmpeg.ffprobe-path:/usr/bin/ffprobe}") String ffprobePath,
+            @Value("${worker.ffmpeg.timeout-seconds:1800}") long timeoutSeconds) {
         this.processRunner = processRunner;
         this.ffprobePath = ffprobePath;
         this.timeoutSeconds = timeoutSeconds;
@@ -27,12 +27,11 @@ public class FFprobeRunner {
 
     public VideoMetadata probe(String inputPath, boolean requireAudio) throws Exception {
         List<String> command = List.of(
-            ffprobePath, "-v", "quiet",
-            "-print_format", "json",
-            "-show_streams", "-show_format",
-            inputPath
-        );
-        // Probing reads container metadata only — it's fast regardless of source
+                ffprobePath, "-v", "quiet",
+                "-print_format", "json",
+                "-show_streams", "-show_format",
+                inputPath);
+        // Probing reads container metadata only it's fast regardless of source
         // length, so it always uses the flat default, never the duration-scaled
         // timeout VideoProcessingService computes for actual transcoding.
         String output = processRunner.run(command, timeoutSeconds);
@@ -80,15 +79,17 @@ public class FFprobeRunner {
     }
 
     public record VideoMetadata(
-        int durationSeconds,
-        int width,
-        int height,
-        String codec,
-        long bitrate,
-        boolean hasAudio
-    ) {}
+            int durationSeconds,
+            int width,
+            int height,
+            String codec,
+            long bitrate,
+            boolean hasAudio) {
+    }
 
     public static class ValidationException extends RuntimeException {
-        public ValidationException(String message) { super(message); }
+        public ValidationException(String message) {
+            super(message);
+        }
     }
 }

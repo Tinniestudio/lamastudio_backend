@@ -23,7 +23,7 @@ public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
 
-    @Operation(summary = "List purchasable plans (SILVER and GOLD only — FREE is system-assigned)")
+    @Operation(summary = "List purchasable plans (SILVER and GOLD only  FREE is system-assigned)")
     @GetMapping("/plans")
     public ResponseEntity<List<PlanResponse>> listPlans() {
         return ResponseEntity.ok(subscriptionService.listPlans());
@@ -35,7 +35,7 @@ public class SubscriptionController {
             @AuthenticationPrincipal UserDetails principal,
             @Valid @RequestBody CouponValidationRequest request) {
         return ResponseEntity.ok(subscriptionService.validateCoupon(
-            request.getCode(), CurrentUser.id(principal), request.getPlanId()));
+                request.getCode(), CurrentUser.id(principal), request.getPlanId()));
     }
 
     @Operation(summary = "Get current user's subscription status and payment history")

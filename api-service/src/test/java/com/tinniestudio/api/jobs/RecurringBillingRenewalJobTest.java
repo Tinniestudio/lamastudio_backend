@@ -21,11 +21,15 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class RecurringBillingRenewalJobTest {
 
-    @Mock private UserSubscriptionRepository subscriptionRepository;
-    @Mock private SubscriptionService subscriptionService;
-    @Mock private JobLogger jobLogger;
+    @Mock
+    private UserSubscriptionRepository subscriptionRepository;
+    @Mock
+    private SubscriptionService subscriptionService;
+    @Mock
+    private JobLogger jobLogger;
 
-    @InjectMocks private RecurringBillingRenewalJob job;
+    @InjectMocks
+    private RecurringBillingRenewalJob job;
 
     @Test
     void run_processesEachDueSubscription() {
@@ -35,7 +39,7 @@ class RecurringBillingRenewalJobTest {
         b.setId(UUID.randomUUID());
 
         when(subscriptionRepository.findByAutoRenewTrueAndNextRenewalAtLessThanEqual(any(Instant.class)))
-            .thenReturn(List.of(a, b));
+                .thenReturn(List.of(a, b));
         when(jobLogger.start("RecurringBillingRenewalJob")).thenReturn(null);
 
         job.run();
@@ -53,7 +57,7 @@ class RecurringBillingRenewalJobTest {
         b.setId(UUID.randomUUID());
 
         when(subscriptionRepository.findByAutoRenewTrueAndNextRenewalAtLessThanEqual(any(Instant.class)))
-            .thenReturn(List.of(a, b));
+                .thenReturn(List.of(a, b));
         when(jobLogger.start("RecurringBillingRenewalJob")).thenReturn(null);
         doThrow(new RuntimeException("stripe blew up")).when(subscriptionService).processRenewal(a.getId());
 
@@ -61,7 +65,8 @@ class RecurringBillingRenewalJobTest {
 
         verify(subscriptionService).processRenewal(a.getId());
         verify(subscriptionService).processRenewal(b.getId());
-        // One of two failed unexpectedly, not all — still reported as success (b genuinely renewed).
+        // One of two failed unexpectedly, not all still reported as success (b
+        // genuinely renewed).
         verify(jobLogger).success(isNull(), eq(2));
         verify(jobLogger, never()).failure(any(), any());
     }
@@ -69,7 +74,7 @@ class RecurringBillingRenewalJobTest {
     @Test
     void run_noDueSubscriptions_logsSuccessWithZero() {
         when(subscriptionRepository.findByAutoRenewTrueAndNextRenewalAtLessThanEqual(any(Instant.class)))
-            .thenReturn(List.of());
+                .thenReturn(List.of());
         when(jobLogger.start("RecurringBillingRenewalJob")).thenReturn(null);
 
         job.run();
@@ -81,7 +86,7 @@ class RecurringBillingRenewalJobTest {
     @Test
     void run_repositoryThrows_logsFailure() {
         when(subscriptionRepository.findByAutoRenewTrueAndNextRenewalAtLessThanEqual(any(Instant.class)))
-            .thenThrow(new RuntimeException("DB error"));
+                .thenThrow(new RuntimeException("DB error"));
         when(jobLogger.start("RecurringBillingRenewalJob")).thenReturn(null);
 
         job.run();
@@ -98,7 +103,7 @@ class RecurringBillingRenewalJobTest {
         b.setId(UUID.randomUUID());
 
         when(subscriptionRepository.findByAutoRenewTrueAndNextRenewalAtLessThanEqual(any(Instant.class)))
-            .thenReturn(List.of(a, b));
+                .thenReturn(List.of(a, b));
         when(jobLogger.start("RecurringBillingRenewalJob")).thenReturn(null);
         doThrow(new RuntimeException("stripe outage")).when(subscriptionService).processRenewal(a.getId());
         doThrow(new RuntimeException("stripe outage")).when(subscriptionService).processRenewal(b.getId());

@@ -23,21 +23,29 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Gap 3 (Batch 16 #7): proves an UNAUTHENTICATED caller can reach the view-tracking
- * beacon and that it publishes with userId=null — this is the endpoint fixed to make
+ * Gap 3 (Batch 16 #7): proves an UNAUTHENTICATED caller can reach the
+ * view-tracking
+ * beacon and that it publishes with userId=null this is the endpoint fixed to
+ * make
  * anonymous view tracking actually reachable (playback manifest endpoints stay
- * authenticated for subscription/capability checks; this is a separate, lightweight,
+ * authenticated for subscription/capability checks; this is a separate,
+ * lightweight,
  * genuinely public endpoint).
  */
 @WebMvcTest(controllers = ContentController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class ContentControllerTest {
 
-    @Autowired MockMvc mockMvc;
-    @MockBean ContentService contentService;
-    @MockBean JwtTokenProvider jwtTokenProvider;
-    @MockBean JwtAuthenticationFilter jwtAuthenticationFilter;
-    @MockBean UserDetailsServiceImpl userDetailsService;
+    @Autowired
+    MockMvc mockMvc;
+    @MockBean
+    ContentService contentService;
+    @MockBean
+    JwtTokenProvider jwtTokenProvider;
+    @MockBean
+    JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockBean
+    UserDetailsServiceImpl userDetailsService;
 
     @Test
     @DisplayName("POST /contents/id/{id}/view with NO authentication at all still succeeds " +
@@ -46,10 +54,13 @@ class ContentControllerTest {
         UUID contentId = UUID.randomUUID();
         doNothing().when(contentService).recordView(eq(contentId), isNull());
 
-        // No @WithMockUser at all — simulates a genuinely anonymous caller. If the endpoint
+        // No @WithMockUser at all simulates a genuinely anonymous caller. If the
+        // endpoint
         // (or the security config it lives under) required auth, MockMvc + the real
-        // JwtAuthenticationFilter/SecurityConfig would 401 this in production; here we assert
-        // the controller method itself accepts a null principal and forwards userId=null.
+        // JwtAuthenticationFilter/SecurityConfig would 401 this in production; here we
+        // assert
+        // the controller method itself accepts a null principal and forwards
+        // userId=null.
         mockMvc.perform(post("/contents/id/{id}/view", contentId))
                 .andExpect(status().isAccepted());
 

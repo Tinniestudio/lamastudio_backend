@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Convert the single Maven project into a Gradle multi-project build with two independently deployable subprojects — `api-service` (existing code, renamed package) and `media-worker` (new scaffold).
+**Goal:** Convert the single Maven project into a Gradle multi-project build with two independently deployable subprojects `api-service` (existing code, renamed package) and `media-worker` (new scaffold).
 
 **Architecture:** Root Gradle project at `/server` contains two subprojects. All existing source moves into `api-service/src/`, package renamed from `com.tinniestudio.backend` to `com.tinniestudio.api`. `media-worker/` is a new, compilable-but-empty Spring Boot app with stub classes. Each subproject has its own `Dockerfile`. `docker-compose.yml` at repo root manages the full stack.
 
@@ -15,40 +15,43 @@
 ## File Map
 
 ### Created
-| File | Purpose |
-|------|---------|
-| `settings.gradle` | Root: defines project name + includes subprojects |
-| `build.gradle` | Root: shared allprojects config only |
-| `gradle/wrapper/gradle-wrapper.properties` | Gradle wrapper version pin |
-| `gradle/wrapper/gradle-wrapper.jar` | Gradle wrapper binary |
-| `gradlew` | Unix wrapper script |
-| `gradlew.bat` | Windows wrapper script |
-| `api-service/build.gradle` | All current pom.xml deps, Gradle syntax |
-| `api-service/Dockerfile` | Multi-stage: Gradle build + JRE 21 runtime |
-| `api-service/src/main/java/com/tinniestudio/api/ApiServiceApplication.java` | Renamed main class |
-| `media-worker/build.gradle` | Worker deps: AMQP, JPA, PostgreSQL, S3 SDK |
-| `media-worker/Dockerfile` | Multi-stage: Gradle build + JRE 21 + FFmpeg |
-| `media-worker/src/main/java/com/tinniestudio/worker/MediaWorkerApplication.java` | Worker main class |
-| `media-worker/src/main/java/com/tinniestudio/worker/config/RabbitConfig.java` | Stub: RabbitMQ topology |
-| `media-worker/src/main/java/com/tinniestudio/worker/consumer/VideoProcessingConsumer.java` | Stub: queue listener |
-| `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java` | Stub: pipeline orchestrator |
-| `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFmpegRunner.java` | Stub: FFmpeg executor |
-| `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFprobeRunner.java` | Stub: FFprobe executor |
-| `media-worker/src/main/resources/application.yml` | Worker config |
+
+| File                                                                                       | Purpose                                           |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `settings.gradle`                                                                          | Root: defines project name + includes subprojects |
+| `build.gradle`                                                                             | Root: shared allprojects config only              |
+| `gradle/wrapper/gradle-wrapper.properties`                                                 | Gradle wrapper version pin                        |
+| `gradle/wrapper/gradle-wrapper.jar`                                                        | Gradle wrapper binary                             |
+| `gradlew`                                                                                  | Unix wrapper script                               |
+| `gradlew.bat`                                                                              | Windows wrapper script                            |
+| `api-service/build.gradle`                                                                 | All current pom.xml deps, Gradle syntax           |
+| `api-service/Dockerfile`                                                                   | Multi-stage: Gradle build + JRE 21 runtime        |
+| `api-service/src/main/java/com/tinniestudio/api/ApiServiceApplication.java`                | Renamed main class                                |
+| `media-worker/build.gradle`                                                                | Worker deps: AMQP, JPA, PostgreSQL, S3 SDK        |
+| `media-worker/Dockerfile`                                                                  | Multi-stage: Gradle build + JRE 21 + FFmpeg       |
+| `media-worker/src/main/java/com/tinniestudio/worker/MediaWorkerApplication.java`           | Worker main class                                 |
+| `media-worker/src/main/java/com/tinniestudio/worker/config/RabbitConfig.java`              | Stub: RabbitMQ topology                           |
+| `media-worker/src/main/java/com/tinniestudio/worker/consumer/VideoProcessingConsumer.java` | Stub: queue listener                              |
+| `media-worker/src/main/java/com/tinniestudio/worker/processor/VideoProcessingService.java` | Stub: pipeline orchestrator                       |
+| `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFmpegRunner.java`              | Stub: FFmpeg executor                             |
+| `media-worker/src/main/java/com/tinniestudio/worker/ffmpeg/FFprobeRunner.java`             | Stub: FFprobe executor                            |
+| `media-worker/src/main/resources/application.yml`                                          | Worker config                                     |
 
 ### Modified
-| File | Change |
-|------|--------|
-| `docker-compose.yml` | Replace single `app` with `api-service` + `media-worker`; add `redis`, `rabbitmq`, `minio` |
-| All `*.java` in `api-service/src/` | Package declaration + imports renamed |
-| `api-service/src/main/resources/application.yml` | app name + logging prefix updated |
+
+| File                                             | Change                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `docker-compose.yml`                             | Replace single `app` with `api-service` + `media-worker`; add `redis`, `rabbitmq`, `minio` |
+| All `*.java` in `api-service/src/`               | Package declaration + imports renamed                                                      |
+| `api-service/src/main/resources/application.yml` | app name + logging prefix updated                                                          |
 
 ### Deleted
-| File | Reason |
-|------|--------|
-| `pom.xml` | Replaced by Gradle |
-| `Dockerfile` | Replaced by `api-service/Dockerfile` |
-| `src/` (root-level) | Moved into `api-service/src/` |
+
+| File                | Reason                               |
+| ------------------- | ------------------------------------ |
+| `pom.xml`           | Replaced by Gradle                   |
+| `Dockerfile`        | Replaced by `api-service/Dockerfile` |
+| `src/` (root-level) | Moved into `api-service/src/`        |
 
 ---
 
@@ -62,7 +65,7 @@
 source ~/.sdkman/bin/sdkman-init.sh && sdk install gradle 8.8
 ```
 
-Expected output: `Gradle 8.8 has been successfully installed.` Wait for it to complete — it downloads ~100 MB.
+Expected output: `Gradle 8.8 has been successfully installed.` Wait for it to complete it downloads ~100 MB.
 
 - [ ] **Step 2: Verify Gradle is available**
 
@@ -126,7 +129,7 @@ allprojects {
 }
 ```
 
-- [ ] **Step 3: Verify root project is recognized (subprojects don't exist yet — error is expected)**
+- [ ] **Step 3: Verify root project is recognized (subprojects don't exist yet error is expected)**
 
 ```bash
 ./gradlew projects
@@ -249,13 +252,13 @@ springBoot {
 }
 ```
 
-- [ ] **Step 2: Attempt compile (will fail — old package names, wrong main class)**
+- [ ] **Step 2: Attempt compile (will fail old package names, wrong main class)**
 
 ```bash
 ./gradlew :api-service:compileJava 2>&1 | tail -20
 ```
 
-Expected: compilation errors about `com.tinniestudio.backend` package not matching directory structure. This is expected — we fix it in the next task.
+Expected: compilation errors about `com.tinniestudio.backend` package not matching directory structure. This is expected we fix it in the next task.
 
 ---
 
@@ -264,6 +267,7 @@ Expected: compilation errors about `com.tinniestudio.backend` package not matchi
 **Files:** All `.java` files under `api-service/src/`
 
 This task renames:
+
 - Package declarations: `com.tinniestudio.backend` → `com.tinniestudio.api`
 - Import statements: `import com.tinniestudio.backend` → `import com.tinniestudio.api`
 - Physical directory tree: `com/tinniestudio/backend/` → `com/tinniestudio/api/`
@@ -333,17 +337,19 @@ rm -rf api-service/src/main/java/com/tinniestudio
 rm -rf api-service/src/test/java/com/tinniestudio
 ```
 
-- [ ] **Step 8: Update `application.yml` — app name, logging, JWT issuer**
+- [ ] **Step 8: Update `application.yml` app name, logging, JWT issuer**
 
 In `api-service/src/main/resources/application.yml`, apply these three changes:
 
 Change `spring.application.name`:
+
 ```yaml
-  application:
-    name: tinniestudio-api
+application:
+  name: tinniestudio-api
 ```
 
 Change `logging.level`:
+
 ```yaml
 logging:
   level:
@@ -352,8 +358,9 @@ logging:
 ```
 
 Change JWT issuer (search for `issuer: tinniestudio`):
+
 ```yaml
-    issuer: tinniestudio
+issuer: tinniestudio
 ```
 
 - [ ] **Step 9: Compile api-service to verify package rename is complete**
@@ -376,7 +383,7 @@ Fix any remaining occurrences with the same `sed` command from Step 3.
 ./gradlew :api-service:test
 ```
 
-Expected: `BUILD SUCCESSFUL` — all tests pass. If tests fail due to missing infrastructure (Redis, DB), that is expected for integration tests. Unit tests must pass.
+Expected: `BUILD SUCCESSFUL` all tests pass. If tests fail due to missing infrastructure (Redis, DB), that is expected for integration tests. Unit tests must pass.
 
 - [ ] **Step 11: Commit the api-service migration**
 
@@ -435,7 +442,7 @@ EXPOSE 8080
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-jar", "app.jar"]
 ```
 
-- [ ] **Step 2: Verify Dockerfile syntax (no build yet — just check it exists)**
+- [ ] **Step 2: Verify Dockerfile syntax (no build yet just check it exists)**
 
 ```bash
 cat api-service/Dockerfile | head -5
@@ -632,7 +639,7 @@ public class VideoProcessingService {
     // Stages: VALIDATING → DOWNLOADING → PROBING → TRANSCODING → UPLOADING → FINALIZING → CLEANUP
     public void process(String videoAssetId) {
         log.info("Processing video asset: {}", videoAssetId);
-        throw new UnsupportedOperationException("Media pipeline not yet implemented — coming in Batch 7");
+        throw new UnsupportedOperationException("Media pipeline not yet implemented  coming in Batch 7");
     }
 }
 ```
@@ -657,7 +664,7 @@ public class FFmpegRunner {
     // TODO (Batch 7): implement HLS transcoding command builder and executor
     public void transcode(String inputPath, String outputDir, int width, int height,
                           String videoBitrate, String audioBitrate) throws IOException, InterruptedException {
-        throw new UnsupportedOperationException("FFmpeg transcoding not yet implemented — coming in Batch 7");
+        throw new UnsupportedOperationException("FFmpeg transcoding not yet implemented  coming in Batch 7");
     }
 
     private void execute(List<String> command) throws IOException, InterruptedException {
@@ -689,7 +696,7 @@ public class FFprobeRunner {
     // TODO (Batch 7): run ffprobe -v quiet -print_format json -show_streams -show_format
     // and parse duration, width, height, codec, bitrate, hasAudio
     public VideoMetadata probe(String inputPath) {
-        throw new UnsupportedOperationException("FFprobe not yet implemented — coming in Batch 7");
+        throw new UnsupportedOperationException("FFprobe not yet implemented  coming in Batch 7");
     }
 
     public record VideoMetadata(
@@ -760,7 +767,7 @@ logging:
 
 Expected: `BUILD SUCCESSFUL`.
 
-- [ ] **Step 11: Run media-worker tests (empty — just verifies JUnit wiring)**
+- [ ] **Step 11: Run media-worker tests (empty just verifies JUnit wiring)**
 
 ```bash
 ./gradlew :media-worker:test
@@ -772,7 +779,7 @@ Expected: `BUILD SUCCESSFUL` (no tests to run yet).
 
 ```bash
 git add media-worker/
-git commit -m "feat: scaffold media-worker subproject (stubs — Batch 7 will implement FFmpeg pipeline)"
+git commit -m "feat: scaffold media-worker subproject (stubs  Batch 7 will implement FFmpeg pipeline)"
 ```
 
 ---
@@ -847,7 +854,6 @@ git commit -m "feat: add media-worker Dockerfile with FFmpeg installation"
 
 ```yaml
 services:
-
   api-service:
     build:
       context: .
@@ -1008,7 +1014,7 @@ git commit -m "chore: remove Maven pom.xml and root Dockerfile (replaced by Grad
 
 ## Task 11: Final Verification
 
-- [ ] **Step 1: Full Gradle build — both subprojects**
+- [ ] **Step 1: Full Gradle build both subprojects**
 
 ```bash
 ./gradlew build -x test
@@ -1022,7 +1028,7 @@ Expected: `BUILD SUCCESSFUL` for both `:api-service:bootJar` and `:media-worker:
 ./gradlew :api-service:test
 ```
 
-Expected: `BUILD SUCCESSFUL`. Integration tests that need a running DB may be skipped or fail — unit tests must pass.
+Expected: `BUILD SUCCESSFUL`. Integration tests that need a running DB may be skipped or fail unit tests must pass.
 
 - [ ] **Step 3: Verify the api-service JAR runs locally (without DB)**
 
@@ -1032,7 +1038,7 @@ java -jar api-service/build/libs/api-service-1.0.0.jar \
   --spring.datasource.url=jdbc:postgresql://localhost:5432/tinniestudio_db 2>&1 | head -30
 ```
 
-Expected: Spring context starts, Flyway runs, app binds to port 8080. If DB isn't running, a connection error is fine — the key check is that the JAR itself is valid and the class `ApiServiceApplication` is found.
+Expected: Spring context starts, Flyway runs, app binds to port 8080. If DB isn't running, a connection error is fine the key check is that the JAR itself is valid and the class `ApiServiceApplication` is found.
 
 - [ ] **Step 4: Verify the media-worker JAR is valid**
 
@@ -1050,7 +1056,7 @@ docker-compose build
 
 Expected: both `tinniestudio-api` and `tinniestudio-worker` images built successfully.
 
-- [ ] **Step 6: Update `task.md` — mark migration as complete**
+- [ ] **Step 6: Update `task.md` mark migration as complete**
 
 In `task.md`, under section 5 "Immediate Task: Gradle Migration", tick all checkboxes and add a completion note.
 
@@ -1066,6 +1072,7 @@ git commit -m "docs: mark Gradle migration complete in task.md"
 ## Self-Review
 
 **Spec coverage check:**
+
 - ✅ Gradle multi-project wrapper generated (Task 1)
 - ✅ Root `settings.gradle` + `build.gradle` (Task 2)
 - ✅ All existing source moved to `api-service/` (Task 3)
@@ -1082,4 +1089,4 @@ git commit -m "docs: mark Gradle migration complete in task.md"
 
 **Placeholder scan:** No TBD, no TODO without explicit Batch reference, all code blocks are complete.
 
-**Type consistency:** `MediaWorkerApplication`, `VideoProcessingConsumer`, `VideoProcessingService`, `FFmpegRunner`, `FFprobeRunner`, `RabbitConfig` — all consistent across tasks.
+**Type consistency:** `MediaWorkerApplication`, `VideoProcessingConsumer`, `VideoProcessingService`, `FFmpegRunner`, `FFprobeRunner`, `RabbitConfig` all consistent across tasks.

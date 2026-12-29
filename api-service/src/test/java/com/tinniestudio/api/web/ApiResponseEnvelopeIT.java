@@ -48,25 +48,36 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Integration tests verifying the SuccessResponseWrapper envelope is applied
  * (or correctly bypassed) for key endpoints.
  */
-@WebMvcTest(controllers = {AuthController.class, StripeWebhookController.class})
+@WebMvcTest(controllers = { AuthController.class, StripeWebhookController.class })
 @AutoConfigureMockMvc(addFilters = false)
 class ApiResponseEnvelopeIT {
 
-    @Autowired private MockMvc mockMvc;
-    @Autowired private ObjectMapper objectMapper;
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     // Auth controller dependencies
-    @MockBean private AuthService authService;
-    @MockBean private AuthProfileService authProfileService;
-    @MockBean private UserRepository userRepository;
-    @MockBean private UserDetailsServiceImpl userDetailsService;
-    @MockBean private JwtTokenProvider jwtTokenProvider;
-    @MockBean private JwtAuthenticationFilter jwtAuthenticationFilter;
+    @MockBean
+    private AuthService authService;
+    @MockBean
+    private AuthProfileService authProfileService;
+    @MockBean
+    private UserRepository userRepository;
+    @MockBean
+    private UserDetailsServiceImpl userDetailsService;
+    @MockBean
+    private JwtTokenProvider jwtTokenProvider;
+    @MockBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     // Stripe webhook dependencies
-    @MockBean private StripeService stripeService;
-    @MockBean private SubscriptionService subscriptionService;
-    @MockBean private CacheService cacheService;
+    @MockBean
+    private StripeService stripeService;
+    @MockBean
+    private SubscriptionService subscriptionService;
+    @MockBean
+    private CacheService cacheService;
 
     private static final String CTX = "/api/v1";
 
@@ -81,8 +92,8 @@ class ApiResponseEnvelopeIT {
         RegisterRequest req = buildRegisterRequest("env+register@example.com");
 
         mockMvc.perform(post(CTX + "/auth/register").contextPath(CTX)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Created successfully"))
@@ -117,9 +128,9 @@ class ApiResponseEnvelopeIT {
         when(stripeService.constructWebhookEvent(anyString(), anyString())).thenReturn(event);
 
         mockMvc.perform(post(CTX + "/webhooks/stripe").contextPath(CTX)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .header("Stripe-Signature", "t=valid,v1=sig")
-                        .content("{\"type\":\"unknown.event\"}"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Stripe-Signature", "t=valid,v1=sig")
+                .content("{\"type\":\"unknown.event\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.received").value(true))
                 .andExpect(jsonPath("$.success").doesNotExist())
@@ -129,7 +140,7 @@ class ApiResponseEnvelopeIT {
     // ── US3: Error responses bypass envelope ─────────────────────────────────
 
     @Test
-    @DisplayName("US3: POST /auth/login with bad credentials returns error format — no 'data' key")
+    @DisplayName("US3: POST /auth/login with bad credentials returns error format  no 'data' key")
     void login_badCredentials_errorNotWrapped() throws Exception {
         when(authService.login(any(), any(), any()))
                 .thenThrow(new BadCredentialsException("Invalid email or password"));
@@ -139,8 +150,8 @@ class ApiResponseEnvelopeIT {
         req.setPassword("WrongPass1!");
 
         mockMvc.perform(post(CTX + "/auth/login").contextPath(CTX)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))

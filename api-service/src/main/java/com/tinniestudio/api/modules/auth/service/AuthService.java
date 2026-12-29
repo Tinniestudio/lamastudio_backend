@@ -120,7 +120,7 @@ public class AuthService {
             log.warn("Failed to send verification email to {}: {}", user.getEmail(), ex.getMessage());
         }
 
-        // Register doesn't create a session — user must log in separately after
+        // Register doesn't create a session user must log in separately after
         // registration
         // (access token issued immediately so user can proceed before verifying email)
         String rawRefreshToken = UUID.randomUUID().toString();
@@ -211,7 +211,7 @@ public class AuthService {
 
         // Resolve and validate the target BEFORE touching the single-use lock below,
         // for two
-        // reasons: (1) selfRevokeSession() is idempotent — it silently no-ops on an
+        // reasons: (1) selfRevokeSession() is idempotent it silently no-ops on an
         // already-revoked/nonexistent session rather than erroring, so without this
         // check a
         // stale or garbage sessionIdToRevoke would still fall through to
@@ -243,7 +243,7 @@ public class AuthService {
         UUID newSessionId = sessionService.createSession(userId, rawRefreshToken, httpRequest);
         issueTokenCookies(user, newSessionId, response);
 
-        // Published last, after every DB write has succeeded — same ordering rationale
+        // Published last, after every DB write has succeeded same ordering rationale
         // as the
         // ContentService/EpisodeService broadcast helpers: this is an irrevocable side
         // effect, so
@@ -257,7 +257,7 @@ public class AuthService {
     }
 
     // Best-effort, same non-critical-failure handling as ContentService's publish
-    // helpers — a
+    // helpers a
     // failed notification must never block the login this method is in the middle
     // of completing.
     private void publishDeviceLoggedOutNotification(UUID userId, String deviceName) {
@@ -318,7 +318,7 @@ public class AuthService {
             UUID sessionId = null;
             try {
                 // Parsing the refresh token/session id can legitimately fail for edge cases
-                // (missing cookie, already-expired refresh token) — that's not a real failure,
+                // (missing cookie, already-expired refresh token) that's not a real failure,
                 // there's simply nothing to revoke, so logout should still succeed for the
                 // client (cookies get cleared below regardless).
                 String tokenStr = extractRefreshToken(request);
@@ -334,12 +334,12 @@ public class AuthService {
                 try {
                     // Unlike the parsing step above, a failure HERE means the session was NOT
                     // actually revoked server-side even though the client is about to be told
-                    // logout succeeded (cookies still get cleared) — that combination previously
+                    // logout succeeded (cookies still get cleared) that combination previously
                     // vanished into a debug-level log line, invisible outside verbose debugging.
                     // Surfaced at warn with the real exception so it's actually seen.
                     sessionService.revokeSession(userId, sessionId, null);
                 } catch (Exception ex) {
-                    log.warn("Session revocation failed during logout for user {} session {} — " +
+                    log.warn("Session revocation failed during logout for user {} session {}  " +
                             "client will still be logged out locally, but the session row was not revoked",
                             userId, sessionId, ex);
                 }

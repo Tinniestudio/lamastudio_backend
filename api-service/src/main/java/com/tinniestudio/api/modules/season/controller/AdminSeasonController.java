@@ -36,7 +36,7 @@ public class AdminSeasonController {
         return ResponseEntity.status(HttpStatus.CREATED).body(seasonService.create(contentId, req, principal));
     }
 
-    @Operation(summary = "List seasons for own (or, as admin, any) content — works regardless of content status")
+    @Operation(summary = "List seasons for own (or, as admin, any) content  works regardless of content status")
     @GetMapping
     public ResponseEntity<List<SeasonResponse>> list(
             @PathVariable UUID contentId,
@@ -44,7 +44,7 @@ public class AdminSeasonController {
         return ResponseEntity.ok(seasonService.listByContentForOwnerOrAdmin(contentId, principal));
     }
 
-    @Operation(summary = "Get one season of own (or, as admin, any) content — works regardless of content status")
+    @Operation(summary = "Get one season of own (or, as admin, any) content  works regardless of content status")
     @GetMapping("/{id}")
     public ResponseEntity<SeasonResponse> get(
             @PathVariable UUID contentId,

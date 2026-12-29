@@ -4,7 +4,7 @@
 
 **Goal:** Wire RabbitMQ publisher infrastructure into api-service and replace NoOpStorageService with a real MinioStorageService for local dev.
 
-**Architecture:** Two independent tasks: Task 1 adds `QueuePublisher` to api-service (Spring AMQP, the full 5-queue topology, JSON envelope); Task 2 adds `MinioStorageService` using AWS SDK v2 S3-compatible client. All infrastructure access stays behind interfaces (`QueuePublisher`, `StorageService`) — no `RabbitTemplate` or `S3Client` may appear outside their respective implementations.
+**Architecture:** Two independent tasks: Task 1 adds `QueuePublisher` to api-service (Spring AMQP, the full 5-queue topology, JSON envelope); Task 2 adds `MinioStorageService` using AWS SDK v2 S3-compatible client. All infrastructure access stays behind interfaces (`QueuePublisher`, `StorageService`) no `RabbitTemplate` or `S3Client` may appear outside their respective implementations.
 
 **Tech Stack:** Spring Boot 3.3.5 / Java 21 / Spring AMQP (RabbitMQ) / AWS SDK v2 (`software.amazon.awssdk:s3`) / Lombok / JUnit 5 + Mockito / Gradle
 
@@ -12,43 +12,44 @@
 
 ## File Map
 
-### Task 1 — RabbitMQ Publisher
+### Task 1 RabbitMQ Publisher
 
-| Action | Path |
-|--------|------|
-| Modify | `api-service/build.gradle` |
-| Modify | `api-service/src/main/resources/application.yml` |
-| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/QueueMessage.java` |
-| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/QueuePublisher.java` |
-| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/RabbitQueuePublisher.java` |
-| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/RabbitConfig.java` |
+| Action | Path                                                                                        |
+| ------ | ------------------------------------------------------------------------------------------- |
+| Modify | `api-service/build.gradle`                                                                  |
+| Modify | `api-service/src/main/resources/application.yml`                                            |
+| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/QueueMessage.java`             |
+| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/QueuePublisher.java`           |
+| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/RabbitQueuePublisher.java`     |
+| Create | `api-service/src/main/java/com/tinniestudio/api/shared/queue/RabbitConfig.java`             |
 | Create | `api-service/src/test/java/com/tinniestudio/api/shared/queue/RabbitQueuePublisherTest.java` |
 
-### Task 2 — MinIO StorageService
+### Task 2 MinIO StorageService
 
-| Action | Path |
-|--------|------|
-| Modify | `api-service/build.gradle` |
-| Modify | `api-service/src/main/resources/application.yml` |
-| Modify | `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageService.java` |
-| Modify | `api-service/src/main/java/com/tinniestudio/api/shared/storage/NoOpStorageService.java` |
-| Create | `api-service/src/main/java/com/tinniestudio/api/shared/config/StorageProperties.java` |
-| Create | `api-service/src/main/java/com/tinniestudio/api/shared/storage/MinioStorageService.java` |
-| Create | `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageServiceConfig.java` |
-| Create | `.env.example` (server repo root) |
-| Create | `api-service/src/test/java/com/tinniestudio/api/shared/storage/MinioStorageServiceTest.java` |
+| Action | Path                                                                                          |
+| ------ | --------------------------------------------------------------------------------------------- |
+| Modify | `api-service/build.gradle`                                                                    |
+| Modify | `api-service/src/main/resources/application.yml`                                              |
+| Modify | `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageService.java`           |
+| Modify | `api-service/src/main/java/com/tinniestudio/api/shared/storage/NoOpStorageService.java`       |
+| Create | `api-service/src/main/java/com/tinniestudio/api/shared/config/StorageProperties.java`         |
+| Create | `api-service/src/main/java/com/tinniestudio/api/shared/storage/MinioStorageService.java`      |
+| Create | `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageServiceConfig.java`     |
+| Create | `.env.example` (server repo root)                                                             |
+| Create | `api-service/src/test/java/com/tinniestudio/api/shared/storage/MinioStorageServiceTest.java`  |
 | Create | `api-service/src/test/java/com/tinniestudio/api/shared/storage/StorageServiceConfigTest.java` |
 
 ---
 
-## Task 1 — RabbitMQ Publisher in api-service
+## Task 1 RabbitMQ Publisher in api-service
 
 ### Context
-The media-worker already has a partial `RabbitConfig` (consumer side, 3 queues). The api-service has no RabbitMQ configuration at all. This task adds the full 5-queue topology declaration and a `QueuePublisher` abstraction to the api-service. No consumers are added here — publishing only.
+
+The media-worker already has a partial `RabbitConfig` (consumer side, 3 queues). The api-service has no RabbitMQ configuration at all. This task adds the full 5-queue topology declaration and a `QueuePublisher` abstraction to the api-service. No consumers are added here publishing only.
 
 ---
 
-### Step 1.1 — Add Spring AMQP dependency
+### Step 1.1 Add Spring AMQP dependency
 
 Modify `api-service/build.gradle`. Add after the `spring-boot-starter-actuator` line:
 
@@ -57,28 +58,28 @@ implementation 'org.springframework.boot:spring-boot-starter-amqp'
 ```
 
 - [ ] Add the line
-- [ ] Run `./gradlew :api-service:compileJava` — expect: BUILD SUCCESSFUL
+- [ ] Run `./gradlew :api-service:compileJava` expect: BUILD SUCCESSFUL
 
 ---
 
-### Step 1.2 — Add RabbitMQ config to application.yml
+### Step 1.2 Add RabbitMQ config to application.yml
 
 Modify `api-service/src/main/resources/application.yml`. Add this block under the top-level `spring:` key (after the `data:` block):
 
 ```yaml
-  rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
+rabbitmq:
+  host: ${RABBITMQ_HOST:localhost}
+  port: ${RABBITMQ_PORT:5672}
+  username: ${RABBITMQ_USER:guest}
+  password: ${RABBITMQ_PASSWORD:guest}
 ```
 
 - [ ] Add the block
-- [ ] Run `./gradlew :api-service:compileJava` — expect: BUILD SUCCESSFUL
+- [ ] Run `./gradlew :api-service:compileJava` expect: BUILD SUCCESSFUL
 
 ---
 
-### Step 1.3 — Write the failing test for QueueMessage
+### Step 1.3 Write the failing test for QueueMessage
 
 Create `api-service/src/test/java/com/tinniestudio/api/shared/queue/RabbitQueuePublisherTest.java`:
 
@@ -154,11 +155,11 @@ class RabbitQueuePublisherTest {
 ```
 
 - [ ] Create the file
-- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.queue.RabbitQueuePublisherTest"` — expect: FAIL (class not found)
+- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.queue.RabbitQueuePublisherTest"` expect: FAIL (class not found)
 
 ---
 
-### Step 1.4 — Create QueueMessage
+### Step 1.4 Create QueueMessage
 
 Create `api-service/src/main/java/com/tinniestudio/api/shared/queue/QueueMessage.java`:
 
@@ -199,7 +200,7 @@ public class QueueMessage<T> {
 
 ---
 
-### Step 1.5 — Create QueuePublisher interface
+### Step 1.5 Create QueuePublisher interface
 
 Create `api-service/src/main/java/com/tinniestudio/api/shared/queue/QueuePublisher.java`:
 
@@ -218,7 +219,7 @@ public interface QueuePublisher {
 
 ---
 
-### Step 1.6 — Create RabbitQueuePublisher
+### Step 1.6 Create RabbitQueuePublisher
 
 Create `api-service/src/main/java/com/tinniestudio/api/shared/queue/RabbitQueuePublisher.java`:
 
@@ -260,11 +261,11 @@ public class RabbitQueuePublisher implements QueuePublisher {
 ```
 
 - [ ] Create the file
-- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.queue.RabbitQueuePublisherTest"` — expect: PASS
+- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.queue.RabbitQueuePublisherTest"` expect: PASS
 
 ---
 
-### Step 1.7 — Create RabbitConfig (full 5-queue topology)
+### Step 1.7 Create RabbitConfig (full 5-queue topology)
 
 Create `api-service/src/main/java/com/tinniestudio/api/shared/queue/RabbitConfig.java`:
 
@@ -366,12 +367,12 @@ public class RabbitConfig {
 ```
 
 - [ ] Create the file
-- [ ] Run `./gradlew :api-service:build` — expect: BUILD SUCCESSFUL
-- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.queue.RabbitQueuePublisherTest"` — expect: PASS (2 tests)
+- [ ] Run `./gradlew :api-service:build` expect: BUILD SUCCESSFUL
+- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.queue.RabbitQueuePublisherTest"` expect: PASS (2 tests)
 
 ---
 
-### Step 1.8 — Commit Task 1
+### Step 1.8 Commit Task 1
 
 ```bash
 git add api-service/build.gradle \
@@ -391,10 +392,12 @@ git commit -m "feat(infra): add RabbitMQ publisher infrastructure to api-service
 
 ---
 
-## Task 2 — MinIO StorageService
+## Task 2 MinIO StorageService
 
 ### Context
+
 The current `StorageService` interface has 3 methods. `NoOpStorageService` is the only implementation and uses a fragile `@ConditionalOnMissingBean(name = "s3StorageService")` that references a bean name that doesn't exist. This task:
+
 1. Adds `generateDownloadUrl` to `StorageService` (needed by Batch 8 Playback)
 2. Fixes `NoOpStorageService` conditional to use type-safe `@ConditionalOnMissingBean(StorageService.class)`
 3. Adds `MinioStorageService` using AWS SDK v2
@@ -403,22 +406,22 @@ The current `StorageService` interface has 3 methods. `NoOpStorageService` is th
 
 ---
 
-### Step 2.1 — Add AWS SDK v2 dependency
+### Step 2.1 Add AWS SDK v2 dependency
 
 Modify `api-service/build.gradle`. Add after the Stripe line:
 
 ```groovy
-// AWS SDK v2 (S3-compatible — works with MinIO, S3, R2)
+// AWS SDK v2 (S3-compatible  works with MinIO, S3, R2)
 implementation platform('software.amazon.awssdk:bom:2.25.0')
 implementation 'software.amazon.awssdk:s3'
 ```
 
 - [ ] Add the two lines
-- [ ] Run `./gradlew :api-service:compileJava` — expect: BUILD SUCCESSFUL
+- [ ] Run `./gradlew :api-service:compileJava` expect: BUILD SUCCESSFUL
 
 ---
 
-### Step 2.2 — Write failing tests
+### Step 2.2 Write failing tests
 
 Create `api-service/src/test/java/com/tinniestudio/api/shared/storage/MinioStorageServiceTest.java`:
 
@@ -633,11 +636,11 @@ class StorageServiceConfigTest {
 ```
 
 - [ ] Create both files
-- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.storage.*"` — expect: FAIL (classes not found)
+- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.storage.*"` expect: FAIL (classes not found)
 
 ---
 
-### Step 2.3 — Create StorageProperties
+### Step 2.3 Create StorageProperties
 
 Create `api-service/src/main/java/com/tinniestudio/api/shared/config/StorageProperties.java`:
 
@@ -669,7 +672,7 @@ public class StorageProperties {
 
 ---
 
-### Step 2.4 — Extend StorageService interface
+### Step 2.4 Extend StorageService interface
 
 Replace the contents of `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageService.java`:
 
@@ -699,7 +702,7 @@ public interface StorageService {
 
 ---
 
-### Step 2.5 — Update NoOpStorageService
+### Step 2.5 Update NoOpStorageService
 
 Replace the contents of `api-service/src/main/java/com/tinniestudio/api/shared/storage/NoOpStorageService.java`:
 
@@ -714,7 +717,7 @@ import java.time.Instant;
 /**
  * No-op StorageService for when no storage provider is configured.
  * Selected automatically when app.storage.provider is not MINIO/S3/R2.
- * Registered as a @Bean in StorageServiceConfig — not a @Service.
+ * Registered as a @Bean in StorageServiceConfig  not a @Service.
  */
 @Slf4j
 public class NoOpStorageService implements StorageService {
@@ -752,7 +755,7 @@ public class NoOpStorageService implements StorageService {
 
 ---
 
-### Step 2.6 — Create MinioStorageService
+### Step 2.6 Create MinioStorageService
 
 Create `api-service/src/main/java/com/tinniestudio/api/shared/storage/MinioStorageService.java`:
 
@@ -851,7 +854,7 @@ public class MinioStorageService implements StorageService {
 
 ---
 
-### Step 2.7 — Create StorageServiceConfig
+### Step 2.7 Create StorageServiceConfig
 
 Create `api-service/src/main/java/com/tinniestudio/api/shared/storage/StorageServiceConfig.java`:
 
@@ -913,7 +916,7 @@ public class StorageServiceConfig {
     @Bean
     @ConditionalOnMissingBean(StorageService.class)
     public StorageService noOpStorageService() {
-        log.warn("Using NoOpStorageService — set app.storage.provider=MINIO to enable real object storage.");
+        log.warn("Using NoOpStorageService  set app.storage.provider=MINIO to enable real object storage.");
         return new NoOpStorageService();
     }
 }
@@ -923,26 +926,26 @@ public class StorageServiceConfig {
 
 ---
 
-### Step 2.8 — Add storage config to application.yml
+### Step 2.8 Add storage config to application.yml
 
 Modify `api-service/src/main/resources/application.yml`. Add this block under the `app:` key (after the `password-reset:` block):
 
 ```yaml
-  storage:
-    provider: ${STORAGE_PROVIDER:NOOP}
-    bucket: ${STORAGE_BUCKET:tinniestudio}
-    region: ${STORAGE_REGION:us-east-1}
-    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
-    access-key: ${STORAGE_ACCESS_KEY:minioadmin}
-    secret-key: ${STORAGE_SECRET_KEY:minioadmin}
-    presigned-url-ttl-seconds: ${STORAGE_PRESIGNED_TTL:3600}
+storage:
+  provider: ${STORAGE_PROVIDER:NOOP}
+  bucket: ${STORAGE_BUCKET:tinniestudio}
+  region: ${STORAGE_REGION:us-east-1}
+  endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+  access-key: ${STORAGE_ACCESS_KEY:minioadmin}
+  secret-key: ${STORAGE_SECRET_KEY:minioadmin}
+  presigned-url-ttl-seconds: ${STORAGE_PRESIGNED_TTL:3600}
 ```
 
 - [ ] Add the block
 
 ---
 
-### Step 2.9 — Create .env.example
+### Step 2.9 Create .env.example
 
 Create `.env.example` at the server repo root:
 
@@ -1013,14 +1016,14 @@ STORAGE_PRESIGNED_TTL=3600
 
 ---
 
-### Step 2.10 — Run tests and verify
+### Step 2.10 Run tests and verify
 
-- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.storage.*"` — expect: PASS (all 7 tests)
-- [ ] Run `./gradlew :api-service:build` — expect: BUILD SUCCESSFUL (full build, all tests)
+- [ ] Run `./gradlew :api-service:test --tests "com.tinniestudio.api.shared.storage.*"` expect: PASS (all 7 tests)
+- [ ] Run `./gradlew :api-service:build` expect: BUILD SUCCESSFUL (full build, all tests)
 
 ---
 
-### Step 2.11 — Commit Task 2
+### Step 2.11 Commit Task 2
 
 ```bash
 git add api-service/build.gradle \
@@ -1047,8 +1050,8 @@ git commit -m "feat(infra): add MinioStorageService and StorageProperties for lo
 
 After both tasks are committed:
 
-- [ ] `./gradlew :api-service:build` — BUILD SUCCESSFUL, all tests pass
-- [ ] `./gradlew :media-worker:build` — BUILD SUCCESSFUL (media-worker unchanged)
+- [ ] `./gradlew :api-service:build` BUILD SUCCESSFUL, all tests pass
+- [ ] `./gradlew :media-worker:build` BUILD SUCCESSFUL (media-worker unchanged)
 - [ ] No `RabbitTemplate` usage outside `RabbitQueuePublisher`
 - [ ] No `S3Client` or `S3Presigner` usage outside `MinioStorageService` and `StorageServiceConfig`
 - [ ] `NoOpStorageService` has no `@Service` or `@ConditionalOnMissingBean` annotation (moved to `StorageServiceConfig`)

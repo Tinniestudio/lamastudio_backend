@@ -1,6 +1,6 @@
 -- V30__add_search_vector.sql
 
--- 1. Add the tsvector column (nullable — trigger fills it on save)
+-- 1. Add the tsvector column (nullable  trigger fills it on save)
 ALTER TABLE contents ADD COLUMN IF NOT EXISTS search_vector tsvector;
 
 -- 2. GIN index for fast full-text lookups

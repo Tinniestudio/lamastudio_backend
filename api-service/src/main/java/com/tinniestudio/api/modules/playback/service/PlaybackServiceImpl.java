@@ -59,7 +59,7 @@ public class PlaybackServiceImpl implements PlaybackService {
             return AccessCheckResponse.denied("CONTENT_NOT_PUBLISHED");
         }
 
-        // Admins bypass the subscription requirement (routine QA/ops — verifying a
+        // Admins bypass the subscription requirement (routine QA/ops verifying a
         // newly
         // published title actually plays) but not the PUBLISHED check above;
         // unpublished
@@ -69,7 +69,7 @@ public class PlaybackServiceImpl implements PlaybackService {
             return AccessCheckResponse.granted();
         }
 
-        // Delegate to SubscriptionService's getSubscriptionStatus — the single source
+        // Delegate to SubscriptionService's getSubscriptionStatus the single source
         // of truth
         // for access, since it accounts for payment setup, past-due, and period
         // expiration.
@@ -126,7 +126,7 @@ public class PlaybackServiceImpl implements PlaybackService {
     }
 
     // -------------------------------------------------------------------------
-    // Trailer manifest — deliberately public: no auth, no checkAccess() call.
+    // Trailer manifest deliberately public: no auth, no checkAccess() call.
     // Trailers are promotional and must stay reachable by anonymous/free visitors.
     // -------------------------------------------------------------------------
 
@@ -149,7 +149,7 @@ public class PlaybackServiceImpl implements PlaybackService {
             // drift
             // ever produces more than one active row at a level, fail closed to the same
             // "no trailer" 404 a viewer already expects, never a 500.
-            log.warn("Multiple active TRAILER assets found for content {} — treating as unavailable", contentId);
+            log.warn("Multiple active TRAILER assets found for content {}  treating as unavailable", contentId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available");
         }
 
@@ -157,7 +157,7 @@ public class PlaybackServiceImpl implements PlaybackService {
     }
 
     // -------------------------------------------------------------------------
-    // Season trailer manifest — deliberately public: no auth, no checkAccess()
+    // Season trailer manifest deliberately public: no auth, no checkAccess()
     // call.
     // -------------------------------------------------------------------------
 
@@ -174,7 +174,7 @@ public class PlaybackServiceImpl implements PlaybackService {
                     .findBySeason_IdAndAssetTypeAndIsActiveTrue(seasonId, VideoAssetType.TRAILER)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available"));
         } catch (org.springframework.dao.IncorrectResultSizeDataAccessException e) {
-            log.warn("Multiple active TRAILER assets found for season {} — treating as unavailable", seasonId);
+            log.warn("Multiple active TRAILER assets found for season {}  treating as unavailable", seasonId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available");
         }
 
@@ -182,7 +182,7 @@ public class PlaybackServiceImpl implements PlaybackService {
     }
 
     // -------------------------------------------------------------------------
-    // Episode trailer manifest — deliberately public: no auth, no checkAccess()
+    // Episode trailer manifest deliberately public: no auth, no checkAccess()
     // call.
     // -------------------------------------------------------------------------
 
@@ -200,7 +200,7 @@ public class PlaybackServiceImpl implements PlaybackService {
                     .findByEpisode_IdAndAssetTypeAndIsActiveTrue(episodeId, VideoAssetType.TRAILER)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available"));
         } catch (org.springframework.dao.IncorrectResultSizeDataAccessException e) {
-            log.warn("Multiple active TRAILER assets found for episode {} — treating as unavailable", episodeId);
+            log.warn("Multiple active TRAILER assets found for episode {}  treating as unavailable", episodeId);
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No trailer available");
         }
 
@@ -299,19 +299,26 @@ public class PlaybackServiceImpl implements PlaybackService {
         // tradeoff.
         int oldProgressSeconds = progress.getProgressSeconds() != null ? progress.getProgressSeconds() : 0;
 
-        // Defense in depth against a client-side bug reporting a stale/zeroed-out position at
+        // Defense in depth against a client-side bug reporting a stale/zeroed-out
+        // position at
         // the exact moment of teardown (e.g. a media element detaching and resetting
         // currentTime to 0 right as the player unmounts) overwriting real, meaningfully
-        // advanced progress. A report of exactly 0 is only trusted as a genuine "user scrubbed
-        // back to the very start" below this threshold — past it, it's far more likely to be
-        // exactly this class of teardown artifact than a real interaction, so it's dropped
-        // (not persisted) rather than silently destroying a legitimate resume point. A real
-        // restart still recovers on the very next heartbeat once playback has advanced past
-        // this guard. See HLSPlayer.tsx's usePlaybackProgress ordering comment for the frontend
+        // advanced progress. A report of exactly 0 is only trusted as a genuine "user
+        // scrubbed
+        // back to the very start" below this threshold past it, it's far more likely to
+        // be
+        // exactly this class of teardown artifact than a real interaction, so it's
+        // dropped
+        // (not persisted) rather than silently destroying a legitimate resume point. A
+        // real
+        // restart still recovers on the very next heartbeat once playback has advanced
+        // past
+        // this guard. See HLSPlayer.tsx's usePlaybackProgress ordering comment for the
+        // frontend
         // bug this backstops.
         if (req.getProgressSeconds() == 0 && oldProgressSeconds > 10) {
             log.warn("Dropping suspicious progress reset to 0 for userId={}, contentId={}, episodeId={} " +
-                            "(existing progressSeconds={}) — likely a client teardown artifact, not a real rewind",
+                    "(existing progressSeconds={})  likely a client teardown artifact, not a real rewind",
                     userId, req.getContentId(), req.getEpisodeId(), oldProgressSeconds);
             return;
         }

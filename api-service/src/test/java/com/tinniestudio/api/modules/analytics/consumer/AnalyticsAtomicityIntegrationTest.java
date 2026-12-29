@@ -37,22 +37,30 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 /**
- * Proves that a VIEW_EVENT's two writes — the {@code contents.view_count} increment and the
- * {@code content_analytics_daily} upsert — form a genuine atomic unit: if the second write
+ * Proves that a VIEW_EVENT's two writes the {@code contents.view_count}
+ * increment and the
+ * {@code content_analytics_daily} upsert form a genuine atomic unit: if the
+ * second write
  * fails, the first write must be rolled back too.
  *
- * <p>The test class disables the test-managed transaction ({@code Propagation.NOT_SUPPORTED})
- * so the only transactional boundary in play is whatever the production code itself
- * establishes. If the production code has no real shared transaction (e.g. because a
- * self-invocation bug defeats {@code @Transactional}), the first write commits independently
- * and survives the second write's failure — which this test catches.</p>
+ * <p>
+ * The test class disables the test-managed transaction
+ * ({@code Propagation.NOT_SUPPORTED})
+ * so the only transactional boundary in play is whatever the production code
+ * itself
+ * establishes. If the production code has no real shared transaction (e.g.
+ * because a
+ * self-invocation bug defeats {@code @Transactional}), the first write commits
+ * independently
+ * and survives the second write's failure which this test catches.
+ * </p>
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @AutoConfigureTestEntityManager
 @Testcontainers
 @ActiveProfiles("test")
-@Import({AnalyticsConsumer.class, AnalyticsEventProcessor.class})
+@Import({ AnalyticsConsumer.class, AnalyticsEventProcessor.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class AnalyticsAtomicityIntegrationTest {
 
@@ -83,9 +91,11 @@ class AnalyticsAtomicityIntegrationTest {
     @MockBean
     private ContentAnalyticsDailyRepository dailyRepo;
 
-    // AnalyticsConsumer's constructor now needs this too (watch-time buffering), but it depends
-    // on RedisTemplate — not available in this narrow @DataJpaTest slice (no Redis
-    // auto-configuration) — and isn't exercised by this VIEW_EVENT-only atomicity test anyway.
+    // AnalyticsConsumer's constructor now needs this too (watch-time buffering),
+    // but it depends
+    // on RedisTemplate not available in this narrow @DataJpaTest slice (no Redis
+    // auto-configuration) and isn't exercised by this VIEW_EVENT-only atomicity
+    // test anyway.
     @MockBean
     private WatchTimeBufferService watchTimeBufferService;
 
@@ -94,7 +104,7 @@ class AnalyticsAtomicityIntegrationTest {
     @BeforeEach
     void setUp() {
         ContentType movieType = contentTypeRepo.findBySlug("movie")
-            .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
+                .orElseThrow(() -> new IllegalStateException("V53 seed row 'movie' not found"));
         Content content = new Content();
         content.setTitle("Atomicity Test Content " + UUID.randomUUID());
         content.setContentType(movieType);
@@ -118,11 +128,11 @@ class AnalyticsAtomicityIntegrationTest {
         doThrow(new RuntimeException("simulated failure in daily upsert"))
                 .when(dailyRepo).upsertViewEvent(any(), any());
 
-        // The consumer swallows exceptions internally (logs and returns), so this must not throw.
+        // The consumer swallows exceptions internally (logs and returns), so this must
+        // not throw.
         consumer.handleAnalyticsEvent(Map.of(
                 "type", "VIEW_EVENT",
-                "contentId", contentId.toString()
-        ));
+                "contentId", contentId.toString()));
 
         long viewCountAfter = contentRepo.findById(contentId).orElseThrow().getViewCount();
 

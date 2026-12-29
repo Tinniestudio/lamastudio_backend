@@ -39,12 +39,18 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class TicketServiceImplTest {
 
-    @Mock private SupportTicketRepository ticketRepository;
-    @Mock private TicketMessageRepository messageRepository;
-    @Mock private TicketNumberGenerator ticketNumberGenerator;
-    @Mock private EmailService emailService;
-    @Mock private UserRepository userRepository;
-    @Mock private TicketAttachmentResolver attachmentResolver;
+    @Mock
+    private SupportTicketRepository ticketRepository;
+    @Mock
+    private TicketMessageRepository messageRepository;
+    @Mock
+    private TicketNumberGenerator ticketNumberGenerator;
+    @Mock
+    private EmailService emailService;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private TicketAttachmentResolver attachmentResolver;
 
     private TicketServiceImpl service;
 
@@ -148,8 +154,10 @@ class TicketServiceImplTest {
 
         service.createTicket(userId, request);
 
-        // Asserting the exact argument is what would catch this call site being accidentally
-        // changed to pass some other id — the IDOR this resolver's ownerId parameter exists
+        // Asserting the exact argument is what would catch this call site being
+        // accidentally
+        // changed to pass some other id the IDOR this resolver's ownerId parameter
+        // exists
         // to prevent.
         verify(attachmentResolver).resolveAttachmentUrl(userId, key);
         ArgumentCaptor<TicketMessage> messageCaptor = ArgumentCaptor.forClass(TicketMessage.class);

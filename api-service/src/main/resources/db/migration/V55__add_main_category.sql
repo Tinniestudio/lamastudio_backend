@@ -38,7 +38,7 @@ ALTER TABLE contents ALTER COLUMN main_category SET NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_content_main_category ON contents(main_category);
 
--- Retire the now-redundant genre rows — mainCategory alone expresses "Kids"/"Sermons" going
+-- Retire the now-redundant genre rows  mainCategory alone expresses "Kids"/"Sermons" going
 -- forward; keeping both would let a title be simultaneously mainCategory=KIDS and
 -- subcategory-tagged "Kids", which is confusing and redundant. Deactivated, not deleted, to
 -- preserve historical content_categories join rows (used by the backfill above).

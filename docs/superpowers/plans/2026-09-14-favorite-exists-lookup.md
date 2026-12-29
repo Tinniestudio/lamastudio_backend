@@ -4,7 +4,7 @@
 
 **Goal:** Let a client check whether a single content item is already favorited, without fetching the whole paginated list.
 
-**Architecture:** One new endpoint backed by the existing `FavoriteRepository.existsByUserIdAndContentId` — no new repository query needed.
+**Architecture:** One new endpoint backed by the existing `FavoriteRepository.existsByUserIdAndContentId` no new repository query needed.
 
 **Tech Stack:** Spring Boot, Spring Data JPA, JUnit 5 + Mockito + AssertJ, `@WebMvcTest` + MockMvc.
 
@@ -15,9 +15,11 @@
 ## File Structure
 
 **Create:**
+
 - `src/main/java/com/tinniestudio/api/modules/library/dto/FavoriteExistsResponse.java`
 
 **Modify:**
+
 - `src/main/java/com/tinniestudio/api/modules/library/service/FavoriteService.java`
 - `src/main/java/com/tinniestudio/api/modules/library/service/FavoriteServiceImpl.java`
 - `src/main/java/com/tinniestudio/api/modules/library/controller/FavoriteController.java`
@@ -32,7 +34,7 @@
 
 - [ ] **Step 1: Write the failing service test**
 
-Add to `FavoriteServiceTest.java` (read the file first to match its existing setup/mock conventions — this plan's exploration confirmed the interface/repository shape but not the test file's exact fixture style):
+Add to `FavoriteServiceTest.java` (read the file first to match its existing setup/mock conventions this plan's exploration confirmed the interface/repository shape but not the test file's exact fixture style):
 
 ```java
 @Test
@@ -59,16 +61,18 @@ void exists_returnsFalseWhenNotFavorited() {
 - [ ] **Step 2: Run to verify it fails to compile**
 
 Run: `./gradlew :api-service:test --tests FavoriteServiceTest`
-Expected: FAIL to compile — `FavoriteService.exists(...)` doesn't exist yet.
+Expected: FAIL to compile `FavoriteService.exists(...)` doesn't exist yet.
 
 - [ ] **Step 3: Add `exists` to the interface and implementation**
 
 Add to `FavoriteService`:
+
 ```java
     boolean exists(UUID userId, UUID contentId);
 ```
 
 Add to `FavoriteServiceImpl`:
+
 ```java
     @Override
     @Transactional(readOnly = true)
@@ -93,6 +97,7 @@ public record FavoriteExistsResponse(boolean isFavorite) {}
 - [ ] **Step 6: Add the controller endpoint**
 
 Add to `FavoriteController`:
+
 ```java
     @Operation(summary = "Check whether a content item is already in the authenticated user's favorites")
     @GetMapping("/{contentId}/exists")
@@ -136,7 +141,7 @@ void exists_returnsFalse() throws Exception {
 }
 ```
 
-Check the file's actual helper names (`getWithContext`, `USER_ID`, etc.) before finalizing — this plan's exploration confirmed the test file exists but not its exact conventions; mirror `PlaybackControllerTest`'s established pattern if this file diverges.
+Check the file's actual helper names (`getWithContext`, `USER_ID`, etc.) before finalizing this plan's exploration confirmed the test file exists but not its exact conventions; mirror `PlaybackControllerTest`'s established pattern if this file diverges.
 
 Run: `./gradlew :api-service:test --tests FavoriteControllerTest`
 Expected: PASS
@@ -144,7 +149,7 @@ Expected: PASS
 - [ ] **Step 8: Full module test run**
 
 Run: `./gradlew :api-service:test`
-Expected: BUILD SUCCESSFUL (module-relative pre-existing failures, if any, are the repo's known unrelated gap — confirm via the same pre-existing-vs-new distinction every prior plan in this repo has used).
+Expected: BUILD SUCCESSFUL (module-relative pre-existing failures, if any, are the repo's known unrelated gap confirm via the same pre-existing-vs-new distinction every prior plan in this repo has used).
 
 - [ ] **Step 9: Commit**
 
@@ -157,5 +162,5 @@ git commit -m "feat: GET /favorites/{contentId}/exists -- single-item favorite c
 
 ## Self-Review Notes
 
-- **Spec coverage:** single endpoint, always-200 semantics (no 404 case, unlike the reviews "mine" lookup), backed by the existing repository method with no new query — matches the spec exactly.
-- **Placeholder scan:** Steps 1 and 7 both explicitly flag reading the real test files first rather than assuming this plan's example code's naming is already correct — consistent with how every other small plan in this repo has handled the same honest uncertainty.
+- **Spec coverage:** single endpoint, always-200 semantics (no 404 case, unlike the reviews "mine" lookup), backed by the existing repository method with no new query matches the spec exactly.
+- **Placeholder scan:** Steps 1 and 7 both explicitly flag reading the real test files first rather than assuming this plan's example code's naming is already correct consistent with how every other small plan in this repo has handled the same honest uncertainty.

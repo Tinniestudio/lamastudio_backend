@@ -28,8 +28,10 @@ public class Season extends BaseEntity {
   private Integer seasonNumber;
 
   /**
-   * Trigger-generated (V57, trg_season_slug) — always "season-{seasonNumber}". Never set from
-   * Java: insertable/updatable are false so Hibernate never writes it, and {@code @Generated}
+   * Trigger-generated (V57, trg_season_slug) always "season-{seasonNumber}".
+   * Never set from
+   * Java: insertable/updatable are false so Hibernate never writes it, and
+   * {@code @Generated}
    * makes Hibernate re-select the trigger-computed value after insert/update.
    */
   @Generated(event = { EventType.INSERT, EventType.UPDATE })

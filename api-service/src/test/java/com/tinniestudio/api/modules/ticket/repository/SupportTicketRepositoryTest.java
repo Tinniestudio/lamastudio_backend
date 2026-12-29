@@ -23,9 +23,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Proves the V62 migration + SupportTicket/TicketMessage entities + repositories work
- * end-to-end against a real Postgres instance (not H2/mocks), matching this module's
- * established @DataJpaTest + Testcontainers convention (see e.g. PartnerApplicationRepositoryTest,
+ * Proves the V62 migration + SupportTicket/TicketMessage entities +
+ * repositories work
+ * end-to-end against a real Postgres instance (not H2/mocks), matching this
+ * module's
+ * established @DataJpaTest + Testcontainers convention (see e.g.
+ * PartnerApplicationRepositoryTest,
  * CouponRepositoryTest).
  */
 @DataJpaTest
@@ -49,8 +52,10 @@ class SupportTicketRepositoryTest {
         registry.add("spring.flyway.enabled", () -> true);
     }
 
-    @Autowired private SupportTicketRepository ticketRepository;
-    @Autowired private TicketMessageRepository messageRepository;
+    @Autowired
+    private SupportTicketRepository ticketRepository;
+    @Autowired
+    private TicketMessageRepository messageRepository;
 
     @Test
     void savesAndReadsBackTicketWithMessage_defaultingStatusToOpen() {
@@ -116,15 +121,18 @@ class SupportTicketRepositoryTest {
         ticketRepository.save(resolved);
 
         List<SupportTicket> openTickets = ticketRepository
-            .findByStatusOrderByCreatedAtDesc(TicketStatus.OPEN, PageRequest.of(0, 10))
-            .getContent();
+                .findByStatusOrderByCreatedAtDesc(TicketStatus.OPEN, PageRequest.of(0, 10))
+                .getContent();
 
         assertThat(openTickets).extracting(SupportTicket::getTicketNumber).containsExactly(openTicketNumber);
     }
 
-    // ticket_number is VARCHAR(20) and unique — suffix with nanoTime (truncated to fit the
-    // column) rather than a fixed literal, matching this test family's own established
-    // convention (PartnerApplicationRepositoryTest.newUser(), CouponRepositoryTest.seedCoupon()).
+    // ticket_number is VARCHAR(20) and unique suffix with nanoTime (truncated to
+    // fit the
+    // column) rather than a fixed literal, matching this test family's own
+    // established
+    // convention (PartnerApplicationRepositoryTest.newUser(),
+    // CouponRepositoryTest.seedCoupon()).
     private String uniqueTicketNumber() {
         return "TKT-" + (System.nanoTime() % 1_000_000L);
     }

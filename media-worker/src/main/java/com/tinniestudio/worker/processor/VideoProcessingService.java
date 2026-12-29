@@ -40,39 +40,52 @@ public class VideoProcessingService {
     private final RabbitTemplate rabbitTemplate;
 
     // Intentionally NOT @Transactional. The pipeline below (download, transcode
-    // multiple resolutions, upload) is I/O-bound and can run for minutes. Spring Data
+    // multiple resolutions, upload) is I/O-bound and can run for minutes. Spring
+    // Data
     // JPA repositories are transactional per call (SimpleJpaRepository wraps each
-    // save/find in its own transaction when no transaction is already active), so as
+    // save/find in its own transaction when no transaction is already active), so
+    // as
     // long as this method stays free of an enclosing @Transactional, every status
-    // write below - marking PROCESSING at the start, each per-stage updateJobStatus,
-    // markAssetAndJobFailed()/recordRetryableFailure(), and the final success write -
-    // commits independently and immediately. If this method were wrapped in one long
+    // write below - marking PROCESSING at the start, each per-stage
+    // updateJobStatus,
+    // markAssetAndJobFailed()/recordRetryableFailure(), and the final success write
+    // -
+    // commits independently and immediately. If this method were wrapped in one
+    // long
     // transaction, an exception thrown after markAssetAndJobFailed() (e.g. on a
-    // non-retryable ValidationException) would roll the whole thing back, erasing the
-    // FAILED write and reverting the asset to its pre-processing status - invisible to
+    // non-retryable ValidationException) would roll the whole thing back, erasing
+    // the
+    // FAILED write and reverting the asset to its pre-processing status - invisible
+    // to
     // both retry logic and the stale-job-recovery scan. Do not re-add
-    // @Transactional here; if a narrower atomic grouping is ever needed, use a separate
-    // collaborator bean with @Transactional(propagation = Propagation.REQUIRES_NEW) on
-    // its own methods (self-invocation within this class would not apply the proxy).
+    // @Transactional here; if a narrower atomic grouping is ever needed, use a
+    // separate
+    // collaborator bean with @Transactional(propagation = Propagation.REQUIRES_NEW)
+    // on
+    // its own methods (self-invocation within this class would not apply the
+    // proxy).
     public void process(MediaProcessingJobPayload payload) {
         String jobId = payload.getJobId();
         UUID videoAssetId = payload.getVideoAssetId();
 
         if (processingJobRepo.existsByJobIdAndStatus(jobId, "DONE")
                 || processingJobRepo.existsByJobIdAndStatus(jobId, "FAILED")) {
-            // Diagnostic detail (status/attempt/updatedAt) added to pin down the concurrent-delivery
-            // race described in docs/superpowers/specs/2026-10-27-media-worker-reliability-design.md
-            // §3 — the plain "already terminal, skipping" message alone doesn't say which write set
+            // Diagnostic detail (status/attempt/updatedAt) added to pin down the
+            // concurrent-delivery
+            // race described in
+            // docs/superpowers/specs/2026-10-27-media-worker-reliability-design.md
+            // §3 the plain "already terminal, skipping" message alone doesn't say which
+            // write set
             // it or when, which has made this un-traceable from logs alone so far.
             processingJobRepo.findByJobId(jobId).ifPresentOrElse(
-                j -> log.info("Job {} already terminal (status={}, attempt={}, updatedAt={}), skipping",
-                    jobId, j.getStatus(), j.getAttempt(), j.getUpdatedAt()),
-                () -> log.info("Job {} already terminal, skipping", jobId));
+                    j -> log.info("Job {} already terminal (status={}, attempt={}, updatedAt={}), skipping",
+                            jobId, j.getStatus(), j.getAttempt(), j.getUpdatedAt()),
+                    () -> log.info("Job {} already terminal, skipping", jobId));
             return;
         }
 
         VideoAsset asset = videoAssetRepo.findById(videoAssetId)
-            .orElseThrow(() -> new IllegalStateException("VideoAsset not found: " + videoAssetId));
+                .orElseThrow(() -> new IllegalStateException("VideoAsset not found: " + videoAssetId));
 
         ProcessingJob job = getOrCreateJob(jobId, videoAssetId, asset.getProcessingAttempts() + 1);
         asset.setProcessingStatus("PROCESSING");
@@ -91,23 +104,26 @@ public class VideoProcessingService {
 
             // 3. PROBING
             updateJobStatus(job, "PROBING");
-            // Trailers may be silent (no audio track) — main videos still require one.
+            // Trailers may be silent (no audio track) main videos still require one.
             boolean requireAudio = !"TRAILER".equals(asset.getAssetType());
             FFprobeRunner.VideoMetadata meta = ffprobeRunner.probe(inputFile.toString(), requireAudio);
             if (meta.durationSeconds() > workerProperties.getProcessing().getMaxDurationSeconds()) {
                 throw new FFprobeRunner.ValidationException(
-                    "Video duration " + meta.durationSeconds() + "s exceeds max allowed "
-                        + workerProperties.getProcessing().getMaxDurationSeconds() + "s");
+                        "Video duration " + meta.durationSeconds() + "s exceeds max allowed "
+                                + workerProperties.getProcessing().getMaxDurationSeconds() + "s");
             }
             applyMetadataToAsset(asset, meta);
 
-            // Duration-scaled transcode timeout: the flat worker.ffmpeg.timeout-seconds default
+            // Duration-scaled transcode timeout: the flat worker.ffmpeg.timeout-seconds
+            // default
             // is enough headroom for a short trailer but can easily be exceeded by just the
-            // first resolution tier of a feature-length movie on modest hardware. Scale up to
-            // 3x the source's own duration when that's larger than the default, never below it.
+            // first resolution tier of a feature-length movie on modest hardware. Scale up
+            // to
+            // 3x the source's own duration when that's larger than the default, never below
+            // it.
             long transcodeTimeoutSeconds = Math.max(
-                workerProperties.getFfmpeg().getTimeoutSeconds(),
-                meta.durationSeconds() * 3L);
+                    workerProperties.getFfmpeg().getTimeoutSeconds(),
+                    meta.durationSeconds() * 3L);
 
             // 4. RESOLUTION LADDER PLANNING
             List<ResolutionLadder.Tier> tiers = ResolutionLadder.forSourceHeight(meta.height());
@@ -122,8 +138,8 @@ public class VideoProcessingService {
                 Path tierDir = jobDir.resolve(tier.label());
                 Files.createDirectories(tierDir);
                 ffmpegRunner.transcode(inputFile.toString(), tierDir.toString(),
-                    tier.width(), tier.height(), tier.videoBitrate(), tier.audioBitrate(),
-                    transcodeTimeoutSeconds);
+                        tier.width(), tier.height(), tier.videoBitrate(), tier.audioBitrate(),
+                        transcodeTimeoutSeconds);
             }
 
             // 6. THUMBNAIL GENERATION
@@ -137,16 +153,18 @@ public class VideoProcessingService {
                 return;
             }
             updateJobStatus(job, "UPLOADING_OUTPUT");
-            // Trailers must stay reachable by anonymous visitors (PlaybackController never issues
-            // a signed CloudFront cookie for them), while main-video output is subscription-gated
+            // Trailers must stay reachable by anonymous visitors (PlaybackController never
+            // issues
+            // a signed CloudFront cookie for them), while main-video output is
+            // subscription-gated
             // behind one. Segregating the prefix lets CloudFront restrict viewer access to
-            // processed/main/* only — see CloudFrontSigningService.
-            String assetPrefix = "processed/" + ("TRAILER".equals(asset.getAssetType()) ? "trailers/" : "main/") + videoAssetId;
+            // processed/main/* only see CloudFrontSigningService.
+            String assetPrefix = "processed/" + ("TRAILER".equals(asset.getAssetType()) ? "trailers/" : "main/")
+                    + videoAssetId;
             for (ResolutionLadder.Tier tier : tiers) {
                 storageService.uploadDirectory(
-                    assetPrefix + "/" + tier.label(),
-                    jobDir.resolve(tier.label())
-                );
+                        assetPrefix + "/" + tier.label(),
+                        jobDir.resolve(tier.label()));
             }
             String masterKey = assetPrefix + "/master.m3u8";
             String masterContent = MasterPlaylistGenerator.generate(tiers);
@@ -173,15 +191,13 @@ public class VideoProcessingService {
 
             // Notify downstream (best-effort; notification service built in Batch 12)
             rabbitTemplate.convertAndSend(
-                com.tinniestudio.worker.config.RabbitConfig.EXCHANGE,
-                "notifications.send",
-                Map.of(
-                    "type", "CONTENT_PROCESSED",
-                    "videoAssetId", videoAssetId.toString(),
-                    "contentId", asset.getContentId() != null ? asset.getContentId().toString() : "",
-                    "status", "READY"
-                )
-            );
+                    com.tinniestudio.worker.config.RabbitConfig.EXCHANGE,
+                    "notifications.send",
+                    Map.of(
+                            "type", "CONTENT_PROCESSED",
+                            "videoAssetId", videoAssetId.toString(),
+                            "contentId", asset.getContentId() != null ? asset.getContentId().toString() : "",
+                            "status", "READY"));
 
             log.info("VideoAsset {} processed successfully", videoAssetId);
 
@@ -198,9 +214,11 @@ public class VideoProcessingService {
     }
 
     private ProcessingJob getOrCreateJob(String jobId, UUID videoAssetId, int attempt) {
-        // No optimistic lock on this find-then-write: relies on RetryPublisher only ever
-        // scheduling one delayed republish per attempt, so concurrent delivery of the same jobId
-        // isn't expected in practice — a deliberate tradeoff, not an oversight.
+        // No optimistic lock on this find-then-write: relies on RetryPublisher only
+        // ever
+        // scheduling one delayed republish per attempt, so concurrent delivery of the
+        // same jobId
+        // isn't expected in practice a deliberate tradeoff, not an oversight.
         ProcessingJob job = processingJobRepo.findByJobId(jobId).orElseGet(ProcessingJob::new);
         job.setJobId(jobId);
         job.setVideoAssetId(videoAssetId);
@@ -219,19 +237,25 @@ public class VideoProcessingService {
     }
 
     /**
-     * Best-effort cancellation check (design spec §3): re-reads the VideoAsset from the DB on
-     * every call — never trusts the in-memory `asset` held by process(), since
-     * PartnerVideoService.cancel() (api-service) sets processingStatus="CANCELLED" directly in
-     * the DB from a separate process, independent of and concurrent with this worker's progress.
-     * A resolution already mid-transcode when cancellation lands still finishes that one
-     * ffmpeg shell-out — only the next loop iteration (or the final upload stage) is skipped.
-     * Never writes processingStatus itself; that value was already set by the API layer.
-     * Returns false if the asset row is gone (defensive — nothing left to act on).
+     * Best-effort cancellation check (design spec §3): re-reads the VideoAsset from
+     * the DB on
+     * every call never trusts the in-memory `asset` held by process(), since
+     * PartnerVideoService.cancel() (api-service) sets processingStatus="CANCELLED"
+     * directly in
+     * the DB from a separate process, independent of and concurrent with this
+     * worker's progress.
+     * A resolution already mid-transcode when cancellation lands still finishes
+     * that one
+     * ffmpeg shell-out only the next loop iteration (or the final upload stage) is
+     * skipped.
+     * Never writes processingStatus itself; that value was already set by the API
+     * layer.
+     * Returns false if the asset row is gone (defensive nothing left to act on).
      */
     private boolean isCancelled(UUID videoAssetId) {
         return videoAssetRepo.findById(videoAssetId)
-            .map(a -> "CANCELLED".equals(a.getProcessingStatus()))
-            .orElse(false);
+                .map(a -> "CANCELLED".equals(a.getProcessingStatus()))
+                .orElse(false);
     }
 
     private void applyMetadataToAsset(VideoAsset asset, FFprobeRunner.VideoMetadata meta) {
@@ -265,9 +289,12 @@ public class VideoProcessingService {
     }
 
     /**
-     * A retryable failure records attempt-scoped error info on the ProcessingJob row only —
-     * the asset stays PROCESSING and the job's status field is left as whatever stage it failed
-     * at. getOrCreateJob() clears errorMessage/completedAt on the next attempt. The asset/job
+     * A retryable failure records attempt-scoped error info on the ProcessingJob
+     * row only
+     * the asset stays PROCESSING and the job's status field is left as whatever
+     * stage it failed
+     * at. getOrCreateJob() clears errorMessage/completedAt on the next attempt. The
+     * asset/job
      * are only driven to terminal FAILED by markTerminallyFailed(), called from
      * VideoProcessingConsumer once RetryPublisher reports attempts exhausted.
      */
@@ -279,10 +306,14 @@ public class VideoProcessingService {
 
     /**
      * Called by VideoProcessingConsumer when RetryPublisher.retryOrFail() throws
-     * MaxAttemptsExceededException — the terminal FAILED write for a retryable error lives here,
-     * not in process() itself, since process() must leave the asset PROCESSING after every
-     * individual retryable attempt (see recordRetryableFailure). Loads fresh entities since this
-     * runs in a separate method invocation from the process() call that originally failed.
+     * MaxAttemptsExceededException the terminal FAILED write for a retryable error
+     * lives here,
+     * not in process() itself, since process() must leave the asset PROCESSING
+     * after every
+     * individual retryable attempt (see recordRetryableFailure). Loads fresh
+     * entities since this
+     * runs in a separate method invocation from the process() call that originally
+     * failed.
      */
     @Transactional
     public void markTerminallyFailed(UUID videoAssetId, String jobId, String errorMessage) {
@@ -304,10 +335,12 @@ public class VideoProcessingService {
             if (Files.exists(jobDir)) {
                 try (var walk = Files.walk(jobDir)) {
                     walk.sorted(Comparator.reverseOrder())
-                        .forEach(p -> {
-                            try { Files.delete(p); }
-                            catch (IOException ignored) {}
-                        });
+                            .forEach(p -> {
+                                try {
+                                    Files.delete(p);
+                                } catch (IOException ignored) {
+                                }
+                            });
                 }
             }
         } catch (IOException e) {
