@@ -104,7 +104,6 @@ public class AdminSubscriptionServiceImpl implements AdminSubscriptionService {
         plan.setBillingCycle(request.getBillingCycle());
         plan.setMaxDevices(request.getMaxDevices());
         plan.setVideoQuality(request.getVideoQuality());
-        plan.setContentLimit(request.getContentLimit());
         plan.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
     }
 }

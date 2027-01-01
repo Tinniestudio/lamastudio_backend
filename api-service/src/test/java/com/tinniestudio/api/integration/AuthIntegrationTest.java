@@ -68,7 +68,7 @@ class AuthIntegrationTest {
 
     // Avoid real email API calls during tests
     @MockBean
-    private com.tinniestudio.api.modules.auth.service.EmailService emailService;
+    private com.tinniestudio.api.modules.notification.service.EmailService emailService;
 
     // Bypass Redis-based rate limiter so tests don't accumulate counts across runs
     @MockBean

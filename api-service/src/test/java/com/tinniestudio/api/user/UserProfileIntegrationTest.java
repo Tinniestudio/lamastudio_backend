@@ -60,7 +60,7 @@ class UserProfileIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
 
-    @MockBean private com.tinniestudio.api.modules.auth.service.EmailService emailService;
+    @MockBean private com.tinniestudio.api.modules.notification.service.EmailService emailService;
     @MockBean private CacheService cacheService;
     @MockBean private RateLimiterService rateLimiterService;
 

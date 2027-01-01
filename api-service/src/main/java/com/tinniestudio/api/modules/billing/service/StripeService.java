@@ -59,4 +59,17 @@ public interface StripeService {
 
     record ChargeResult(String paymentIntentId, boolean succeeded, String failureReason) {
     }
+
+      /**
+     * Fetches the saved card's display details (brand, last 4 digits) for a payment
+     * method id. Returns {@code CardDetails.NONE} if {@code paymentMethodId} is null
+     * or Stripe has no card details for it (e.g. a non-card payment method) -- never
+     * throws for a missing/blank id, since callers (getSubscriptionStatus) must
+     * render a "no card" state just as easily as a real one.
+     */
+    CardDetails getCardDetails(String paymentMethodId);
+
+    record CardDetails(String brand, String last4) {
+        public static final CardDetails NONE = new CardDetails(null, null);
+    }
 }

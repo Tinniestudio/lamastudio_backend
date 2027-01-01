@@ -3,7 +3,6 @@ package com.tinniestudio.api.modules.auth.user.service;
 import com.tinniestudio.api.modules.auth.user.dto.AuthProfileResponse;
 import com.tinniestudio.api.modules.auth.user.dto.SessionDto;
 import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
-import com.tinniestudio.api.modules.billing.service.CapabilityService;
 import com.tinniestudio.api.modules.user.repository.UserRepository;
 import com.tinniestudio.api.shared.entity.DomainEnums.SubscriptionStatus;
 import com.tinniestudio.api.shared.entity.User;
@@ -24,7 +23,6 @@ public class AuthProfileService {
     private final UserRepository userRepository;
     private final UserSubscriptionRepository userSubscriptionRepository;
     private final SessionService sessionService;
-    private final CapabilityService capabilityService;
 
     @Transactional(readOnly = true)
     public AuthProfileResponse getProfile(UUID userId, UUID currentSessionId, String message) {
@@ -36,8 +34,7 @@ public class AuthProfileService {
                 .orElse(null);
 
         List<SessionDto> sessions = sessionService.getActiveSessions(userId);
-        boolean canWatch = capabilityService.canWatch(userId);
 
-        return AuthProfileResponse.of(user, sub, sessions, currentSessionId, canWatch, message);
+        return AuthProfileResponse.of(user, sub, sessions, currentSessionId, message);
     }
 }

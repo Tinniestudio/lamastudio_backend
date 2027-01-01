@@ -13,6 +13,7 @@ import com.tinniestudio.api.modules.auth.user.service.AuthProfileService;
 import com.tinniestudio.api.modules.auth.user.service.SessionService;
 import com.tinniestudio.api.modules.billing.repository.SubscriptionPlanRepository;
 import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.role.repository.RoleRepository;
 import com.tinniestudio.api.shared.cache.CacheService;
 import com.tinniestudio.api.shared.entity.DomainEnums.AccountStatus;
@@ -486,7 +487,6 @@ public class AuthService {
             sub.setPlan(freePlan);
             sub.setStatus(SubscriptionStatus.ACTIVE);
             sub.setStartDate(Instant.now());
-            sub.setContentWatchesUsed(0);
             sub.setMaxDevices(freePlan.getMaxDevices() != null ? freePlan.getMaxDevices() : 1);
             userSubscriptionRepository.save(sub);
         });

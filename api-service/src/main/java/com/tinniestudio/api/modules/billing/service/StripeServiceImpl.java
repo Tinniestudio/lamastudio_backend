@@ -7,6 +7,7 @@ import com.stripe.exception.StripeException;
 import com.stripe.model.Customer;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
+import com.stripe.model.PaymentMethod;
 import com.stripe.model.SetupIntent;
 import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
@@ -44,9 +45,9 @@ public class StripeServiceImpl implements StripeService {
     public CreateSetupIntentResult createSetupIntent(String customerId) {
         try {
             SetupIntentCreateParams params = SetupIntentCreateParams.builder()
-                .setCustomer(customerId)
-                .addPaymentMethodType("card")
-                .build();
+                    .setCustomer(customerId)
+                    .addPaymentMethodType("card")
+                    .build();
             SetupIntent setupIntent = SetupIntent.create(params);
             return new CreateSetupIntentResult(setupIntent.getId(), setupIntent.getClientSecret());
         } catch (StripeException ex) {
@@ -60,10 +61,10 @@ public class StripeServiceImpl implements StripeService {
         try {
             SetupIntent setupIntent = SetupIntent.retrieve(setupIntentId);
             return new VerifySetupIntentResult(
-                setupIntent.getId(),
-                setupIntent.getCustomer(),
-                setupIntent.getPaymentMethod(),
-                "succeeded".equals(setupIntent.getStatus()));
+                    setupIntent.getId(),
+                    setupIntent.getCustomer(),
+                    setupIntent.getPaymentMethod(),
+                    "succeeded".equals(setupIntent.getStatus()));
         } catch (StripeException ex) {
             log.error("Failed to retrieve SetupIntent {}: {}", setupIntentId, ex.getMessage(), ex);
             throw new RuntimeException("Payment provider error: " + ex.getMessage(), ex);
@@ -84,19 +85,19 @@ public class StripeServiceImpl implements StripeService {
 
     @Override
     public ChargeResult chargeOffSession(String customerId, String paymentMethodId, long amountCents,
-                                          String currency, String idempotencyKey) {
+            String currency, String idempotencyKey) {
         try {
             PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
-                .setCustomer(customerId)
-                .setPaymentMethod(paymentMethodId)
-                .setAmount(amountCents)
-                .setCurrency(currency.toLowerCase())
-                .setOffSession(true)
-                .setConfirm(true)
-                .build();
+                    .setCustomer(customerId)
+                    .setPaymentMethod(paymentMethodId)
+                    .setAmount(amountCents)
+                    .setCurrency(currency.toLowerCase())
+                    .setOffSession(true)
+                    .setConfirm(true)
+                    .build();
             RequestOptions options = RequestOptions.builder()
-                .setIdempotencyKey(idempotencyKey)
-                .build();
+                    .setIdempotencyKey(idempotencyKey)
+                    .build();
             PaymentIntent paymentIntent = PaymentIntent.create(params, options);
             log.info("Off-session charge succeeded: paymentIntentId={}", paymentIntent.getId());
             return new ChargeResult(paymentIntent.getId(), true, null);
@@ -119,6 +120,23 @@ public class StripeServiceImpl implements StripeService {
         } catch (Exception ex) {
             log.error("Failed to construct Stripe webhook event: {}", ex.getMessage(), ex);
             throw new com.tinniestudio.api.shared.exception.BadRequestException("Invalid webhook event");
+        }
+    }
+
+    @Override
+    public CardDetails getCardDetails(String paymentMethodId) {
+        if (paymentMethodId == null || paymentMethodId.isBlank()) {
+            return CardDetails.NONE;
+        }
+        try {
+            PaymentMethod pm = PaymentMethod.retrieve(paymentMethodId);
+            if (pm.getCard() == null) {
+                return CardDetails.NONE;
+            }
+            return new CardDetails(pm.getCard().getBrand(), pm.getCard().getLast4());
+        } catch (StripeException ex) {
+            log.warn("Failed to retrieve card details for payment method {}: {}", paymentMethodId, ex.getMessage());
+            return CardDetails.NONE;
         }
     }
 }

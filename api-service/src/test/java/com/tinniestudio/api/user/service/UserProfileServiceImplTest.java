@@ -1,9 +1,8 @@
 package com.tinniestudio.api.modules.user.service;
 
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.auth.user.service.SessionService;
 import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
-import com.tinniestudio.api.modules.billing.service.CapabilityService;
 import com.tinniestudio.api.modules.user.dto.AvatarConfirmRequest;
 import com.tinniestudio.api.modules.user.dto.UpdateProfileRequest;
 import com.tinniestudio.api.modules.user.repository.UserProfileRepository;
@@ -46,8 +45,6 @@ class UserProfileServiceImplTest {
     private StorageService storageService;
     @Mock
     private UserSubscriptionRepository userSubscriptionRepository;
-    @Mock
-    private CapabilityService capabilityService;
 
     private AppProperties appProperties;
     private UserProfileServiceImpl service;
@@ -66,8 +63,7 @@ class UserProfileServiceImplTest {
                 emailService,
                 storageService,
                 appProperties,
-                userSubscriptionRepository,
-                capabilityService);
+                userSubscriptionRepository);
     }
 
     private User buildUser(UUID userId) {
@@ -93,7 +89,6 @@ class UserProfileServiceImplTest {
         when(userProfileRepository.findByUserId(userId)).thenReturn(Optional.of(profile));
         when(userSubscriptionRepository.findByUserIdAndStatus(eq(userId), any())).thenReturn(Optional.empty());
         when(sessionService.getActiveSessions(userId)).thenReturn(java.util.List.of());
-        when(capabilityService.canWatch(userId)).thenReturn(false);
 
         service.updateProfile(userId, request);
 

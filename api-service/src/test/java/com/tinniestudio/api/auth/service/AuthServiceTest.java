@@ -5,7 +5,7 @@ import com.tinniestudio.api.modules.auth.dto.RegisterRequest;
 import com.tinniestudio.api.modules.auth.exception.BadCredentialsException;
 import com.tinniestudio.api.modules.auth.exception.EmailAlreadyExistsException;
 import com.tinniestudio.api.modules.auth.service.AuthService;
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.auth.user.dto.AuthProfileResponse;
 import com.tinniestudio.api.modules.auth.user.service.AuthProfileService;
 import com.tinniestudio.api.modules.auth.user.service.SessionService;

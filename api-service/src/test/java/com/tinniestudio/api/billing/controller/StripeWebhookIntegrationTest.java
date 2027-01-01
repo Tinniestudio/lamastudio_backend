@@ -59,7 +59,7 @@ class StripeWebhookIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
 
-    @MockBean private com.tinniestudio.api.modules.auth.service.EmailService emailService;
+    @MockBean private com.tinniestudio.api.modules.notification.service.EmailService emailService;
     @MockBean private CacheService cacheService;
     @MockBean private StripeService stripeService;
     @MockBean private SubscriptionService subscriptionService;

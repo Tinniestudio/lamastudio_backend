@@ -1,6 +1,6 @@
 package com.tinniestudio.api.billing.jobs;
 
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
 import com.tinniestudio.api.modules.user.repository.UserRepository;
 import com.tinniestudio.api.shared.cache.CacheService;
@@ -29,12 +29,17 @@ import static org.mockito.Mockito.*;
 @DisplayName("SubscriptionExpirationJob")
 class SubscriptionExpirationJobTest {
 
-    @Mock private UserSubscriptionRepository subscriptionRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private EmailService emailService;
-    @Mock private CacheService cacheService;
+    @Mock
+    private UserSubscriptionRepository subscriptionRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private EmailService emailService;
+    @Mock
+    private CacheService cacheService;
 
-    @InjectMocks private SubscriptionExpirationJob job;
+    @InjectMocks
+    private SubscriptionExpirationJob job;
 
     @Test
     @DisplayName("expired subscriptions are set to EXPIRED and expiry email is sent")
@@ -47,7 +52,7 @@ class SubscriptionExpirationJobTest {
 
         when(cacheService.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
         when(subscriptionRepository.findByStatusAndEndDateBefore(eq(SubscriptionStatus.ACTIVE), any()))
-            .thenReturn(List.of(sub));
+                .thenReturn(List.of(sub));
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
         job.expireSubscriptions();
@@ -61,7 +66,7 @@ class SubscriptionExpirationJobTest {
     void futureSubscription_notExpired() {
         when(cacheService.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
         when(subscriptionRepository.findByStatusAndEndDateBefore(any(), any()))
-            .thenReturn(List.of());
+                .thenReturn(List.of());
 
         job.expireSubscriptions();
 
@@ -76,5 +81,33 @@ class SubscriptionExpirationJobTest {
         job.expireSubscriptions();
 
         verifyNoInteractions(subscriptionRepository);
+    }
+
+    @Test
+    @DisplayName("FREE subscriptions missing a lifecycle window get a 30-day trial window assigned")
+    void freeSubscriptionMissingWindow_getsBackfilled() {
+        UUID userId = UUID.randomUUID();
+        SubscriptionPlan freePlan = new SubscriptionPlan();
+        freePlan.setName("FREE");
+
+        UserSubscription sub = new UserSubscription();
+        sub.setUserId(userId);
+        sub.setPlan(freePlan);
+        sub.setStatus(SubscriptionStatus.ACTIVE);
+        sub.setStartDate(Instant.now().minus(java.time.Duration.ofDays(5)));
+        sub.setEndDate(null);
+
+        when(cacheService.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
+        when(subscriptionRepository.findByStatusAndEndDateIsNullAndPlanNameIgnoreCase(SubscriptionStatus.ACTIVE,
+                "FREE"))
+                .thenReturn(List.of(sub));
+        when(subscriptionRepository.findByStatusAndEndDateBefore(eq(SubscriptionStatus.ACTIVE), any()))
+                .thenReturn(List.of());
+
+        job.expireSubscriptions();
+
+        assertThat(sub.getEndDate()).isEqualTo(sub.getStartDate().plus(java.time.Duration.ofDays(30)));
+        assertThat(sub.getNextRenewalAt()).isEqualTo(sub.getEndDate());
+        verify(subscriptionRepository).saveAll(List.of(sub));
     }
 }

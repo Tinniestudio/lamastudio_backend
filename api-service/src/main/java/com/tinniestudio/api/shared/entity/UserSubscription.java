@@ -36,9 +36,6 @@ public class UserSubscription extends BaseEntity {
   @Column(nullable = false)
   private Boolean autoRenew = true;
 
-  @Column(name = "content_watches_used", nullable = false)
-  private int contentWatchesUsed = 0;
-
   /**
    * Snapshotted from the plan at subscription time. Isolates existing subscribers
    * from plan edits.

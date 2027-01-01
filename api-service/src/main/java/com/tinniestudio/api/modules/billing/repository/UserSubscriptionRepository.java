@@ -25,9 +25,15 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
     java.util.List<UserSubscription> findByStatusAndAutoRenewFalseAndEndDateBetween(SubscriptionStatus status,
             java.time.Instant from, java.time.Instant to);
 
+    java.util.List<UserSubscription> findByStatusAndEndDateIsNullAndPlanNameIgnoreCase(
+            SubscriptionStatus status, String planName);
+
     long countByStatus(SubscriptionStatus status);
 
     java.util.List<UserSubscription> findByAutoRenewTrueAndNextRenewalAtLessThanEqual(Instant cutoff);
+
+    java.util.List<UserSubscription> findByStatusAndAutoRenewTrueAndEndDateBetween(SubscriptionStatus status,
+            java.time.Instant from, java.time.Instant to);
 
     Optional<UserSubscription> findByStripeCustomerId(String stripeCustomerId);
 

@@ -1,10 +1,9 @@
 package com.tinniestudio.api.modules.user.service;
 
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.auth.user.dto.SessionDto;
 import com.tinniestudio.api.modules.auth.user.service.SessionService;
 import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
-import com.tinniestudio.api.modules.billing.service.CapabilityService;
 import com.tinniestudio.api.modules.user.dto.AvatarConfirmRequest;
 import com.tinniestudio.api.modules.user.dto.AvatarUpdateRequest;
 import com.tinniestudio.api.modules.user.dto.AvatarUploadResponse;
@@ -53,7 +52,6 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final StorageService storageService;
     private final AppProperties appProperties;
     private final UserSubscriptionRepository userSubscriptionRepository;
-    private final CapabilityService capabilityService;
 
     @Override
     @Transactional(readOnly = true)
@@ -63,10 +61,9 @@ public class UserProfileServiceImpl implements UserProfileService {
                 .findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE)
                 .orElse(null);
         List<SessionDto> sessions = sessionService.getActiveSessions(userId);
-        boolean canWatch = capabilityService.canWatch(userId);
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> createEmptyProfile(user));
-        return UserProfileResponse.from(user, profile, sub, sessions, currentSessionId, canWatch);
+        return UserProfileResponse.from(user, profile, sub, sessions, currentSessionId);
     }
 
     @Override
@@ -107,7 +104,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 .findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE)
                 .orElse(null);
         List<SessionDto> sessions = sessionService.getActiveSessions(userId);
-        return UserProfileResponse.from(user, profile, sub, sessions, null, capabilityService.canWatch(userId));
+        return UserProfileResponse.from(user, profile, sub, sessions, null);
     }
 
     @Override

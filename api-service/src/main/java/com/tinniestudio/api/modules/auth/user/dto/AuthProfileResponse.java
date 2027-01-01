@@ -39,7 +39,6 @@ public class AuthProfileResponse {
 
         public static AuthProfileResponse of(User user, UserSubscription sub,
                         List<SessionDto> sessions, UUID currentSessionId,
-                        boolean canWatch,
                         String message) {
                 Set<String> roles = user.getRoles().stream()
                                 .map(r -> r.getName().name())
@@ -64,9 +63,6 @@ public class AuthProfileResponse {
                                         .plan(sub.getPlan().getName())
                                         .status(sub.getStatus().name())
                                         .maxDevices(maxDevices)
-                                        .contentWatchesUsed(sub.getContentWatchesUsed())
-                                        .contentWatchesLimit(sub.getPlan().getContentLimit())
-                                        .canWatch(canWatch)
                                         .expiresAt(sub.getEndDate())
                                         .build();
                 }

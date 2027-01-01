@@ -39,6 +39,4 @@ public class SubscriptionPlan extends BaseEntity {
 
   @Column(name = "is_active", nullable = false)
   private Boolean isActive = true;
-
-  private Integer contentLimit;
 }

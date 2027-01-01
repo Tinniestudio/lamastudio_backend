@@ -38,7 +38,6 @@ public class AdminPlanResponse {
                 .billingCycle(plan.getBillingCycle())
                 .maxDevices(plan.getMaxDevices())
                 .videoQuality(plan.getVideoQuality())
-                .contentLimit(plan.getContentLimit())
                 .isActive(Boolean.TRUE.equals(plan.getIsActive()))
                 .createdAt(plan.getCreatedAt())
                 .updatedAt(plan.getUpdatedAt())

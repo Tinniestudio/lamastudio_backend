@@ -8,7 +8,7 @@ import com.tinniestudio.api.modules.auth.admin.entity.AdminRoleName;
 import com.tinniestudio.api.modules.auth.admin.entity.AdminSession;
 import com.tinniestudio.api.modules.auth.admin.repository.AdminRepository;
 import com.tinniestudio.api.modules.auth.admin.repository.AdminSessionRepository;
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.shared.cache.CacheService;
 import com.tinniestudio.api.shared.config.AppProperties;
 import com.tinniestudio.api.shared.entity.DomainEnums.AccountStatus;
