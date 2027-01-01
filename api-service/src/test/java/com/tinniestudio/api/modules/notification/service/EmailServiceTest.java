@@ -1,4 +1,4 @@
-package com.tinniestudio.api.auth.service;
+package com.tinniestudio.api.modules.notification.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.tinniestudio.api.modules.auth.service.EmailService;
 import com.tinniestudio.api.shared.config.AppProperties;
 import com.tinniestudio.api.shared.email.ResendEmailService;
 

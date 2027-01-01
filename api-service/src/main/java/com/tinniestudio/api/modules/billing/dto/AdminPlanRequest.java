@@ -38,8 +38,5 @@ public class AdminPlanRequest {
 
     private VideoQuality videoQuality;
 
-    /** null means unlimited */
-    private Integer contentLimit;
-
     private Boolean isActive = true;
 }

@@ -1,10 +1,12 @@
 package com.tinniestudio.api.modules.billing.service;
 
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.billing.dto.PaymentSetupConfirmRequest;
 import com.tinniestudio.api.modules.billing.repository.PaymentRepository;
 import com.tinniestudio.api.modules.billing.repository.SubscriptionPlanRepository;
 import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
+import com.tinniestudio.api.modules.billing.service.StripeService;
+import com.tinniestudio.api.modules.billing.service.SubscriptionServiceImpl;
 import com.tinniestudio.api.modules.user.repository.UserProfileRepository;
 import com.tinniestudio.api.modules.user.repository.UserRepository;
 import com.tinniestudio.api.shared.config.AppProperties;
@@ -25,21 +27,33 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class SubscriptionServiceImplTest {
 
-    @Mock private SubscriptionPlanRepository planRepository;
-    @Mock private UserSubscriptionRepository subscriptionRepository;
-    @Mock private PaymentRepository paymentRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private UserProfileRepository userProfileRepository;
-    @Mock private CouponService couponService;
-    @Mock private StripeService stripeService;
-    @Mock private EmailService emailService;
+    @Mock
+    private SubscriptionPlanRepository planRepository;
+    @Mock
+    private UserSubscriptionRepository subscriptionRepository;
+    @Mock
+    private PaymentRepository paymentRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private UserProfileRepository userProfileRepository;
+    @Mock
+    private CouponService couponService;
+    @Mock
+    private StripeService stripeService;
+    @Mock
+    private EmailService emailService;
 
     private AppProperties appProperties;
     private SubscriptionServiceImpl service;
@@ -59,8 +73,7 @@ class SubscriptionServiceImplTest {
                 couponService,
                 stripeService,
                 appProperties,
-                emailService
-        );
+                emailService);
     }
 
     private User buildUser(UUID userId) {
@@ -100,6 +113,52 @@ class SubscriptionServiceImplTest {
     }
 
     @Test
+    @DisplayName("confirmPaymentSetup on a user's auto-created FREE row assigns the chosen plan and starts the trial")
+    void confirmPaymentSetup_existingFreeRow_upgradesPlanAndStartsTrial() {
+        UUID userId = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+
+        UserSubscription freeSub = new UserSubscription();
+        freeSub.setId(UUID.randomUUID());
+        freeSub.setUserId(userId);
+        SubscriptionPlan freePlan = new SubscriptionPlan();
+        freePlan.setName("FREE");
+        freeSub.setPlan(freePlan);
+        freeSub.setStatus(SubscriptionStatus.ACTIVE);
+        // The bug: every real user has this auto-created row with no Stripe data yet.
+        freeSub.setStripeCustomerId(null);
+        freeSub.setStripePaymentMethodId(null);
+
+        SubscriptionPlan silverPlan = new SubscriptionPlan();
+        silverPlan.setId(planId);
+        silverPlan.setName("SILVER");
+        silverPlan.setPrice(new java.math.BigDecimal("9.99"));
+        silverPlan.setMaxDevices(2);
+
+        PaymentSetupConfirmRequest request = new PaymentSetupConfirmRequest();
+        request.setSetupIntentId("seti_123");
+        request.setPlanId(planId);
+
+        when(stripeService.retrieveSetupIntent("seti_123"))
+                .thenReturn(new StripeService.VerifySetupIntentResult("seti_123", "cus_123", "pm_123", true));
+        when(stripeService.resolveCustomerOwnerUserId("cus_123")).thenReturn(Optional.of(userId.toString()));
+        when(subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)).thenReturn(Optional.of(freeSub));
+        when(planRepository.findById(planId)).thenReturn(Optional.of(silverPlan));
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userProfileRepository.findById(userId)).thenReturn(Optional.empty());
+
+        service.confirmPaymentSetup(userId, request);
+
+        assertThat(freeSub.getPlan().getName()).isEqualTo("SILVER");
+        assertThat(freeSub.getStripeCustomerId()).isEqualTo("cus_123");
+        assertThat(freeSub.getStripePaymentMethodId()).isEqualTo("pm_123");
+        assertThat(freeSub.getTrialEndsAt()).isNotNull();
+        assertThat(freeSub.getNextRenewalAt()).isEqualTo(freeSub.getTrialEndsAt());
+        assertThat(freeSub.getEndDate()).isEqualTo(freeSub.getTrialEndsAt());
+        verify(subscriptionRepository).save(freeSub);
+    }
+
+    @Test
     @DisplayName("confirmPaymentSetup: existing subscriber sends sendPaymentMethodSavedEmail")
     void confirmPaymentSetup_existingSubscriber_sendsPaymentMethodSavedEmail() {
         UUID userId = UUID.randomUUID();
@@ -110,6 +169,12 @@ class SubscriptionServiceImplTest {
         existing.setStatus(SubscriptionStatus.ACTIVE);
         existing.setEndDate(Instant.now().plus(10, java.time.temporal.ChronoUnit.DAYS));
         existing.setAutoRenew(true);
+        // A real existing card-on-file subscriber, not the auto-created FREE row with
+        // no Stripe data yet -- stripeCustomerId present is exactly what routes this
+        // into confirmPaymentSetup's "retry/replace card" branch instead of
+        // "first-ever setup".
+        existing.setStripeCustomerId("cus_existing");
+        existing.setStripePaymentMethodId("pm_existing");
 
         PaymentSetupConfirmRequest request = new PaymentSetupConfirmRequest();
         request.setSetupIntentId("seti_456");
@@ -250,6 +315,41 @@ class SubscriptionServiceImplTest {
 
         assertThat(sub.getStatus()).isEqualTo(SubscriptionStatus.PAST_DUE);
         verify(emailService).sendPaymentFailedEmail(eq("jane@example.com"), any(), eq("GOLD"), eq("card_declined"));
+    }
+
+    @Test
+    @DisplayName("processRenewal with no card on file sends the no-card email, not the generic payment-failed email")
+    void processRenewal_noCardOnFile_sendsNoCardEmail() {
+        UUID subscriptionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        SubscriptionPlan plan = new SubscriptionPlan();
+        plan.setId(UUID.randomUUID());
+        plan.setName("SILVER");
+        plan.setPrice(java.math.BigDecimal.TEN);
+        plan.setCurrency("usd");
+
+        UserSubscription sub = new UserSubscription();
+        sub.setId(subscriptionId);
+        sub.setUserId(userId);
+        sub.setPlan(plan);
+        sub.setAutoRenew(true);
+        sub.setStripeCustomerId(null);
+        sub.setStripePaymentMethodId(null);
+        sub.setStatus(SubscriptionStatus.ACTIVE);
+
+        User user = new User();
+        user.setEmail("user@example.com");
+        user.setFirstName("Jane");
+
+        when(subscriptionRepository.findByIdForUpdate(subscriptionId)).thenReturn(Optional.of(sub));
+        when(stripeService.chargeOffSession(isNull(), isNull(), anyLong(), any(), anyString()))
+                .thenReturn(new StripeService.ChargeResult(null, false, "No such customer"));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        service.processRenewal(subscriptionId);
+
+        verify(emailService).sendNoCardOnFileEmail(eq("user@example.com"), eq("Jane"), eq("SILVER"));
+        verify(emailService, never()).sendPaymentFailedEmail(anyString(), anyString(), anyString(), anyString());
     }
 
     @Test

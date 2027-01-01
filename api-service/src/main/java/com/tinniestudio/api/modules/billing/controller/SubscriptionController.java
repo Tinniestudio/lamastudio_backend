@@ -80,6 +80,15 @@ public class SubscriptionController {
         return ResponseEntity.ok(subscriptionService.getSubscriptionStatus(userId));
     }
 
+    @Operation(summary = "Manually pay now for a non-auto-renew subscription at/near its endDate")
+    @PostMapping("/payment/pay-now")
+    public ResponseEntity<SubscriptionStatusResponse> payNow(
+            @AuthenticationPrincipal UserDetails principal) {
+        UUID userId = CurrentUser.id(principal);
+        subscriptionService.payNow(userId);
+        return ResponseEntity.ok(subscriptionService.getSubscriptionStatus(userId));
+    }
+
     @Operation(summary = "Retry a failed renewal charge against the existing saved card")
     @PostMapping("/payment/retry")
     public ResponseEntity<SubscriptionStatusResponse> retryPayment(

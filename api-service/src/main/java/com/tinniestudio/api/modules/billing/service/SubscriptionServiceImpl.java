@@ -1,6 +1,6 @@
 package com.tinniestudio.api.modules.billing.service;
 
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.billing.dto.*;
 import com.tinniestudio.api.modules.billing.repository.PaymentRepository;
 import com.tinniestudio.api.modules.billing.repository.SubscriptionPlanRepository;
@@ -124,8 +124,19 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
         Optional<UserSubscription> existing = subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId);
 
-        if (existing.isEmpty()) {
-            // First-ever setup: requires a plan.
+        // The real signal for "has this user ever completed paid card setup" is
+        // whether a Stripe customer/payment method is already on file -- NOT whether a
+        // UserSubscription row exists. Every signup auto-creates an ACTIVE FREE row
+        // (see AuthService/OAuth2Service.createFreeSubscription), so `existing` is
+        // populated for essentially every real user. Branching on row-existence here
+        // used to mean first-time card setup silently fell into the "retry with
+        // existing subscriber" branch below, which saves the card but never assigns
+        // the chosen plan or schedules a trial -- the subscription stayed on FREE
+        // forever with the card sitting unused. See
+        // docs/superpowers/plans/2027-01-01-subscription-lifecycle-hole-fix.md.
+        boolean isFirstRealSetup = existing.isEmpty() || existing.get().getStripeCustomerId() == null;
+
+        if (isFirstRealSetup) {
             if (request.getPlanId() == null) {
                 throw new BadRequestException("planId is required for initial card setup");
             }
@@ -147,8 +158,16 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             Instant now = Instant.now();
             Instant trialEndsAt = now.plus(30, ChronoUnit.DAYS);
 
-            UserSubscription sub = new UserSubscription();
-            sub.setUserId(userId);
+            // Reuse the existing row (the auto-created FREE one) instead of inserting a
+            // second UserSubscription for the same user -- there is normally exactly
+            // one row per user, and creating a duplicate here would leave the old FREE
+            // row behind as an orphan that getSubscriptionStatus's
+            // findByUserIdAndStatus(ACTIVE) could ambiguously match against.
+            UserSubscription sub = existing.orElseGet(() -> {
+                UserSubscription fresh = new UserSubscription();
+                fresh.setUserId(userId);
+                return fresh;
+            });
             sub.setPlan(plan);
             sub.setStatus(SubscriptionStatus.ACTIVE);
             sub.setAutoRenew(true);
@@ -176,13 +195,13 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             return;
         }
 
-        // Retry-with-new-card: update the saved method and, if the paid-through period
-        // has already
-        // elapsed or the last renewal failed, attempt a fresh charge before access is
-        // restored
-        // otherwise paymentSetup flipping to true would grant access without ever
-        // actually billing
-        // the new card (mirrors enableCard's periodExpired check).
+        // Retry-with-new-card: the user already has a real Stripe customer/payment
+        // method on file (a previous real setup succeeded); this call is either
+        // replacing the card or retrying after a failure. Update the saved method and,
+        // if the paid-through period has already elapsed or the last renewal failed,
+        // attempt a fresh charge before access is restored -- otherwise paymentSetup
+        // flipping to true would grant access without ever actually billing the new
+        // card (mirrors enableCard's periodExpired check).
         UserSubscription sub = existing.get();
         sub.setStripeCustomerId(verified.customerId());
         userRepository.findById(userId).ifPresent(user -> emailService.sendPaymentMethodSavedEmail(user.getEmail(),
@@ -323,7 +342,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         if (sub == null) {
             return SubscriptionStatusResponse.builder()
                     .plan("FREE").status("ACTIVE").autoRenew(false)
-                    .maxDevices(1).contentWatchesUsed(0).contentWatchesLimit(2)
+                    .maxDevices(1)
                     .payments(paymentHistory)
                     .paymentSetup(false).hasAccess(false).blockReason("NEEDS_SETUP")
                     .build();
@@ -335,21 +354,17 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
         Optional<UserProfile> profile = userProfileRepository.findById(userId);
         boolean paymentSetup = profile.map(UserProfile::isPaymentSetup).orElse(false);
+        StripeService.CardDetails cardDetails = stripeService.getCardDetails(sub.getStripePaymentMethodId());
 
-        // The card-required-before-access policy (V59, 2026-10-18) only applies to
-        // accounts
-        // created after it shipped. V60 backfilled every pre-existing user's profile to
-        // cardSetupRequired=false, so this flag not isFreePlan/paymentSetup alone
-        // is what
-        // actually distinguishes a genuinely new blocked signup from a grandfathered
-        // legacy
-        // subscriber who was never asked for a card. See
-        // docs/superpowers/specs/2026-10-26-legacy-card-setup-grandfathering-design.md.
-        boolean cardSetupRequired = profile.map(UserProfile::isCardSetupRequired).orElse(true);
-
+        // The legacy "grandfathered accounts are permanently exempt from needing a
+        // card" carve-out (V60, 2026-10-26) is retired: every FREE-plan subscription,
+        // old or new, now gets a 30-day trial window (backfilled by V64 and assigned
+        // going forward by SubscriptionExpirationJob) and is blocked exactly like an
+        // EXPIRED paid plan once that window lapses with no card on file. See
+        // docs/superpowers/plans/2027-01-01-subscription-lifecycle-hole-fix.md.
         String blockReason;
         boolean hasAccess;
-        if (cardSetupRequired && !paymentSetup && sub.getStripeCustomerId() == null && !periodExpired) {
+        if (!paymentSetup && sub.getStripeCustomerId() == null && !periodExpired) {
             blockReason = "NEEDS_SETUP";
             hasAccess = false;
         } else if (sub.getStatus() == SubscriptionStatus.PAST_DUE) {
@@ -371,8 +386,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         SubscriptionPlan subPlan = sub.getPlan();
         String planName = (subPlan != null && !periodExpired) ? subPlan.getName() : "FREE";
         int maxDevices = periodExpired ? 1 : (sub.getMaxDevices() != null ? sub.getMaxDevices() : 1);
-        boolean isFreeOrExpired = periodExpired || subPlan == null || "FREE".equalsIgnoreCase(subPlan.getName());
-        Integer contentLimit = isFreeOrExpired ? Integer.valueOf(2) : subPlan.getContentLimit();
 
         return SubscriptionStatusResponse.builder()
                 .subscriptionId(sub.getId())
@@ -383,10 +396,10 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .autoRenew(Boolean.TRUE.equals(sub.getAutoRenew()))
                 .cancelledAt(sub.getCancelledAt())
                 .maxDevices(maxDevices)
-                .contentWatchesUsed(sub.getContentWatchesUsed())
-                .contentWatchesLimit(contentLimit)
                 .payments(paymentHistory)
                 .paymentSetup(paymentSetup)
+                .cardBrand(cardDetails.brand())
+                .cardLast4(cardDetails.last4())
                 .hasAccess(hasAccess)
                 .blockReason(blockReason)
                 .trialEndsAt(sub.getTrialEndsAt())
@@ -432,6 +445,18 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             return;
         }
 
+        chargeSubscription(sub, subscriptionId);
+    }
+
+    /**
+     * The actual charge/Payment/status-transition logic, shared by processRenewal
+     * (auto-renew path, guarded by the autoRenew/nextRenewalAt checks above) and
+     * payNow (manual path for a subscription that has auto-renew deliberately turned
+     * off -- it must NOT be blocked by processRenewal's "only charge if
+     * autoRenew=true" guard, since that guard is exactly what payNow exists to bypass
+     * on the user's explicit request).
+     */
+    private void chargeSubscription(UserSubscription sub, UUID subscriptionId) {
         if (sub.getPendingPlanId() != null) {
             SubscriptionPlan newPlan = planRepository.findById(sub.getPendingPlanId()).orElse(null);
             if (newPlan != null) {
@@ -541,13 +566,45 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             sub.setStatus(SubscriptionStatus.PAST_DUE);
             subscriptionRepository.save(sub);
             log.warn("Renewal failed: subscriptionId={}, reason={}", subscriptionId, result.failureReason());
+            boolean noCardOnFile = sub.getStripeCustomerId() == null || sub.getStripePaymentMethodId() == null;
             if (!alreadyPastDue) {
-                userRepository.findById(sub.getUserId())
-                        .ifPresent(user -> emailService.sendPaymentFailedEmail(user.getEmail(),
-                                user.getFirstName() != null ? user.getFirstName() : user.getEmail(),
-                                plan.getName(), result.failureReason()));
+                userRepository.findById(sub.getUserId()).ifPresent(user -> {
+                    String email = user.getEmail();
+                    String name = user.getFirstName() != null ? user.getFirstName() : user.getEmail();
+                    if (noCardOnFile) {
+                        emailService.sendNoCardOnFileEmail(email, name, plan.getName());
+                    } else {
+                        emailService.sendPaymentFailedEmail(email, name, plan.getName(), result.failureReason());
+                    }
+                });
             }
         }
+    }
+
+    @Override
+    @Transactional
+    public void payNow(UUID userId) {
+        UserSubscription existing = subscriptionRepository.findTopByUserIdOrderByCreatedAtDesc(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("No subscription found"));
+        if (Boolean.TRUE.equals(existing.getAutoRenew())) {
+            throw new BadRequestException("Auto-renew is already on; payment happens automatically");
+        }
+        if (existing.getStripeCustomerId() == null || existing.getStripePaymentMethodId() == null) {
+            throw new BadRequestException("No card on file -- add a card first");
+        }
+        // Re-fetch under the row lock (same pattern as processRenewal) rather than
+        // charging the instance loaded above -- guards against a concurrent disable
+        // flipping autoRenew/the card mid-request. Calls chargeSubscription directly,
+        // not processRenewal: that method's very first guard skips any subscription
+        // where autoRenew isn't true, which is exactly the state payNow is meant to
+        // operate on.
+        UserSubscription sub = subscriptionRepository.findByIdForUpdate(existing.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("No subscription found"));
+        if (Boolean.TRUE.equals(sub.getAutoRenew()) || sub.getStripeCustomerId() == null
+                || sub.getStripePaymentMethodId() == null) {
+            throw new BadRequestException("Subscription state changed -- please retry");
+        }
+        chargeSubscription(sub, sub.getId());
     }
 
     @Override

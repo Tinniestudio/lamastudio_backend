@@ -1,4 +1,4 @@
-package com.tinniestudio.api.modules.auth.service;
+package com.tinniestudio.api.modules.notification.service;
 
 import com.tinniestudio.api.shared.Template.EmailTemplates;
 import com.tinniestudio.api.shared.config.AppProperties;
@@ -191,6 +191,32 @@ public class EmailService {
         String html = "<p>Hi " + resolveName(name) + ",</p>"
                 + "<p>Your payment was processed successfully. Thanks for staying with TinnieStudio!</p>";
         resendEmailService.sendEmail(new EmailRequest(to, "Payment successful", html));
+    }
+
+    @Async
+    public void sendNoCardOnFileEmail(String to, String name, String planName) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>We tried to renew your <strong>" + planName
+                + "</strong> plan, but you don't have a payment method on file.</p>"
+                + "<p>Add a card to keep your access active.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Add a payment method to continue your plan", html));
+    }
+
+    @Async
+    public void sendUpcomingChargeEmail(String to, String name, String planName, String chargeDate) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your <strong>" + planName + "</strong> plan will renew automatically on <strong>" + chargeDate
+                + "</strong> and your saved card will be charged.</p>"
+                + "<p>No action needed if that's expected -- just letting you know ahead of time.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Your card will be charged soon", html));
+    }
+
+    @Async
+    public void sendRenewalDueTodayEmail(String to, String name, String planName) {
+        String html = "<p>Hi " + resolveName(name) + ",</p>"
+                + "<p>Your <strong>" + planName
+                + "</strong> plan expires <strong>today</strong>. Make a payment now to keep your access.</p>";
+        resendEmailService.sendEmail(new EmailRequest(to, "Your plan expires today -- pay now to keep access", html));
     }
 
     private String resolveName(String name) {

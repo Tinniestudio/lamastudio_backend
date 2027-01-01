@@ -9,7 +9,7 @@ import com.tinniestudio.api.modules.ticket.dto.TicketResponse;
 import com.tinniestudio.api.modules.ticket.repository.SupportTicketRepository;
 import com.tinniestudio.api.modules.ticket.repository.TicketMessageRepository;
 import com.tinniestudio.api.modules.ticket.util.TicketNumberGenerator;
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.shared.entity.DomainEnums.TicketSenderType;
 import com.tinniestudio.api.shared.entity.DomainEnums.TicketStatus;
 import com.tinniestudio.api.shared.entity.SupportTicket;

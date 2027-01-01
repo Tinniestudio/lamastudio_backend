@@ -61,7 +61,6 @@ public class UserProfileResponse {
         private Instant createdAt;
         private SubscriptionSummary subscription;
         private DevicesDto devices;
-        private Boolean canWatch;
 
         @Getter
         @Builder
@@ -72,7 +71,7 @@ public class UserProfileResponse {
         }
 
         public static UserProfileResponse from(User user, UserProfile profile, UserSubscription sub,
-                        List<SessionDto> sessions, UUID currentSessionId, boolean canWatch) {
+                        List<SessionDto> sessions, UUID currentSessionId) {
                 List<SessionDto> safeSessions = sessions != null ? sessions : List.of();
 
                 // Mark the caller's own session same convention as AuthProfileResponse.of(), so
@@ -118,7 +117,6 @@ public class UserProfileResponse {
                                                 .max(maxDevices)
                                                 .sessions(markedSessions)
                                                 .build())
-                                .canWatch(canWatch)
                                 .build();
         }
 }

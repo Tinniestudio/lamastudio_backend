@@ -31,6 +31,11 @@ public interface SubscriptionService {
     void processRenewal(UUID subscriptionId);
 
     /**
+     * Manual renewal for a non-auto-renew subscription that's at/near its endDate.
+     */
+    void payNow(UUID userId);
+
+    /**
      * Safety net for setup_intent.succeeded: resolves which user owns
      * stripeCustomerId and applies
      * the same effect as confirmPaymentSetup's existing-subscription branch (saves

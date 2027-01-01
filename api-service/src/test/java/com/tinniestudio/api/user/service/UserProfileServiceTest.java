@@ -1,9 +1,8 @@
 package com.tinniestudio.api.user.service;
 
-import com.tinniestudio.api.modules.auth.service.EmailService;
+import com.tinniestudio.api.modules.notification.service.EmailService;
 import com.tinniestudio.api.modules.auth.user.service.SessionService;
 import com.tinniestudio.api.modules.billing.repository.UserSubscriptionRepository;
-import com.tinniestudio.api.modules.billing.service.CapabilityService;
 import com.tinniestudio.api.modules.user.dto.*;
 import com.tinniestudio.api.modules.user.repository.UserProfileRepository;
 import com.tinniestudio.api.modules.user.service.UserProfileServiceImpl;
@@ -46,7 +45,6 @@ class UserProfileServiceTest {
     @Mock private StorageService storageService;
     @Mock private AppProperties appProperties;
     @Mock private UserSubscriptionRepository userSubscriptionRepository;
-    @Mock private CapabilityService capabilityService;
 
     @InjectMocks private UserProfileServiceImpl service;
 
@@ -80,7 +78,6 @@ class UserProfileServiceTest {
             when(userSubscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
                     .thenReturn(Optional.empty());
             when(sessionService.getActiveSessions(userId)).thenReturn(List.of());
-            when(capabilityService.canWatch(userId)).thenReturn(false);
 
             UserProfileResponse response = service.getProfile(userId, null);
 
@@ -97,7 +94,6 @@ class UserProfileServiceTest {
             when(userSubscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
                     .thenReturn(Optional.empty());
             when(sessionService.getActiveSessions(userId)).thenReturn(List.of());
-            when(capabilityService.canWatch(userId)).thenReturn(false);
 
             UserProfileResponse response = service.getProfile(userId, null);
 
@@ -135,7 +131,6 @@ class UserProfileServiceTest {
             when(userSubscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE))
                     .thenReturn(Optional.of(sub));
             when(sessionService.getActiveSessions(userId)).thenReturn(List.of(currentDevice, otherDevice));
-            when(capabilityService.canWatch(userId)).thenReturn(true);
 
             UserProfileResponse response = service.getProfile(userId, currentSessionId);
 
@@ -165,7 +160,6 @@ class UserProfileServiceTest {
             when(userProfileRepository.findByUserId(userId)).thenReturn(Optional.of(profile));
             when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             when(userProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(capabilityService.canWatch(userId)).thenReturn(false);
 
             UpdateProfileRequest request = new UpdateProfileRequest();
             request.setBio("New bio");

@@ -178,7 +178,6 @@ public class OAuth2Service {
             sub.setPlan(freePlan);
             sub.setStatus(SubscriptionStatus.ACTIVE);
             sub.setAutoRenew(false);
-            sub.setContentWatchesUsed(0);
             userSubscriptionRepository.save(sub);
         });
     }

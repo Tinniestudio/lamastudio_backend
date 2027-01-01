@@ -20,8 +20,6 @@ public class SubscriptionStatusResponse {
     private boolean autoRenew;
     private Instant cancelledAt;
     private int maxDevices;
-    private int contentWatchesUsed;
-    private Integer contentWatchesLimit;
     private List<PaymentSummary> payments;
     private boolean paymentSetup;
     private boolean hasAccess;
@@ -29,6 +27,8 @@ public class SubscriptionStatusResponse {
     private Instant trialEndsAt;
     private Instant nextRenewalAt;
     private UUID pendingPlanId;
+    private String cardBrand;
+    private String cardLast4;
 
     @Getter
     @Builder
